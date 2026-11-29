@@ -1,0 +1,49 @@
+<mvc:View
+	controllerName="demo.shop.controller.ProductList"
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:f="sap.f"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" title="{i18n>listTitle}">
+		<f:content>
+			<Table id="productTable"
+				core:require="{ Formatter: 'demo/shop/model/formatter', Currency: 'sap/ui/model/type/Currency' }"
+				items="{
+					path: '/Products',
+					parameters: { $expand: 'category', $select: 'name,price' },
+					sorter: { path: 'name', descending: false },
+					filters: [{ path: 'stock', operator: 'GT', value1: 0 }],
+					events: { dataReceived: '.onDataReceived' }
+				}"
+				growing="true">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title text="{i18n>productCount}"/>
+						<ToolbarSpacer/>
+						<SearchField search=".onSearch" width="15rem"/>
+						<Button icon="sap-icon://save" press="cmd:Save" tooltip="{i18n>save}"/>
+					</OverflowToolbar>
+				</headerToolbar>
+				<columns>
+					<Column><Text text="{i18n>columnName}"/></Column>
+					<Column><Text text="{i18n>columnPrice}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onPress($event, ${ID})" app:productId="{ID}">
+						<cells>
+							<ObjectIdentifier title="{name}" text="{category/name}"/>
+							<ObjectNumber
+								number="{ parts: ['price', 'currency_code'], type: 'Currency', formatOptions: { showMeasure: false } }"
+								unit="{currency_code}"
+								state="{= ${stock} &gt; 10 ? 'Success' : 'Warning' }"/>
+							<ObjectStatus text="{ path: 'status', formatter: 'Formatter.statusText' }"
+								icon="{= Formatter.icon(${status}) }"/>
+						</cells>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+	<core:Fragment fragmentName="demo.shop.view.HelloDialog" type="XML"/>
+</mvc:View>

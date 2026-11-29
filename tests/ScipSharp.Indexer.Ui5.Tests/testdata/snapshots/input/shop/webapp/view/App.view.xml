@@ -1,0 +1,9 @@
+<mvc:View
+	controllerName="demo.shop.controller.App"
+	xmlns="sap.m"
+	xmlns:mvc="sap.ui.core.mvc"
+	displayBlock="true">
+	<Shell>
+		<App id="app" busy="{view>/busy}"/>
+	</Shell>
+</mvc:View>
