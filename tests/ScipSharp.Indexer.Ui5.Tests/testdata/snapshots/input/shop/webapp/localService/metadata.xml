@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+  <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Core.V1.xml">
+    <edmx:Include Alias="Core" Namespace="Org.OData.Core.V1"/>
+  </edmx:Reference>
+  <edmx:DataServices>
+    <Schema Namespace="CatalogService" Alias="self" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <EntityContainer Name="EntityContainer">
+        <EntitySet Name="Products" EntityType="CatalogService.Products">
+          <NavigationPropertyBinding Path="category" Target="Categories"/>
+          <NavigationPropertyBinding Path="reviews" Target="Reviews"/>
+        </EntitySet>
+        <EntitySet Name="Categories" EntityType="self.Categories">
+          <NavigationPropertyBinding Path="products" Target="Products"/>
+        </EntitySet>
+        <EntitySet Name="Reviews" EntityType="CatalogService.Reviews"/>
+        <Singleton Name="Settings" Type="CatalogService.Settings"/>
+        <ActionImport Name="resetStock" Action="CatalogService.resetStock"/>
+      </EntityContainer>
+      <EntityType Name="Products">
+        <Key>
+          <PropertyRef Name="ID"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="name" Type="Edm.String" MaxLength="100"/>
+        <Property Name="price" Type="Edm.Decimal" Scale="2" Precision="9"/>
+        <Property Name="currency_code" Type="Edm.String" MaxLength="3"/>
+        <Property Name="stock" Type="Edm.Int32"/>
+        <Property Name="status" Type="self.Status"/>
+        <Property Name="dimensions" Type="CatalogService.Dimensions"/>
+        <NavigationProperty Name="category" Type="CatalogService.Categories" Partner="products">
+          <ReferentialConstraint Property="category_ID" ReferencedProperty="ID"/>
+        </NavigationProperty>
+        <Property Name="category_ID" Type="Edm.Int32"/>
+        <NavigationProperty Name="reviews" Type="Collection(CatalogService.Reviews)" Partner="product"/>
+        <Annotation Term="Core.Description" String="A product of the catalog"/>
+      </EntityType>
+      <EntityType Name="Categories">
+        <Key>
+          <PropertyRef Name="ID"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="name" Type="Edm.String"/>
+        <NavigationProperty Name="products" Type="Collection(CatalogService.Products)" Partner="category"/>
+      </EntityType>
+      <EntityType Name="Reviews">
+        <Key>
+          <PropertyRef Name="ID"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="author" Type="Edm.String"/>
+        <Property Name="text" Type="Edm.String"/>
+        <Property Name="rating" Type="Edm.Int16"/>
+        <NavigationProperty Name="product" Type="CatalogService.Products" Partner="reviews"/>
+      </EntityType>
+      <EntityType Name="Settings">
+        <Key>
+          <PropertyRef Name="ID"/>
+        </Key>
+        <Property Name="ID" Type="Edm.Int32" Nullable="false"/>
+      </EntityType>
+      <ComplexType Name="Dimensions">
+        <Property Name="width" Type="Edm.Decimal"/>
+        <Property Name="height" Type="Edm.Decimal"/>
+      </ComplexType>
+      <EnumType Name="Status">
+        <Member Name="Available" Value="0"/>
+        <Member Name="SoldOut" Value="1"/>
+      </EnumType>
+      <Action Name="resetStock" IsBound="false">
+        <Parameter Name="amount" Type="Edm.Int32"/>
+      </Action>
+      <Action Name="addReview" IsBound="true" EntitySetPath="in/reviews">
+        <Parameter Name="in" Type="CatalogService.Products"/>
+        <Parameter Name="rating" Type="Edm.Int16"/>
+        <ReturnType Type="CatalogService.Reviews"/>
+      </Action>
+      <Annotations Target="CatalogService.Products/price">
+        <Annotation Term="Core.Computed" Bool="false"/>
+      </Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

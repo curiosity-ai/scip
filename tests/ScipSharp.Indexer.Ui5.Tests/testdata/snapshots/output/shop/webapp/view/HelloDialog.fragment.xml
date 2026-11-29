@@ -1,0 +1,39 @@
+  <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+//      ^^^^^^^^^^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`HelloDialog.fragment`#
+//                         kind Class
+//                         display_name HelloDialog.fragment
+//                         documentation
+//                         > XML fragment demo.shop.view.HelloDialog
+//      ^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/FragmentDefinition#
+   <Dialog id="helloDialog" title="{i18n>dialogTitle}" afterClose=".onDialogClosed">
+//  ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Dialog#
+//             ^^^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`HelloDialog.fragment`#helloDialog.
+//                         kind Field
+//                         display_name helloDialog
+//                         documentation
+//                         > Control id helloDialog (sap.m.Dialog)
+//                          ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Dialog#title.
+//                                  ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
+//                                       ^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#dialogTitle.
+//                                                     ^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Dialog#afterClose.
+//                                                                  ^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onDialogClosed().
+    <content>
+//   ^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Dialog#content.
+     <Text text="Hello &amp; welcome, {view>/user/name}!"/>
+//    ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Text#
+//         ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Text#text.
+//                                     ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.view.
+    </content>
+    <beginButton>
+//   ^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Dialog#beginButton.
+     <Button text="{i18n>close}" press=".onCloseDialog"/>
+//    ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#
+//           ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#text.
+//                  ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
+//                       ^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#close.
+//                               ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#press.
+//                                       ^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onCloseDialog().
+    </beginButton>
+   </Dialog>
+  </core:FragmentDefinition>
+  

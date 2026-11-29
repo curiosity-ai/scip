@@ -1,0 +1,224 @@
+  <edmx:Edmx xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx" Version="4.0">
+      <edmx:Reference Uri="https://sap.github.io/odata-vocabularies/vocabularies/Common.xml">
+          <edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="Common"/>
+      </edmx:Reference>
+      <edmx:Reference Uri="https://sap.github.io/odata-vocabularies/vocabularies/UI.xml">
+          <edmx:Include Namespace="com.sap.vocabularies.UI.v1" Alias="UI"/>
+      </edmx:Reference>
+      <edmx:Reference Uri="/odata/v4/catalog/$metadata">
+          <edmx:Include Namespace="CatalogService" Alias="Shop"/>
+      </edmx:Reference>
+      <edmx:DataServices>
+          <Schema xmlns="http://docs.oasis-open.org/odata/ns/edm" Namespace="local">
+              <Annotations Target="Shop.Products">
+//                                 ^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#
+                  <Annotation Term="UI.HeaderInfo">
+//                                  ^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . HeaderInfo.
+//                                  ^^^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#`@com.sap.vocabularies.UI.v1.HeaderInfo`.
+//                                                kind Property
+//                                                display_name @com.sap.vocabularies.UI.v1.HeaderInfo
+//                                                documentation
+//                                                > Annotation @com.sap.vocabularies.UI.v1.HeaderInfo
+                      <Record>
+                          <PropertyValue Property="TypeName" String="Product"/>
+//                                                 ^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . HeaderInfoType#TypeName.
+                          <PropertyValue Property="Title">
+//                                                 ^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . HeaderInfoType#Title.
+                              <Record Type="UI.DataField">
+//                                          ^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#
+                                  <PropertyValue Property="Value" Path="name"/>
+//                                                         ^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#Value.
+//                                                                      ^^^^ reference scip-odata odata CatalogService . Products#name.
+                              </Record>
+                          </PropertyValue>
+                      </Record>
+                  </Annotation>
+                  <Annotation Term="UI.LineItem">
+//                                  ^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . LineItem.
+//                                  ^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#`@com.sap.vocabularies.UI.v1.LineItem`.
+//                                              kind Property
+//                                              display_name @com.sap.vocabularies.UI.v1.LineItem
+//                                              documentation
+//                                              > Annotation @com.sap.vocabularies.UI.v1.LineItem
+                      <Collection>
+                          <Record Type="UI.DataField">
+//                                      ^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#
+                              <PropertyValue Property="Value" Path="name"/>
+//                                                     ^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#Value.
+//                                                                  ^^^^ reference scip-odata odata CatalogService . Products#name.
+                          </Record>
+                          <Record Type="UI.DataField">
+//                                      ^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#
+                              <PropertyValue Property="Value" Path="category/name"/>
+//                                                     ^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#Value.
+//                                                                  ^^^^^^^^ reference scip-odata odata CatalogService . Products#category.
+//                                                                           ^^^^ reference scip-odata odata CatalogService . Categories#name.
+                              <PropertyValue Property="Criticality" Path="status"/>
+//                                                     ^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#Criticality.
+//                                                                        ^^^^^^ reference scip-odata odata CatalogService . Products#status.
+                          </Record>
+                          <Record Type="UI.DataFieldForAnnotation">
+//                                      ^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataFieldForAnnotation#
+                              <PropertyValue Property="Target" AnnotationPath="@UI.FieldGroup#Stock"/>
+//                                                     ^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataFieldForAnnotation#Target.
+//                                                                             ^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#`@com.sap.vocabularies.UI.v1.FieldGroup#Stock`.
+//                                                                              ^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . FieldGroup.
+                          </Record>
+                          <Record Type="UI.DataFieldForAction">
+//                                      ^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataFieldForAction#
+                              <PropertyValue Property="Action" String="CatalogService.addReview"/>
+//                                                     ^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataFieldForAction#Action.
+//                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . addReview().
+                          </Record>
+                      </Collection>
+                  </Annotation>
+                  <Annotation Term="UI.FieldGroup" Qualifier="Stock">
+//                                  ^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . FieldGroup.
+//                                  ^^^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#`@com.sap.vocabularies.UI.v1.FieldGroup#Stock`.
+//                                                kind Property
+//                                                display_name @com.sap.vocabularies.UI.v1.FieldGroup#Stock
+//                                                documentation
+//                                                > Annotation @com.sap.vocabularies.UI.v1.FieldGroup#Stock
+                      <Record Type="UI.FieldGroupType">
+//                                  ^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . FieldGroupType#
+                          <PropertyValue Property="Data">
+//                                                 ^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . FieldGroupType#Data.
+                              <Collection>
+                                  <Record Type="UI.DataField"><PropertyValue Property="Value" Path="stock"/></Record>
+//                                              ^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#
+//                                                                                     ^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#Value.
+//                                                                                                  ^^^^^ reference scip-odata odata CatalogService . Products#stock.
+                              </Collection>
+                          </PropertyValue>
+                      </Record>
+                  </Annotation>
+                  <Annotation Term="UI.SelectionFields">
+//                                  ^^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . SelectionFields.
+//                                  ^^^^^^^^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#`@com.sap.vocabularies.UI.v1.SelectionFields`.
+//                                                     kind Property
+//                                                     display_name @com.sap.vocabularies.UI.v1.SelectionFields
+//                                                     documentation
+//                                                     > Annotation @com.sap.vocabularies.UI.v1.SelectionFields
+                      <Collection>
+                          <PropertyPath>category_ID</PropertyPath>
+//                                      ^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#category_ID.
+                          <PropertyPath>dimensions/width</PropertyPath>
+//                                      ^^^^^^^^^^ reference scip-odata odata CatalogService . Products#dimensions.
+//                                                 ^^^^^ reference scip-odata odata CatalogService . Dimensions#width.
+                      </Collection>
+                  </Annotation>
+                  <Annotation Term="UI.Facets">
+//                                  ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . Facets.
+//                                  ^^^^^^^^^ definition scip-odata odata CatalogService . Products#`@com.sap.vocabularies.UI.v1.Facets`.
+//                                            kind Property
+//                                            display_name @com.sap.vocabularies.UI.v1.Facets
+//                                            documentation
+//                                            > Annotation @com.sap.vocabularies.UI.v1.Facets
+                      <Collection>
+                          <Record Type="UI.ReferenceFacet">
+//                                      ^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . ReferenceFacet#
+                              <PropertyValue Property="Target" AnnotationPath="reviews/@UI.LineItem"/>
+//                                                     ^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . ReferenceFacet#Target.
+//                                                                             ^^^^^^^ reference scip-odata odata CatalogService . Products#reviews.
+//                                                                                     ^^^^^^^^^^^^ reference scip-odata odata CatalogService . Reviews#`@com.sap.vocabularies.UI.v1.LineItem`.
+//                                                                                      ^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . LineItem.
+                          </Record>
+                      </Collection>
+                  </Annotation>
+              </Annotations>
+              <Annotations Target="Shop.Products/category_ID">
+//                                 ^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#
+//                                               ^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#category_ID.
+                  <Annotation Term="Common.ValueList">
+//                                  ^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . ValueList.
+//                                  ^^^^^^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#category_ID.`@com.sap.vocabularies.Common.v1.ValueList`.
+//                                                   kind Property
+//                                                   display_name @com.sap.vocabularies.Common.v1.ValueList
+//                                                   documentation
+//                                                   > Annotation @com.sap.vocabularies.Common.v1.ValueList
+                      <Record>
+                          <PropertyValue Property="CollectionPath" String="Categories"/>
+//                                                 ^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . ValueListType#CollectionPath.
+//                                                                         ^^^^^^^^^^ reference scip-odata odata CatalogService . EntityContainer#Categories.
+                          <PropertyValue Property="Parameters">
+//                                                 ^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . ValueListType#Parameters.
+                              <Collection>
+                                  <Record Type="Common.ValueListParameterInOut">
+//                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . ValueListParameterInOut#
+                                      <PropertyValue Property="LocalDataProperty" PropertyPath="category_ID"/>
+//                                                             ^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . ValueListParameterInOut#LocalDataProperty.
+//                                                                                              ^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#category_ID.
+                                      <PropertyValue Property="ValueListProperty" String="ID"/>
+//                                                             ^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . ValueListParameterInOut#ValueListProperty.
+//                                                                                        ^^ reference scip-odata odata CatalogService . Categories#ID.
+                                  </Record>
+                              </Collection>
+                          </PropertyValue>
+                      </Record>
+                  </Annotation>
+                  <Annotation Term="Common.Text" Path="category/name">
+//                                  ^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Text.
+//                                  ^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#category_ID.`@com.sap.vocabularies.Common.v1.Text`.
+//                                              kind Property
+//                                              display_name @com.sap.vocabularies.Common.v1.Text
+//                                              documentation
+//                                              > Annotation @com.sap.vocabularies.Common.v1.Text
+//                                                     ^^^^^^^^ reference scip-odata odata CatalogService . Products#category.
+//                                                              ^^^^ reference scip-odata odata CatalogService . Categories#name.
+                      <Annotation Term="UI.TextArrangement" EnumMember="UI.TextArrangementType/TextFirst"/>
+//                                      ^^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . TextArrangement.
+//                                                                      ^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . TextArrangementType#
+//                                                                                             ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . TextArrangementType#TextFirst.
+                  </Annotation>
+              </Annotations>
+              <Annotations Target="Shop.EntityContainer/Products">
+//                                 ^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . EntityContainer#
+//                                                      ^^^^^^^^ reference scip-odata odata CatalogService . EntityContainer#Products.
+                  <Annotation Term="Common.DraftRoot">
+//                                  ^^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . DraftRoot.
+//                                  ^^^^^^^^^^^^^^^^ definition scip-odata odata CatalogService . EntityContainer#Products.`@com.sap.vocabularies.Common.v1.DraftRoot`.
+//                                                   kind Property
+//                                                   display_name @com.sap.vocabularies.Common.v1.DraftRoot
+//                                                   documentation
+//                                                   > Annotation @com.sap.vocabularies.Common.v1.DraftRoot
+                      <Record/>
+                  </Annotation>
+              </Annotations>
+              <Annotations Target="Shop.addReview(Shop.Products)/rating">
+//                                 ^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . addReview().
+//                                                ^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#
+//                                                               ^^^^^^ reference scip-odata odata CatalogService . addReview().(rating)
+                  <Annotation Term="Common.Label" String="Rating"/>
+//                                  ^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Label.
+//                                  ^^^^^^^^^^^^ definition scip-odata odata CatalogService . addReview().(rating)`@com.sap.vocabularies.Common.v1.Label`.
+//                                               kind Property
+//                                               display_name @com.sap.vocabularies.Common.v1.Label
+//                                               documentation
+//                                               > Annotation @com.sap.vocabularies.Common.v1.Label
+              </Annotations>
+              <Annotations Target="Shop.Reviews">
+//                                 ^^^^^^^^^^^^ reference scip-odata odata CatalogService . Reviews#
+                  <Annotation Term="UI.LineItem">
+//                                  ^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . LineItem.
+//                                  ^^^^^^^^^^^ definition scip-odata odata CatalogService . Reviews#`@com.sap.vocabularies.UI.v1.LineItem`.
+//                                              kind Property
+//                                              display_name @com.sap.vocabularies.UI.v1.LineItem
+//                                              documentation
+//                                              > Annotation @com.sap.vocabularies.UI.v1.LineItem
+                      <Collection>
+                          <Record Type="UI.DataField"><PropertyValue Property="Value" Path="author"/></Record>
+//                                      ^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#
+//                                                                             ^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#Value.
+//                                                                                          ^^^^^^ reference scip-odata odata CatalogService . Reviews#author.
+                          <Record Type="UI.DataField"><PropertyValue Property="Value" Path="product/name"/></Record>
+//                                      ^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#
+//                                                                             ^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#Value.
+//                                                                                          ^^^^^^^ reference scip-odata odata CatalogService . Reviews#product.
+//                                                                                                  ^^^^ reference scip-odata odata CatalogService . Products#name.
+                      </Collection>
+                  </Annotation>
+              </Annotations>
+          </Schema>
+      </edmx:DataServices>
+  </edmx:Edmx>
+  

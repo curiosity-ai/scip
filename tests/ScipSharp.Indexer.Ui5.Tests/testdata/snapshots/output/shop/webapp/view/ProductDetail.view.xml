@@ -1,0 +1,70 @@
+  <mvc:View
+//     ^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`ProductDetail.view`#
+//          kind Class
+//          display_name ProductDetail.view
+//          documentation
+//          > XML view demo.shop.view.ProductDetail
+//     ^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#
+   controllerName="demo.shop.controller.ProductDetail"
+// ^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#controllerName.
+//                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductDetail#
+   xmlns="sap.m"
+   xmlns:mvc="sap.ui.core.mvc">
+   <Page id="detailPage" title="{i18n>detailTitle}" showNavButton="true" navButtonPress="onNavBack"
+//  ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#
+//           ^^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`ProductDetail.view`#detailPage.
+//                      kind Field
+//                      display_name detailPage
+//                      documentation
+//                      > Control id detailPage (sap.m.Page)
+//                       ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#title.
+//                               ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
+//                                    ^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#detailTitle.
+//                                                  ^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#showNavButton.
+//                                                                       ^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#navButtonPress.
+//                                                                                       ^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductDetail#onNavBack().
+    binding="{/Products(42)}">
+//             ^^^^^^^^ reference scip-odata odata CatalogService . EntityContainer#Products.
+    <ObjectHeader title="{name}" number="{price}" numberUnit="{currency_code}">
+//   ^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectHeader#
+//                ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectHeader#title.
+//                        ^^^^ reference scip-odata odata CatalogService . Products#name.
+//                               ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectHeader#number.
+//                                        ^^^^^ reference scip-odata odata CatalogService . Products#price.
+//                                                ^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectHeader#numberUnit.
+//                                                             ^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#currency_code.
+     <attributes>
+//    ^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectHeader#attributes.
+      <ObjectAttribute title="{i18n>category}" text="{category/name}"/>
+//     ^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectAttribute#
+//                     ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectAttribute#title.
+//                             ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
+//                                  ^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#category.
+//                                             ^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectAttribute#text.
+//                                                    ^^^^^^^^ reference scip-odata odata CatalogService . Products#category.
+//                                                             ^^^^ reference scip-odata odata CatalogService . Categories#name.
+     </attributes>
+    </ObjectHeader>
+    <List items="{reviews}" headerText="{i18n>reviews}">
+//   ^^^^ reference scip-ui5 ui5 sap.m . sap/m/List#
+//        ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/List#items.
+//                ^^^^^^^ reference scip-odata odata CatalogService . Products#reviews.
+//                          ^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/List#headerText.
+//                                       ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
+//                                            ^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#reviews.
+     <StandardListItem title="{author}" description="{text}" counter="{rating}"/>
+//    ^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/StandardListItem#
+//                     ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/StandardListItem#title.
+//                             ^^^^^^ reference scip-odata odata CatalogService . Reviews#author.
+//                                      ^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/StandardListItem#description.
+//                                                    ^^^^ reference scip-odata odata CatalogService . Reviews#text.
+//                                                           ^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/StandardListItem#counter.
+//                                                                     ^^^^^^ reference scip-odata odata CatalogService . Reviews#rating.
+    </List>
+    <mvc:XMLView viewName="demo.shop.view.App"/>
+//       ^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/XMLView#
+//               ^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/XMLView#viewName.
+//                         ^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`App.view`#
+   </Page>
+  </mvc:View>
+  

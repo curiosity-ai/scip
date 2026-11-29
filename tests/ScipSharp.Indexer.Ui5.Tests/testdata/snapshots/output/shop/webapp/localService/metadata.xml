@@ -1,0 +1,344 @@
+  <?xml version="1.0" encoding="utf-8"?>
+  <edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Core.V1.xml">
+      <edmx:Include Alias="Core" Namespace="Org.OData.Core.V1"/>
+    </edmx:Reference>
+    <edmx:DataServices>
+      <Schema Namespace="CatalogService" Alias="self" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+        <EntityContainer Name="EntityContainer">
+//                             ^^^^^^^^^^^^^^^ definition scip-odata odata CatalogService . EntityContainer#
+//                                             kind Class
+//                                             display_name EntityContainer
+//                                             documentation
+//                                             > EntityContainer CatalogService.EntityContainer
+          <EntitySet Name="Products" EntityType="CatalogService.Products">
+//                         ^^^^^^^^ definition scip-odata odata CatalogService . EntityContainer#Products.
+//                                  kind Field
+//                                  display_name Products
+//                                  documentation
+//                                  > EntitySet CatalogService.EntityContainer/Products: CatalogService.Products
+//                                               ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#
+            <NavigationPropertyBinding Path="category" Target="Categories"/>
+//                                           ^^^^^^^^ reference scip-odata odata CatalogService . Products#category.
+//                                                             ^^^^^^^^^^ reference scip-odata odata CatalogService . EntityContainer#Categories.
+            <NavigationPropertyBinding Path="reviews" Target="Reviews"/>
+//                                           ^^^^^^^ reference scip-odata odata CatalogService . Products#reviews.
+//                                                            ^^^^^^^ reference scip-odata odata CatalogService . EntityContainer#Reviews.
+          </EntitySet>
+          <EntitySet Name="Categories" EntityType="self.Categories">
+//                         ^^^^^^^^^^ definition scip-odata odata CatalogService . EntityContainer#Categories.
+//                                    kind Field
+//                                    display_name Categories
+//                                    documentation
+//                                    > EntitySet CatalogService.EntityContainer/Categories: CatalogService.Categories
+//                                                 ^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Categories#
+            <NavigationPropertyBinding Path="products" Target="Products"/>
+//                                           ^^^^^^^^ reference scip-odata odata CatalogService . Categories#products.
+//                                                             ^^^^^^^^ reference scip-odata odata CatalogService . EntityContainer#Products.
+          </EntitySet>
+          <EntitySet Name="Reviews" EntityType="CatalogService.Reviews"/>
+//                         ^^^^^^^ definition scip-odata odata CatalogService . EntityContainer#Reviews.
+//                                 kind Field
+//                                 display_name Reviews
+//                                 documentation
+//                                 > EntitySet CatalogService.EntityContainer/Reviews: CatalogService.Reviews
+//                                              ^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Reviews#
+          <Singleton Name="Settings" Type="CatalogService.Settings"/>
+//                         ^^^^^^^^ definition scip-odata odata CatalogService . EntityContainer#Settings.
+//                                  kind Field
+//                                  display_name Settings
+//                                  documentation
+//                                  > Singleton CatalogService.EntityContainer/Settings: CatalogService.Settings
+//                                         ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Settings#
+          <ActionImport Name="resetStock" Action="CatalogService.resetStock"/>
+//                            ^^^^^^^^^^ definition scip-odata odata CatalogService . EntityContainer#resetStock().
+//                                       kind Method
+//                                       display_name resetStock
+//                                       documentation
+//                                       > ActionImport CatalogService.EntityContainer/resetStock
+//                                                ^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . resetStock().
+        </EntityContainer>
+        <EntityType Name="Products">
+//                        ^^^^^^^^ definition scip-odata odata CatalogService . Products#
+//                                 kind Class
+//                                 display_name Products
+//                                 documentation
+//                                 > EntityType CatalogService.Products
+          <Key>
+            <PropertyRef Name="ID"/>
+//                             ^^ reference scip-odata odata CatalogService . Products#ID.
+          </Key>
+          <Property Name="ID" Type="Edm.Int32" Nullable="false"/>
+//                        ^^ definition scip-odata odata CatalogService . Products#ID.
+//                           kind Property
+//                           display_name ID
+//                           documentation
+//                           > Property CatalogService.Products/ID: Edm.Int32
+//                                  ^^^^^^^^^ reference scip-odata odata Edm . Int32#
+          <Property Name="name" Type="Edm.String" MaxLength="100"/>
+//                        ^^^^ definition scip-odata odata CatalogService . Products#name.
+//                             kind Property
+//                             display_name name
+//                             documentation
+//                             > Property CatalogService.Products/name: Edm.String
+//                                    ^^^^^^^^^^ reference scip-odata odata Edm . String#
+          <Property Name="price" Type="Edm.Decimal" Scale="2" Precision="9"/>
+//                        ^^^^^ definition scip-odata odata CatalogService . Products#price.
+//                              kind Property
+//                              display_name price
+//                              documentation
+//                              > Property CatalogService.Products/price: Edm.Decimal
+//                                     ^^^^^^^^^^^ reference scip-odata odata Edm . Decimal#
+          <Property Name="currency_code" Type="Edm.String" MaxLength="3"/>
+//                        ^^^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#currency_code.
+//                                      kind Property
+//                                      display_name currency_code
+//                                      documentation
+//                                      > Property CatalogService.Products/currency_code: Edm.String
+//                                             ^^^^^^^^^^ reference scip-odata odata Edm . String#
+          <Property Name="stock" Type="Edm.Int32"/>
+//                        ^^^^^ definition scip-odata odata CatalogService . Products#stock.
+//                              kind Property
+//                              display_name stock
+//                              documentation
+//                              > Property CatalogService.Products/stock: Edm.Int32
+//                                     ^^^^^^^^^ reference scip-odata odata Edm . Int32#
+          <Property Name="status" Type="self.Status"/>
+//                        ^^^^^^ definition scip-odata odata CatalogService . Products#status.
+//                               kind Property
+//                               display_name status
+//                               documentation
+//                               > Property CatalogService.Products/status: CatalogService.Status
+//                                      ^^^^^^^^^^^ reference scip-odata odata CatalogService . Status#
+          <Property Name="dimensions" Type="CatalogService.Dimensions"/>
+//                        ^^^^^^^^^^ definition scip-odata odata CatalogService . Products#dimensions.
+//                                   kind Property
+//                                   display_name dimensions
+//                                   documentation
+//                                   > Property CatalogService.Products/dimensions: CatalogService.Dimensions
+//                                          ^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Dimensions#
+          <NavigationProperty Name="category" Type="CatalogService.Categories" Partner="products">
+//                                  ^^^^^^^^ definition scip-odata odata CatalogService . Products#category.
+//                                           kind Field
+//                                           display_name category
+//                                           documentation
+//                                           > NavigationProperty CatalogService.Products/category: CatalogService.Categories
+//                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Categories#
+//                                                                                      ^^^^^^^^ reference scip-odata odata CatalogService . Categories#products.
+            <ReferentialConstraint Property="category_ID" ReferencedProperty="ID"/>
+//                                           ^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#category_ID.
+//                                                                            ^^ reference scip-odata odata CatalogService . Categories#ID.
+          </NavigationProperty>
+          <Property Name="category_ID" Type="Edm.Int32"/>
+//                        ^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#category_ID.
+//                                    kind Property
+//                                    display_name category_ID
+//                                    documentation
+//                                    > Property CatalogService.Products/category_ID: Edm.Int32
+//                                           ^^^^^^^^^ reference scip-odata odata Edm . Int32#
+          <NavigationProperty Name="reviews" Type="Collection(CatalogService.Reviews)" Partner="product"/>
+//                                  ^^^^^^^ definition scip-odata odata CatalogService . Products#reviews.
+//                                          kind Field
+//                                          display_name reviews
+//                                          documentation
+//                                          > NavigationProperty CatalogService.Products/reviews: Collection(CatalogService.Reviews)
+//                                                            ^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Reviews#
+//                                                                                              ^^^^^^^ reference scip-odata odata CatalogService . Reviews#product.
+          <Annotation Term="Core.Description" String="A product of the catalog"/>
+//                          ^^^^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Description.
+//                          ^^^^^^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#`@Org.OData.Core.V1.Description`.
+//                                           kind Property
+//                                           display_name @Org.OData.Core.V1.Description
+//                                           documentation
+//                                           > Annotation @Org.OData.Core.V1.Description
+        </EntityType>
+        <EntityType Name="Categories">
+//                        ^^^^^^^^^^ definition scip-odata odata CatalogService . Categories#
+//                                   kind Class
+//                                   display_name Categories
+//                                   documentation
+//                                   > EntityType CatalogService.Categories
+          <Key>
+            <PropertyRef Name="ID"/>
+//                             ^^ reference scip-odata odata CatalogService . Categories#ID.
+          </Key>
+          <Property Name="ID" Type="Edm.Int32" Nullable="false"/>
+//                        ^^ definition scip-odata odata CatalogService . Categories#ID.
+//                           kind Property
+//                           display_name ID
+//                           documentation
+//                           > Property CatalogService.Categories/ID: Edm.Int32
+//                                  ^^^^^^^^^ reference scip-odata odata Edm . Int32#
+          <Property Name="name" Type="Edm.String"/>
+//                        ^^^^ definition scip-odata odata CatalogService . Categories#name.
+//                             kind Property
+//                             display_name name
+//                             documentation
+//                             > Property CatalogService.Categories/name: Edm.String
+//                                    ^^^^^^^^^^ reference scip-odata odata Edm . String#
+          <NavigationProperty Name="products" Type="Collection(CatalogService.Products)" Partner="category"/>
+//                                  ^^^^^^^^ definition scip-odata odata CatalogService . Categories#products.
+//                                           kind Field
+//                                           display_name products
+//                                           documentation
+//                                           > NavigationProperty CatalogService.Categories/products: Collection(CatalogService.Products)
+//                                                             ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#
+//                                                                                                ^^^^^^^^ reference scip-odata odata CatalogService . Products#category.
+        </EntityType>
+        <EntityType Name="Reviews">
+//                        ^^^^^^^ definition scip-odata odata CatalogService . Reviews#
+//                                kind Class
+//                                display_name Reviews
+//                                documentation
+//                                > EntityType CatalogService.Reviews
+          <Key>
+            <PropertyRef Name="ID"/>
+//                             ^^ reference scip-odata odata CatalogService . Reviews#ID.
+          </Key>
+          <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+//                        ^^ definition scip-odata odata CatalogService . Reviews#ID.
+//                           kind Property
+//                           display_name ID
+//                           documentation
+//                           > Property CatalogService.Reviews/ID: Edm.Guid
+//                                  ^^^^^^^^ reference scip-odata odata Edm . Guid#
+          <Property Name="author" Type="Edm.String"/>
+//                        ^^^^^^ definition scip-odata odata CatalogService . Reviews#author.
+//                               kind Property
+//                               display_name author
+//                               documentation
+//                               > Property CatalogService.Reviews/author: Edm.String
+//                                      ^^^^^^^^^^ reference scip-odata odata Edm . String#
+          <Property Name="text" Type="Edm.String"/>
+//                        ^^^^ definition scip-odata odata CatalogService . Reviews#text.
+//                             kind Property
+//                             display_name text
+//                             documentation
+//                             > Property CatalogService.Reviews/text: Edm.String
+//                                    ^^^^^^^^^^ reference scip-odata odata Edm . String#
+          <Property Name="rating" Type="Edm.Int16"/>
+//                        ^^^^^^ definition scip-odata odata CatalogService . Reviews#rating.
+//                               kind Property
+//                               display_name rating
+//                               documentation
+//                               > Property CatalogService.Reviews/rating: Edm.Int16
+//                                      ^^^^^^^^^ reference scip-odata odata Edm . Int16#
+          <NavigationProperty Name="product" Type="CatalogService.Products" Partner="reviews"/>
+//                                  ^^^^^^^ definition scip-odata odata CatalogService . Reviews#product.
+//                                          kind Field
+//                                          display_name product
+//                                          documentation
+//                                          > NavigationProperty CatalogService.Reviews/product: CatalogService.Products
+//                                                 ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#
+//                                                                                   ^^^^^^^ reference scip-odata odata CatalogService . Products#reviews.
+        </EntityType>
+        <EntityType Name="Settings">
+//                        ^^^^^^^^ definition scip-odata odata CatalogService . Settings#
+//                                 kind Class
+//                                 display_name Settings
+//                                 documentation
+//                                 > EntityType CatalogService.Settings
+          <Key>
+            <PropertyRef Name="ID"/>
+//                             ^^ reference scip-odata odata CatalogService . Settings#ID.
+          </Key>
+          <Property Name="ID" Type="Edm.Int32" Nullable="false"/>
+//                        ^^ definition scip-odata odata CatalogService . Settings#ID.
+//                           kind Property
+//                           display_name ID
+//                           documentation
+//                           > Property CatalogService.Settings/ID: Edm.Int32
+//                                  ^^^^^^^^^ reference scip-odata odata Edm . Int32#
+        </EntityType>
+        <ComplexType Name="Dimensions">
+//                         ^^^^^^^^^^ definition scip-odata odata CatalogService . Dimensions#
+//                                    kind Struct
+//                                    display_name Dimensions
+//                                    documentation
+//                                    > ComplexType CatalogService.Dimensions
+          <Property Name="width" Type="Edm.Decimal"/>
+//                        ^^^^^ definition scip-odata odata CatalogService . Dimensions#width.
+//                              kind Property
+//                              display_name width
+//                              documentation
+//                              > Property CatalogService.Dimensions/width: Edm.Decimal
+//                                     ^^^^^^^^^^^ reference scip-odata odata Edm . Decimal#
+          <Property Name="height" Type="Edm.Decimal"/>
+//                        ^^^^^^ definition scip-odata odata CatalogService . Dimensions#height.
+//                               kind Property
+//                               display_name height
+//                               documentation
+//                               > Property CatalogService.Dimensions/height: Edm.Decimal
+//                                      ^^^^^^^^^^^ reference scip-odata odata Edm . Decimal#
+        </ComplexType>
+        <EnumType Name="Status">
+//                      ^^^^^^ definition scip-odata odata CatalogService . Status#
+//                             kind Enum
+//                             display_name Status
+//                             documentation
+//                             > EnumType CatalogService.Status
+          <Member Name="Available" Value="0"/>
+//                      ^^^^^^^^^ definition scip-odata odata CatalogService . Status#Available.
+//                                kind EnumMember
+//                                display_name Available
+//                                documentation
+//                                > CatalogService.Status/Available = 0
+          <Member Name="SoldOut" Value="1"/>
+//                      ^^^^^^^ definition scip-odata odata CatalogService . Status#SoldOut.
+//                              kind EnumMember
+//                              display_name SoldOut
+//                              documentation
+//                              > CatalogService.Status/SoldOut = 1
+        </EnumType>
+        <Action Name="resetStock" IsBound="false">
+//                    ^^^^^^^^^^ definition scip-odata odata CatalogService . resetStock().
+//                               kind Method
+//                               display_name resetStock
+//                               documentation
+//                               > Action CatalogService.resetStock
+          <Parameter Name="amount" Type="Edm.Int32"/>
+//                         ^^^^^^ definition scip-odata odata CatalogService . resetStock().(amount)
+//                                kind Parameter
+//                                display_name amount
+//                                documentation
+//                                > Parameter amount: Edm.Int32
+//                                       ^^^^^^^^^ reference scip-odata odata Edm . Int32#
+        </Action>
+        <Action Name="addReview" IsBound="true" EntitySetPath="in/reviews">
+//                    ^^^^^^^^^ definition scip-odata odata CatalogService . addReview().
+//                              kind Method
+//                              display_name addReview
+//                              documentation
+//                              > Action CatalogService.addReview (bound)
+          <Parameter Name="in" Type="CatalogService.Products"/>
+//                         ^^ definition scip-odata odata CatalogService . addReview().(in)
+//                            kind Parameter
+//                            display_name in
+//                            documentation
+//                            > Parameter in: CatalogService.Products
+//                                   ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#
+          <Parameter Name="rating" Type="Edm.Int16"/>
+//                         ^^^^^^ definition scip-odata odata CatalogService . addReview().(rating)
+//                                kind Parameter
+//                                display_name rating
+//                                documentation
+//                                > Parameter rating: Edm.Int16
+//                                       ^^^^^^^^^ reference scip-odata odata Edm . Int16#
+          <ReturnType Type="CatalogService.Reviews"/>
+//                          ^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Reviews#
+        </Action>
+        <Annotations Target="CatalogService.Products/price">
+//                           ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata CatalogService . Products#
+//                                                   ^^^^^ reference scip-odata odata CatalogService . Products#price.
+          <Annotation Term="Core.Computed" Bool="false"/>
+//                          ^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
+//                          ^^^^^^^^^^^^^ definition scip-odata odata CatalogService . Products#price.`@Org.OData.Core.V1.Computed`.
+//                                        kind Property
+//                                        display_name @Org.OData.Core.V1.Computed
+//                                        documentation
+//                                        > Annotation @Org.OData.Core.V1.Computed
+        </Annotations>
+      </Schema>
+    </edmx:DataServices>
+  </edmx:Edmx>
+  
