@@ -1,0 +1,13 @@
+{
+    "name": "@capire/sflight",
+    "version": "1.0.0",
+    "devDependencies": {
+        "@cap-js/sqlite": "*"
+    },
+    "private": true,
+    "cds": {
+        "features": {
+            "ieee754compatible": true
+        }
+    }
+}

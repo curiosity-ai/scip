@@ -1,0 +1,6 @@
+scip-cap npm @sap/cds . cds/
+scip-cap npm @sap/cds . cds/Decimal#
+scip-cap npm @sap/cds . cds/Integer#
+scip-cap npm @sap/cds . cds/String#
+scip-cap npm @sap/cds . cds/Timestamp#
+scip-cap npm @sap/cds . cds/UUID#
