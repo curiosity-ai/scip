@@ -64,7 +64,8 @@ scip lint index.scip
   `redirected to`, and CAP's auto-redirection to the service's projection of a target. Generated foreign keys
   (`author_ID`) resolve to the association and the target key, `$self`/`$projection`/`_it`/`in`, `:param`, mixins,
   join aliases and correlated sub-queries are supported; annotation values resolve against the annotated entity
-  (sub-element annotations first against the structure).
+  (sub-element annotations first against the structure); `#enum` symbols resolve against the compared or defined
+  element's enum (inline or through its enum type).
 * **i18n** (`Semantics/I18n.cs`): `_i18n`/`i18n` folders (`.properties` with comments and continuation lines); a
   `{i18n>key}` in a string annotation is looked up next to the model file and up its directories (as CAP does), then
   in every bundle. Each `.properties` file is a document whose keys are definitions; the default bundle's text documents
@@ -121,8 +122,9 @@ compares definitions with `cds compile --to csn` when `cds` is on the PATH (skip
 
 ## Known gaps
 
-* Enum symbol references (`#available`, `#Accepted`) are not resolved to enum values (their type is not inferred);
-  bare annotation enum identifiers (`@Search.ranking: HIGH`) are ignored.
+* Enum symbols (`#Accepted`) resolve only against the element last compared with in the same expression
+  (`code = #Accepted`) or the element being defined (`default #open`, calculated values); vocabulary enums in
+  annotations (`#TextOnly`) and bare enum identifiers (`@Search.ranking: HIGH`) are not linked.
 * Annotation names (`@UI.LineItem`) are not linked to vocabulary definitions; string paths inside annotations
   (`Target: '@UI.FieldGroup#General'`, `'texts/@UI.LineItem'`) are not parsed.
 * Generated elements beyond `texts`/`localized`/`up_`/foreign keys (e.g. `ID_texts` of the texts aspect, draft

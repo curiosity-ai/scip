@@ -124,6 +124,7 @@
 //         enclosing_symbol scip-cap npm @test/features 1.2.3 test/library/Books#
 //         relationship scip-cap npm @test/features 1.2.3 test/library/BookStatus# type_definition
 //             ^^^^^^^^^^ reference scip-cap npm @test/features 1.2.3 test/library/BookStatus#
+//                                 ^^^^^^^^^ reference scip-cap npm @test/features 1.2.3 test/library/BookStatus#available.
 //                                         ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 test/library/Books#status.
 //  ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 test/library/Books#tags.
     tags     : many String;

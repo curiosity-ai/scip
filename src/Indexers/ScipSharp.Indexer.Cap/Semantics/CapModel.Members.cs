@@ -229,6 +229,29 @@ internal sealed partial class CapModel
         return m;
     }
 
+    /// <summary>The enum value <paramref name="name"/> of an element's inline enum or of its (derived) enum type.</summary>
+    public Member? FindEnumValue(Member m, string name)
+    {
+        if (m.Decl?.Enum is { } inline)
+        {
+            var decl = inline.FirstOrDefault(v => v.Name.Text == name);
+            return decl is not null && EnumByDecl.TryGetValue(decl, out var value) ? value : null;
+        }
+
+        var type = TypeDefinition(m.Type, m.Scope);
+        for (var hops = 0; type is not null && hops < 32; hops++)
+        {
+            if (type.EnumValues.FirstOrDefault(v => v.Name == name) is { } value)
+            {
+                return value;
+            }
+
+            type = type.Syntax?.Enum is null ? TypeDefinition(type.Type, type.Scope) : null;
+        }
+
+        return null;
+    }
+
     /// <summary>A bound action of a definition (declared or added by <c>extend … with actions</c>).</summary>
     public static Member? FindAction(Def def, string name) => def.Actions.FirstOrDefault(a => a.Name == name);
 

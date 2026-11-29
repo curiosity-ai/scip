@@ -259,6 +259,22 @@ public class ResolutionTests
     }
 
     [Test]
+    public async Task EnumSymbols()
+    {
+        const string cds = """
+            type Code : String enum { open = 'O'; closed = 'C'; }
+            entity Status { key code : Code; control : Integer enum { ro = 1; rw = 3; } = (code = #closed ? #ro : #rw); }
+            entity Items { status : Code default #open; }
+            """;
+        var index = IndexCds(cds);
+        await Assert.That(Lint(index)).IsEmpty();
+        await Assert.That(SymbolsAt(index, cds, "closed")).IsEquivalentTo(new[] { Pkg + "Code#closed." });
+        await Assert.That(SymbolsAt(index, cds, "ro")).IsEquivalentTo(new[] { Pkg + "Status#control.ro." });
+        await Assert.That(SymbolsAt(index, cds, "rw")).IsEquivalentTo(new[] { Pkg + "Status#control.rw." });
+        await Assert.That(SymbolsAt(index, cds, "open")).IsEquivalentTo(new[] { Pkg + "Code#open." });
+    }
+
+    [Test]
     public async Task ParametersAndMixins()
     {
         const string cds = """

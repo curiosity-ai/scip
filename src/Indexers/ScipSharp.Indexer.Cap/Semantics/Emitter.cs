@@ -20,6 +20,12 @@ internal sealed class Emitter
     private readonly SymbolRegistry _registry;
     private int _depth;
 
+    /// <summary>The element whose default/value is being emitted (for <c>#enum</c> symbols).</summary>
+    private Member? _enumContext;
+
+    /// <summary>The member the last path of the current expression sequence resolved to (for <c>x = #enum</c>).</summary>
+    private Member? _lastPath;
+
     private Emitter(CapModel model, I18nCatalog i18n, SymbolInfos infos, ModelFile file, DocumentBuilder doc, SymbolRegistry registry)
     {
         _registry = registry;
@@ -339,6 +345,8 @@ internal sealed class Emitter
             EmitType(type, scope, exprScope, m, m.Owner);
         }
 
+        var outerContext = _enumContext;
+        _enumContext = m;
         if (e.Default is { } d)
         {
             EmitExpr(d, exprScope, scope);
@@ -348,6 +356,8 @@ internal sealed class Emitter
         {
             EmitExpr(v, exprScope, scope);
         }
+
+        _enumContext = outerContext;
 
         foreach (var value in e.Enum ?? [])
         {
@@ -871,16 +881,23 @@ internal sealed class Emitter
                     Unresolved(path.Span, string.Join('.', path.Steps.Select(s => s.Name.Text)));
                 }
 
+                _lastPath = resolved as Member;
+                break;
+            case LiteralExpr { Text: "#" } symbol:
+                EmitEnumSymbol(symbol.Span);
                 break;
             case ParamRefExpr param:
                 EmitParameterRef(param, scope);
                 break;
             case SequenceExpr seq:
+                var outerLast = _lastPath;
+                _lastPath = null;
                 foreach (var item in seq.Items)
                 {
                     EmitExpr(item, scope, names);
                 }
 
+                _lastPath = outerLast;
                 break;
             case ListExpr list:
                 foreach (var item in list.Items)
@@ -903,6 +920,25 @@ internal sealed class Emitter
         }
 
         Leave();
+    }
+
+    /// <summary><c>#name</c>: an enum value of the element compared with (<c>status = #open</c>) or being defined (<c>default #open</c>).</summary>
+    private void EmitEnumSymbol(TextSpan span)
+    {
+        if (span.End - span.Start < 2)
+        {
+            return;
+        }
+
+        var name = _file.Source.Slice(span.Start + 1, span.End);
+        foreach (var candidate in new[] { _lastPath, _enumContext })
+        {
+            if (candidate is not null && _model.FindEnumValue(candidate, name) is { } value)
+            {
+                Reference(new TextSpan(span.Start + 1, span.End), value.Symbol, value);
+                return;
+            }
+        }
     }
 
     private void EmitParameterRef(ParamRefExpr param, ExprScope scope)
