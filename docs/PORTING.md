@@ -25,6 +25,8 @@
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Pascal` | new indexer (see TODO.md for gaps) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Sql` | new indexer (see TODO.md for gaps) |
 | abaplint (`packages/core`, via an existing C# port; no upstream SCIP indexer) | `src/Indexers/ScipSharp.Indexer.Abap` | new indexer (see its README) |
+| (none — native) | `src/Indexers/ScipSharp.Indexer.Cap` | new indexer (see TODO.md for gaps) |
+| (none — native) | `src/Indexers/ScipSharp.Indexer.Ui5` | new indexer (see TODO.md for gaps) |
 
 ## Key differences from the Go implementation
 
@@ -106,4 +108,32 @@ structure test suites run in `tests/ScipSharp.Indexer.Abap.Tests`.
 - abaplint records no reference for `CALL FUNCTION 'X'`, `INCLUDE`, `SUBMIT`, `CLASS … IMPLEMENTATION` or dictionary types and
   tables; those are added from the statement trees.
 - See `src/Indexers/ScipSharp.Indexer.Abap/README.md` for the symbol layout and the known gaps.
+- **CDS and RAP.** The CDS lexer and combinator grammar (`packages/core/src/cds`), the BDEF parser (`src/bdef`) and the
+  DDLS, DDLX, BDEF, SRVD and SRVB objects are ported from abaplint 2.120.126 into `Language/Cds` and `Language/Bdef`
+  (all 347 CDS and 19 BDEF parser cases of abaplint pass). `CDSDetermineTypes` gives CDS entities structure types for the
+  ABAP syntax check (an optional node test compares them with `@abaplint/core`). abaplint has no parser for access
+  controls (DCLS) or service definitions (SRVD); these use hand-written token readers over the CDS lexer, and SRVB is read
+  from its abapGit XML. The SCIP mapping (CDS declarations, path resolution through sources and associations, BDEF
+  members, EML and derived types in ABAP, handler-method relationships) lives in `Rap/`.
+
+### SAP CAP CDS (`ScipSharp.Indexer.Cap`)
+
+Native, no upstream; `@sap/cds`, `@sap/cds-compiler` and cds-lsp (SAP Developer License) are neither used nor read. A CDL
+lexer, a tolerant recursive-descent parser for CDL with embedded CQL/CXL, and a CSN reader produce one syntax tree. Model
+loading follows `using … from` into relative files, npm workspaces, `node_modules` and `@sap/cds/common` (a stand-in
+written from the public capire docs when `@sap/cds` is not installed). A two-pass resolver handles aliases and namespaces,
+includes, projections, associations, `extend`/`annotate`, auto-exposure and auto-redirection, generated
+`texts`/`up_`/foreign keys, `#enum` values and i18n bundles. Symbols are `scip-cap npm <package> <version>` with dotted
+names split into namespaces and types.
+
+### SAP UI5 / Fiori (`ScipSharp.Indexer.Ui5`)
+
+Native, no upstream. UI5/Fiori semantics come from the app's own artefacts: a tolerant, position-preserving XML parser
+(attribute values keep a decoded-index→offset map, so binding and annotation paths inside them get exact ranges; checked
+against `XmlReader`), a position-preserving JSON parser for `manifest.json`, a UI5 binding-syntax parser, and an OData EDM
+registry built from every EDMX document (V2 associations, V4 aliases, annotation documents). Names resolve through the
+descriptor: model → dataSource → local metadata, routing targets → views, `sap.app.id` → module namespace. OData symbols
+(`scip-odata odata <namespace> . Entity#prop.`) use only CSDL names so that a CAP or RAP index could match them later.
+UI5 library metadata (`api.json`) is not loaded, and controller JS/TS gets only a cheap line and string-literal scan;
+full script semantics stay with the TypeScript indexer, whose symbols differ.
 
