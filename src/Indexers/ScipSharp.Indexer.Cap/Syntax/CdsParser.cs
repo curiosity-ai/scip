@@ -923,6 +923,16 @@ public sealed partial class CdsParser
                 ParseAnnotations(annotations);
                 var parameters = Cur.IsPunct("(") ? ParseAnnotatedParameters() : [];
                 ParseAnnotations(annotations);
+                if (AcceptKeyword("returns"))
+                {
+                    // Annotations of the returned structure's elements: `A returns { @anno field; }`.
+                    ParseAnnotations(annotations);
+                    if (Cur.IsPunct("{"))
+                    {
+                        ParseAnnotatedElements();
+                    }
+                }
+
                 into.Add(new AnnotatedAction(name, annotations, parameters));
             }
 

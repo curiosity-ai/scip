@@ -190,6 +190,19 @@ public class ParserTests
     }
 
     [Test]
+    public async Task ParsesAnnotatedActionReturns()
+    {
+        var f = Parse("""
+            annotate E actions { A returns { @anno field; }; }
+            annotate F {} actions { B (p @x) returns { @anno field; }; }
+            entity G {}
+            """);
+        await Assert.That(f.Diagnostics).IsEmpty();
+        await Assert.That(f.Statements.OfType<AnnotateStatement>().SelectMany(a => a.Actions).Select(a => a.Name.Text).ToArray()).IsEquivalentTo(new[] { "A", "B" });
+        await Assert.That(f.Statements.OfType<DefinitionStatement>().Single().Name.Text).IsEqualTo("G");
+    }
+
+    [Test]
     public async Task ParsesAnnotationValues()
     {
         var f = Parse("""

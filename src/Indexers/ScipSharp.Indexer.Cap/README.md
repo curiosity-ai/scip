@@ -147,6 +147,9 @@ compares definitions with `cds compile --to csn` when `cds` is on the PATH (skip
   https://cap.cloud.sap/docs/cds/common, annotations https://cap.cloud.sap/docs/advanced/odata, i18n
   https://cap.cloud.sap/docs/guides/i18n, models and reuse https://cap.cloud.sap/docs/guides/extensibility/composition.
 * https://github.com/SAP/cds-textmate-grammar (Apache-2.0): keyword inventory of the TextMate grammar (read only).
+* https://github.com/cap-js-community/tree-sitter-cds (Apache-2.0, commit `66bc383c`): its 60 corpus snippets were
+  used to check the parser's coverage (all but one deliberately ambiguous snippet parse without diagnostics); its
+  `stack-graphs/cds.tsg` name-binding rules were read for comparison. No code was ported.
 * Samples (Apache-2.0): SAP-samples/cloud-cap-samples, SAP-samples/cap-sflight, cap-js/incidents-app,
   SAP-samples/cloud-cap-samples-java, SAP-samples/btp-cap-multitenant-saas, cap-js/cds-dbs, cap-js/attachments,
   cap-js/change-tracking, cap-js/audit-logging. `@sap/cds` and `@sap/cds-compiler` (SAP Developer License) were
