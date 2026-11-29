@@ -22,3 +22,8 @@ contains the repository's `LICENSE` (Apache License 2.0); the repositories decla
 | `corpus/cap-sflight` | https://github.com/SAP-samples/cap-sflight | `91ebcaec1532f55a3a11fbe2515fc188165a30e2` | `app/travel_processor/webapp` |
 
 Copyright of the copied files: SAP SE or an SAP affiliate company and the respective contributors.
+
+Note on SAP-samples/cap-sflight: its `package.json` still carries `"license": "SAP SAMPLE CODE LICENSE"`, but the
+repository's `LICENSE`, `LICENSES/Apache-2.0.txt`, `REUSE.toml` (`path = "**"`, `SPDX-License-Identifier = "Apache-2.0"`)
+and README all license the project under Apache-2.0 (checked at commit `91ebcaec1532f55a3a11fbe2515fc188165a30e2`); the
+`package.json` field is stale npm metadata.

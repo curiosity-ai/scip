@@ -14,3 +14,8 @@ used by `SnapshotTests.CorpusIndexesCleanly` (no warnings, lint-clean, reference
 The `@sap/cds/common` declarations used when `@sap/cds` is not installed are a stand-in written for this indexer from
 the public capire documentation (`src/Indexers/ScipSharp.Indexer.Cap/Model/BuiltIns.cs`); no file of `@sap/cds`
 (SAP Developer License) is included.
+
+Note on SAP-samples/cap-sflight: its `package.json` still carries `"license": "SAP SAMPLE CODE LICENSE"`, but the
+repository's `LICENSE`, `LICENSES/Apache-2.0.txt`, `REUSE.toml` (`path = "**"`, `SPDX-License-Identifier = "Apache-2.0"`)
+and README all license the project under Apache-2.0 (checked at commit `91ebcaec1532f55a3a11fbe2515fc188165a30e2`); the
+`package.json` field is stale npm metadata.

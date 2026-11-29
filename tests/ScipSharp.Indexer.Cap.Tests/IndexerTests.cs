@@ -63,7 +63,7 @@ public class IndexerTests
 
     /// <summary>
     /// Optional cross-check with the CDS compiler: when <c>cds</c> is on the PATH, every definition it compiles from the
-    /// features fixture must also be defined by this indexer. Skipped (passes) when <c>cds</c> is not installed.
+    /// features fixture must also be defined by this indexer. Skipped when <c>cds</c> is not installed.
     /// </summary>
     [Test]
     public async Task DefinitionsMatchCdsCompilerWhenAvailable()
@@ -81,6 +81,7 @@ public class IndexerTests
             using var process = Process.Start(psi);
             if (process is null)
             {
+                Skip.Test("cds could not be started");
                 return;
             }
 
@@ -88,12 +89,14 @@ public class IndexerTests
             await process.WaitForExitAsync();
             if (process.ExitCode != 0)
             {
+                Skip.Test("cds compile failed (missing node modules?)");
                 return;
             }
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            return; // cds is not installed
+            Skip.Test("cds is not installed");
+            return;
         }
 
         using var json = System.Text.Json.JsonDocument.Parse(csn);
