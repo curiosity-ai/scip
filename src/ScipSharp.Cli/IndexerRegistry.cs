@@ -1,4 +1,5 @@
 using ScipSharp.Indexer.Abap;
+using ScipSharp.Indexer.Cap;
 using ScipSharp.Indexer.Clang;
 using ScipSharp.Indexer.Cobol;
 using ScipSharp.Indexer.Dart;
@@ -14,6 +15,7 @@ using ScipSharp.Indexer.Ruby;
 using ScipSharp.Indexer.Rust;
 using ScipSharp.Indexer.Sql;
 using ScipSharp.Indexer.TypeScript;
+using ScipSharp.Indexer.Ui5;
 using ScipSharp.Indexer.Vb6;
 using ScipSharp.Indexing;
 
@@ -41,5 +43,7 @@ internal static class IndexerRegistry
         new PascalIndexer(),
         new SqlIndexer(),
         new AbapIndexer(),
+        new CapIndexer(),
+        new Ui5Indexer(),
     ];
 }
