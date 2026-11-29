@@ -1,0 +1,88 @@
+ projection implementation in class /dmo/bp_c_traveltp_cd unique;
+*                                   ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_C_TRAVELTP_CD`#
+ strict ( 2 );
+ extensible;
+ use collaborative draft;
+ use side effects;
+ 
+ define behavior for /DMO/C_TravelTP_CD alias Travel
+*                    ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#
+*                                             ^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#
+ extensible
+ use etag
+ {
+   use create;
+   use update;
+   use delete;
+ 
+   use action Activate;
+*             ^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#ACTIVATE().
+*                      kind Method
+*                      display_name Activate
+*                      documentation
+*                      > ```bdef
+*                      > use action Activate;
+*                      > ```
+*                      relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#ACTIVATE(). implementation reference
+   use action Discard;
+*             ^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#DISCARD().
+*                     kind Method
+*                     display_name Discard
+*                     documentation
+*                     > ```bdef
+*                     > use action Discard;
+*                     > ```
+*                     relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#DISCARD(). implementation reference
+   use action Edit;
+*             ^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#EDIT().
+*                  kind Method
+*                  display_name Edit
+*                  documentation
+*                  > ```bdef
+*                  > use action Edit;
+*                  > ```
+*                  relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#EDIT(). implementation reference
+   use action Resume;
+*             ^^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#RESUME().
+*                    kind Method
+*                    display_name Resume
+*                    documentation
+*                    > ```bdef
+*                    > use action Resume;
+*                    > ```
+*                    relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#RESUME(). implementation reference
+   use action Prepare;
+*             ^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#PREPARE().
+*                     kind Method
+*                     display_name Prepare
+*                     documentation
+*                     > ```bdef
+*                     > use action Prepare;
+*                     > ```
+*                     relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#PREPARE(). implementation reference
+   use action Share;
+*             ^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#SHARE().
+*                   kind Method
+*                   display_name Share
+*                   documentation
+*                   > ```bdef
+*                   > use action Share;
+*                   > ```
+*                   relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#SHARE(). implementation reference
+ 
+   use association _Booking { create; with draft; }
+*                  ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#_BOOKING.
+ }
+ 
+ define behavior for /DMO/C_BookingTP_CD alias Booking
+*                    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_BOOKINGTP_CD`#
+*                                              ^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_BOOKINGTP_CD`#
+ extensible
+ use etag
+ {
+   use update;
+   use delete;
+ 
+   use association _Travel { with draft; }
+*                  ^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_BOOKINGTP_CD`#_TRAVEL.
+ }

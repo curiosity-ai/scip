@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/src/Indexers/">
     <Project Path="src/Indexers/ScipSharp.Indexer.Abap/ScipSharp.Indexer.Abap.csproj" />
+    <Project Path="src/Indexers/ScipSharp.Indexer.Cap/ScipSharp.Indexer.Cap.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Clang/ScipSharp.Indexer.Clang.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Dart/ScipSharp.Indexer.Dart.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.DotNet/ScipSharp.Indexer.DotNet.csproj" />
@@ -16,6 +17,7 @@
     <Project Path="src/Indexers/ScipSharp.Indexer.Ruby/ScipSharp.Indexer.Ruby.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Rust/ScipSharp.Indexer.Rust.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.TypeScript/ScipSharp.Indexer.TypeScript.csproj" />
+    <Project Path="src/Indexers/ScipSharp.Indexer.Ui5/ScipSharp.Indexer.Ui5.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Cobol/ScipSharp.Indexer.Cobol.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Vb6/ScipSharp.Indexer.Vb6.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Pli/ScipSharp.Indexer.Pli.csproj" />

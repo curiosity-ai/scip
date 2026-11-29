@@ -101,6 +101,16 @@ internal sealed partial class Binder
         foreach (var cte in ctes)
         {
             var key = cte.Name.Key;
+            if (cte.Scalar && cte.Query is SelectQuery { Items: [var item] })
+            {
+                // ClickHouse WITH expr AS x: x is a value (like a select alias) in the query.
+                var value = BindExpr(item.Expr, scope);
+                var valueSym = NewLocal();
+                Def(cte.Name.Token, valueSym, Kind.Variable, cte.Name.Text, [Code("WITH ... AS " + cte.Name.Text)]);
+                scope.SelectAliases.Add(new OutCol(key, cte.Name.Text, valueSym) { Source = value, Aliased = true, At = cte.Name.Token });
+                continue;
+            }
+
             var local = NewLocal();
             Def(cte.Name.Token, local, Kind.Class, cte.Name.Text, [Code("WITH " + cte.Name.Text + " AS (...)")]);
             List<OutCol>? declared = null;
@@ -256,7 +266,8 @@ internal sealed partial class Binder
         if (src.Object is { } o)
         {
             into.AddRange(ColumnsOf(o).Select(c => new OutCol(c.Key, c.Name, c.Symbol) { Source = c.Symbol, At = star }));
-            return o.Opaque || o.Unresolved || o.Columns.Count == 0;
+            var target = o.Kind == ObjectKind.Synonym ? SynonymTarget(o) ?? o : o;
+            return target.Opaque || target.Unresolved || target.Columns.Count == 0;
         }
 
         return true;
@@ -351,9 +362,26 @@ internal sealed partial class Binder
                         break;
                     }
 
-                    if (name.Parts.Count == 1 && !name.Last.Quoted && name.Last.Text.Equals("dual", StringComparison.OrdinalIgnoreCase) && FindRelation(name) is null)
+                    if (name.Parts.Count == 1 && !name.Last.Quoted && (name.Last.Text.Equals("dual", StringComparison.OrdinalIgnoreCase)
+                        || (_d == SqlDialect.Hana && name.Last.Text.Equals("dummy", StringComparison.OrdinalIgnoreCase))) && FindRelation(name) is null)
                     {
                         return;
+                    }
+
+                    if (name.Parts.Count >= 2 && _d is SqlDialect.Ansi or SqlDialect.Postgres && FindSource(scope, name.Parts[0].Key) is { Pseudo: false } outer
+                        && FindRelation(name) is null)
+                    {
+                        // Redshift PartiQL / BigQuery: FROM t AS s, s.items AS i navigates (unnests) a column of an earlier source.
+                        ResolveName(name, scope);
+                        var navAlias = DefineAlias(r, name.ToString());
+                        scope.Sources.Add(new Source
+                        {
+                            Key = r.Alias?.Key ?? key,
+                            AliasSymbol = navAlias,
+                            Columns = r.Alias is { } na ? [new OutCol(na.Key, na.Text, navAlias)] : [],
+                        });
+                        _ = outer;
+                        break;
                     }
 
                     if (name.Parts.Count == 1 && IsTriggerAlias(key) && TriggerTable() is { } triggerTable)
@@ -394,9 +422,22 @@ internal sealed partial class Binder
                     var aliasSym = DefineAlias(r, f.Call.Name + "(...)");
                     List<OutCol>? cols = null;
                     var opaque = true;
-                    if (routine?.ResultColumns is { } rc)
+                    DbObject? relation = null;
+                    if (routine is null && _d == SqlDialect.Hana && FindRelation(f.Call.Name) is { } parameterized)
+                    {
+                        // SAP HANA: a calculation view (or a synonym of a table function) with parameters, "CV"(PLACEHOLDER ...).
+                        relation = ResolveRelationRef(f.Call.Name);
+                        cols = ColumnsOf(parameterized);
+                        opaque = parameterized.Opaque || cols.Count == 0;
+                    }
+                    else if (routine?.ResultColumns is { } rc)
                     {
                         cols = [.. rc.Select(c => new OutCol(c.Key, c.Name, c.Symbol) { Source = c.Symbol })];
+                        opaque = false;
+                    }
+                    else if (routine is null && UnnestColumns(f.Call, r, aliasSym) is { } unnested)
+                    {
+                        cols = unnested;
                         opaque = false;
                     }
                     else if (routine?.ResultRelationSymbol is { } rel && LookupBySymbol(rel) is { } relObj)
@@ -411,17 +452,17 @@ internal sealed partial class Binder
                         opaque = false;
                     }
 
-                    scope.Sources.Add(new Source { Key = r.Alias?.Key ?? f.Call.Name.Last.Key, AliasSymbol = aliasSym, Columns = cols ?? [], Opaque = opaque });
+                    scope.Sources.Add(new Source { Key = r.Alias?.Key ?? f.Call.Name.Last.Key, AliasSymbol = aliasSym, Columns = cols ?? [], Opaque = opaque, Object = relation });
                     break;
                 }
 
             case VariableTableRef v:
                 {
-                    var info = ResolveVarRef(new VarRef(v.Token, null)) is not null ? FindVar(_d.Normalize(v.Token.Text, quoted: false)) : null;
+                    var info = ResolveVarRef(new VarRef(v.Token, null)) is not null ? FindVar(VarKey(v.Token)) : null;
                     var aliasSym = DefineAlias(r, v.Token.Text);
                     scope.Sources.Add(new Source
                     {
-                        Key = r.Alias?.Key ?? _d.Normalize(v.Token.Text, quoted: false),
+                        Key = r.Alias?.Key ?? VarKey(v.Token),
                         AliasSymbol = aliasSym ?? info?.Symbol,
                         Columns = info?.Fields ?? [],
                         Object = info?.Row,
@@ -433,6 +474,33 @@ internal sealed partial class Binder
         }
 
         BindExprs(r.Misc, scope);
+    }
+
+    /// <summary>
+    /// Built-in table functions over arrays and semi-structured values: BigQuery/Trino/DuckDB <c>UNNEST(a) AS x</c> (the
+    /// alias names the element), Snowflake <c>FLATTEN(...)</c> (fixed output columns), Spark <c>explode</c>. Their
+    /// columns are known, so names that are not among them are not attributed to the function.
+    /// </summary>
+    private static readonly string[] FlattenColumns = ["SEQ", "KEY", "PATH", "INDEX", "VALUE", "THIS"];
+
+    private List<OutCol>? UnnestColumns(FuncCall call, TableRef r, string? aliasSym)
+    {
+        var name = call.Name.Last.Text.ToUpperInvariant();
+        if (name == "TABLE" && call.Args is [{ Items: [FuncCall inner] }])
+        {
+            name = inner.Name.Last.Text.ToUpperInvariant();
+        }
+
+        switch (name)
+        {
+            case "FLATTEN":
+                return [.. FlattenColumns.Select(c => new OutCol(_v.Normalize(c, quoted: false), c, null))];
+            case "UNNEST" or "EXPLODE" or "POSEXPLODE" or "EXPLODE_OUTER" or "INLINE" or "JSON_TABLE" or "GENERATE_SERIES" or "RANGE" or "SPLIT_TO_TABLE"
+                when r.ColumnAliases is null && r.Alias is { } alias && _d == SqlDialect.Ansi:
+                return [new OutCol(alias.Key, alias.Text, aliasSym)];
+            default:
+                return null;
+        }
     }
 
     // ------------------------------------------------------------ DML

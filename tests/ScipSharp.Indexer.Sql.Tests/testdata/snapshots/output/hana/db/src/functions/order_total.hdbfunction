@@ -1,0 +1,38 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::order_total`().
+  FUNCTION "acme.shop::order_total" (im_customer INTEGER)
+--         ^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::order_total`().
+--                                  kind Function
+--                                  display_name acme.shop::order_total
+--                                  documentation
+--                                  > ```sql
+--                                  > FUNCTION default.acme.shop::order_total(im_customer INTEGER, OUT rv_total DECIMAL(15, 2)) RETURNS rv_total DECIMAL(15, 2)
+--                                  > ```
+--                                   ^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::order_total`().(IM_CUSTOMER)
+--                                               kind Parameter
+--                                               display_name im_customer
+--                                               documentation
+--                                               > ```sql
+--                                               > im_customer INTEGER
+--                                               > ```
+    RETURNS rv_total DECIMAL(15, 2)
+--          ^^^^^^^^ definition scip-sql . hana . default/`acme.shop::order_total`().(RV_TOTAL)
+--                   kind Parameter
+--                   display_name rv_total
+--                   documentation
+--                   > ```sql
+--                   > OUT rv_total DECIMAL(15, 2)
+--                   > ```
+    LANGUAGE SQLSCRIPT
+    SQL SECURITY INVOKER AS
+  BEGIN
+    SELECT IFNULL(SUM("AMOUNT"), 0) INTO rv_total
+--                    ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#AMOUNT.
+--                                       ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::order_total`().(RV_TOTAL)
+      FROM "acme.shop::Orders"
+--         ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+     WHERE "CUSTOMER_ID" = :im_customer;
+--         ^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID.
+--                         ^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::order_total`().(IM_CUSTOMER)
+  END
+--  ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::order_total`().
+  

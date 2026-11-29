@@ -1,0 +1,28 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Orders`#`acme.shop::orders_audit`:
+  TRIGGER "acme.shop::orders_audit"
+--        ^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Orders`#`acme.shop::orders_audit`:
+--                                  kind Event
+--                                  display_name acme.shop::orders_audit
+--                                  documentation
+--                                  > ```sql
+--                                  > TRIGGER acme.shop::orders_audit ON default.acme.shop::Orders
+--                                  > ```
+    AFTER UPDATE ON "acme.shop::Orders"
+--                  ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+    REFERENCING NEW ROW new_row, OLD ROW old_row
+--                      ^^^^^^^ definition local 0
+--                              kind Variable
+--                              display_name new_row
+--                              documentation
+--                              > ```sql
+--                              > NEW AS new_row
+--                              > ```
+    FOR EACH ROW
+  BEGIN
+    INSERT INTO "acme.shop::OrderLog" VALUES (:new_row."ID", :old_row."STATUS", :new_row."STATUS");
+--              ^^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::OrderLog`#
+--                                                     ^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#ID.
+--                                                                                       ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#STATUS.
+  END
+--  ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Orders`#`acme.shop::orders_audit`:
+  

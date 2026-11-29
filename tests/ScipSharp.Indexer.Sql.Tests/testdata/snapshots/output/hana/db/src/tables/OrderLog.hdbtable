@@ -1,0 +1,38 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::OrderLog`#
+--                                 ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::OrderLog`#ORDER_ID.
+--                                                     ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::OrderLog`#OLD_STATUS.
+--                                                                               ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::OrderLog`#NEW_STATUS.
+  ROW TABLE "acme.shop::OrderLog" ("ORDER_ID" INTEGER, "OLD_STATUS" NVARCHAR(1), "NEW_STATUS" NVARCHAR(1))
+--          ^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::OrderLog`#
+--                                kind Class
+--                                display_name acme.shop::OrderLog
+--                                documentation
+--                                > ```sql
+--                                > TABLE default.acme.shop::OrderLog
+--                                > ```
+--                                 ^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::OrderLog`#ORDER_ID.
+--                                            kind Field
+--                                            display_name ORDER_ID
+--                                            documentation
+--                                            > ```sql
+--                                            > "ORDER_ID" INTEGER
+--                                            > ```
+--                                                     ^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::OrderLog`#OLD_STATUS.
+--                                                                  kind Field
+--                                                                  display_name OLD_STATUS
+--                                                                  documentation
+--                                                                  > ```sql
+--                                                                  > "OLD_STATUS" NVARCHAR(1)
+--                                                                  > ```
+--                                                                               ^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::OrderLog`#NEW_STATUS.
+--                                                                                            kind Field
+--                                                                                            display_name NEW_STATUS
+--                                                                                            documentation
+--                                                                                            > ```sql
+--                                                                                            > "NEW_STATUS" NVARCHAR(1)
+--                                                                                            > ```
+--                                                  ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::OrderLog`#ORDER_ID.
+--                                                                            ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::OrderLog`#OLD_STATUS.
+--                                                                                                      ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::OrderLog`#NEW_STATUS.
+--                                                                                                       ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::OrderLog`#
+  

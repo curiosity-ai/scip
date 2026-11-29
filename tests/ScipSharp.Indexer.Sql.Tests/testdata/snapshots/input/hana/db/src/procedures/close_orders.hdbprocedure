@@ -1,0 +1,18 @@
+PROCEDURE "acme.shop::close_orders" (IN im_status NVARCHAR(1) DEFAULT 'C')
+  LANGUAGE SQLSCRIPT AS
+BEGIN
+  DECLARE CURSOR c_open (p_status NVARCHAR(1)) FOR
+    SELECT "ID", "AMOUNT" FROM "acme.shop::OpenOrders" WHERE "AMOUNT" > 0;
+  DECLARE lv_total DECIMAL(15, 2) := 0;
+
+  FOR r AS c_open(:im_status) DO
+    lv_total := :lv_total + r."AMOUNT";
+    UPDATE "acme.shop::Orders" SET "STATUS" = :im_status WHERE "ID" = r."ID";
+  END FOR;
+
+  BEGIN AUTONOMOUS TRANSACTION
+    UPSERT "acme.shop::Orders" ("ID", "STATUS") VALUES (0, 'X') WITH PRIMARY KEY;
+  END;
+
+  CALL "acme.shop::summarize_orders"(im_country => 'DE', im_customers => "acme.shop::Customers", ex_summary => ?, ex_count => ?);
+END

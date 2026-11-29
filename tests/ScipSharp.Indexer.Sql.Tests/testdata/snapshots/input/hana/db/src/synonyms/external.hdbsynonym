@@ -1,0 +1,14 @@
+{
+  "acme.shop::DUMMY": {
+    "target": {
+      "object": "DUMMY",
+      "schema": "SYS"
+    }
+  },
+  "acme.shop::Rates": {
+    "target": {
+      "object": "EXCHANGE_RATES",
+      "schema": "FINANCE"
+    }
+  }
+}

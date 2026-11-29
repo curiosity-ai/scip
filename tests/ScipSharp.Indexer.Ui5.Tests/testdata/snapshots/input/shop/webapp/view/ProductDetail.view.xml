@@ -1,0 +1,17 @@
+<mvc:View
+	controllerName="demo.shop.controller.ProductDetail"
+	xmlns="sap.m"
+	xmlns:mvc="sap.ui.core.mvc">
+	<Page id="detailPage" title="{i18n>detailTitle}" showNavButton="true" navButtonPress="onNavBack"
+		binding="{/Products(42)}">
+		<ObjectHeader title="{name}" number="{price}" numberUnit="{currency_code}">
+			<attributes>
+				<ObjectAttribute title="{i18n>category}" text="{category/name}"/>
+			</attributes>
+		</ObjectHeader>
+		<List items="{reviews}" headerText="{i18n>reviews}">
+			<StandardListItem title="{author}" description="{text}" counter="{rating}"/>
+		</List>
+		<mvc:XMLView viewName="demo.shop.view.App"/>
+	</Page>
+</mvc:View>

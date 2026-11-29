@@ -1,0 +1,22 @@
+ @EndUserText.label: 'Mapping role for /DMO/R_TravelTPDraft_CD'
+ @MappingRole: true
+ define role /DMO/R_TravelDraft_CD {
+*            ^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . DCLS/`/DMO/R_TRAVELDRAFT_CD`#
+*                                  kind Object
+*                                  display_name /DMO/R_TravelDraft_CD
+*                                  documentation
+*                                  > ```cds
+*                                  > define role /DMO/R_TravelDraft_CD
+*                                  > ```
+*                                  documentation
+*                                  > Mapping role for /DMO/R_TravelTPDraft_CD
+   grant
+     select
+       on
+         /DMO/R_TravelDraft_CD
+*        ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELDRAFT_CD`#
+           where
+             inheriting conditions from entity /DMO/R_TravelTP_CD;
+*                                              ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#
+             
+ }

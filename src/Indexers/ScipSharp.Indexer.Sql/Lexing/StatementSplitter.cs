@@ -24,6 +24,9 @@ public static class StatementSplitter
     public static List<StatementSpan> Split(IReadOnlyList<Token> tokens, SqlDialect dialect, bool procedural = false)
     {
         var result = new List<StatementSpan>();
+        var variant = dialect;
+        var declareSections = dialect.Rules().DeclareSections;
+        dialect = dialect.Family();
         var hasGo = dialect == SqlDialect.TSql && tokens.Any(t => t.Kind == TokenKind.BatchSeparator);
         var stack = new Stack<Frame>();
         var parens = 0;
@@ -112,7 +115,7 @@ public static class StatementSplitter
                 case "END":
                     {
                         var next = Next(tokens, i);
-                        if (next is { IsWord: true } && next.Upper is "IF" or "LOOP" or "WHILE" or "REPEAT" or "FOR")
+                        if (next is { IsWord: true } && next.Upper is "IF" or "LOOP" or "WHILE" or "REPEAT" or "FOR" or "FOREACH")
                         {
                             i++; // END IF / END LOOP close a construct that did not push
                             break;
@@ -123,7 +126,7 @@ public static class StatementSplitter
                             stack.Pop();
                         }
 
-                        if (next is { IsWord: true } && next.Upper is "CASE" or "TRY" or "CATCH")
+                        if (next is { IsWord: true } && next.Upper is "CASE" or "TRY" or "CATCH" or "PROCEDURE" or "FUNCTION")
                         {
                             i++;
                         }
@@ -131,7 +134,11 @@ public static class StatementSplitter
                         break;
                     }
 
-                case "DECLARE" when dialect is SqlDialect.PlSql or SqlDialect.Postgres:
+                case "PROCEDURE" or "FUNCTION" when variant == SqlDialect.Informix && prev is not null && (prev.Is("CREATE") || prev.Is("REPLACE") || prev.Is("DBA")):
+                    // Informix SPL: CREATE PROCEDURE p() ... END PROCEDURE (statements inside have no BEGIN).
+                    stack.Push(Frame.Block);
+                    break;
+                case "DECLARE" when declareSections:
                     if (stack.Count == 0 || stack.Peek() != Frame.Declarations)
                     {
                         stack.Push(Frame.Declarations);

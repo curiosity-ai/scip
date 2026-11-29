@@ -1,0 +1,18 @@
+ @Metadata.layer: #CORE
+ @UI: { headerInfo: { typeName: 'Travel', typeNamePlural: 'Travels', title: { value: 'TravelID' } } }
+*                                                                                     ^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#TRAVELID.
+ annotate entity ZC_RAP_Travel with
+*                ^^^^^^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#
+ {
+   @UI.facet: [ { id: 'Travel', purpose: #STANDARD, type: #IDENTIFICATION_REFERENCE, label: 'Travel', position: 10 } ]
+   @UI: { lineItem: [ { position: 10 } ], identification: [ { position: 10 } ] }
+   TravelID;
+*  ^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#TRAVELID.
+   @UI: { lineItem: [ { position: 20 }, { type: #FOR_ACTION, dataAction: 'acceptTravel', label: 'Accept' } ] }
+   AgencyID;
+*  ^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#AGENCYID.
+   @UI.hidden: true
+   LastChangedAt;
+*  ^^^^^^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#LASTCHANGEDAT.
+ }
+ 

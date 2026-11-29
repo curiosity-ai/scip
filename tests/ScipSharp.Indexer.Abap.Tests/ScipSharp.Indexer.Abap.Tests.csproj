@@ -7,10 +7,12 @@
     <PackageReference Include="TUnit" />
     <ProjectReference Include="..\..\src\ScipSharp\ScipSharp.csproj" />
     <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.Abap\ScipSharp.Indexer.Abap.csproj" />
+    <!-- For the lint checks (ScipSharp.Cli.Linting.IndexLinter). -->
+    <ProjectReference Include="..\..\src\ScipSharp.Cli\ScipSharp.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Data/: the abaplint statement and structure test cases (MIT, see THIRD-PARTY-NOTICES.md of the indexer).
-         testdata/: abapGit fixture projects and their golden snapshots. -->
+         testdata/: abapGit fixture projects and their golden snapshots (origins and licences in testdata/SOURCES.md). -->
     <Content Include="Data\**\*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="testdata\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="testdata" />
   </ItemGroup>

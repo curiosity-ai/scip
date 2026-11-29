@@ -1,0 +1,10 @@
+{
+  "BASEINFO": {
+    "FROM": [
+      "/DMO/A_BOOK_CD"
+    ],
+    "ASSOCIATED": [
+      "/DMO/R_TRAVELTP_CD"
+    ]
+  }
+}

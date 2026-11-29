@@ -1,0 +1,22 @@
+ @EndUserText.label: 'Service definition for ZRAP100_C_TRAVELTP_SOL'
+ define service ZRAP100_UI_TRAVEL_SOL {
+*               ^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . SRVD/ZRAP100_UI_TRAVEL_SOL#
+*                                     kind Interface
+*                                     display_name ZRAP100_UI_TRAVEL_SOL
+*                                     documentation
+*                                     > ```cds
+*                                     > define service ZRAP100_UI_TRAVEL_SOL
+*                                     > ```
+*                                     documentation
+*                                     > Service definition for ZRAP100_C_TRAVELTP_SOL
+   expose ZRAP100_C_TRAVELTP_SOL as Travel;
+*         ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#
+*                                   ^^^^^^ definition scip-abap abap rap100 . SRVD/ZRAP100_UI_TRAVEL_SOL#TRAVEL.
+*                                          kind Property
+*                                          display_name Travel
+*                                          documentation
+*                                          > ```cds
+*                                          > expose ZRAP100_C_TRAVELTP_SOL as Travel
+*                                          > ```
+*                                          relationship scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL# type_definition
+ }

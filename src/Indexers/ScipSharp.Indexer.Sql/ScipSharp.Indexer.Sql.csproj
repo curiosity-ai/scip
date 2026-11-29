@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>ScipSharp.Indexer.Sql</RootNamespace>
-    <Description>Native C# SCIP indexer for SQL (ANSI, T-SQL, PL/SQL, PostgreSQL, MySQL, SQLite).</Description>
+    <Description>Native C# SCIP indexer for SQL (ANSI, T-SQL, PL/SQL, PostgreSQL, MySQL, SQLite, SAP HANA, Snowflake, BigQuery, Redshift, Databricks/Spark, Trino, DuckDB, ClickHouse, Db2, Teradata and more).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ScipSharp.Indexer.Sql.Tests" />

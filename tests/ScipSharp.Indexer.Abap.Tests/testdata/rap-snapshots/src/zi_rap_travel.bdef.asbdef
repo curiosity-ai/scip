@@ -1,0 +1,130 @@
+ managed implementation in class zbp_i_rap_travel unique;
+*                                ^^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL#
+ strict ( 2 );
+ 
+ define behavior for ZI_RAP_Travel alias Travel
+*                    ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+*                                        ^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+ persistent table zrap_atravel
+*                 ^^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#
+ lock master
+ authorization master ( instance )
+ etag master LastChangedAt
+*            ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#LASTCHANGEDAT.
+ early numbering
+ {
+   create;
+   update;
+   delete;
+ 
+   field ( readonly ) TravelID, LastChangedAt;
+*                     ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
+*                               ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#LASTCHANGEDAT.
+   field ( mandatory ) AgencyID, CustomerID, BeginDate, EndDate;
+*                      ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#AGENCYID.
+*                                ^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#CUSTOMERID.
+*                                            ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#BEGINDATE.
+*                                                       ^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#ENDDATE.
+ 
+   action ( features : instance ) acceptTravel result [1] $self;
+*                                 ^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_TRAVEL#ACCEPTTRAVEL().
+*                                              kind Method
+*                                              display_name acceptTravel
+*                                              documentation
+*                                              > ```bdef
+*                                              > action ( features : instance ) acceptTravel result [1] $self;
+*                                              > ```
+   action deductDiscount parameter ZA_RAP_Discount result [1] $self;
+*         ^^^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_TRAVEL#DEDUCTDISCOUNT().
+*                        kind Method
+*                        display_name deductDiscount
+*                        documentation
+*                        > ```bdef
+*                        > action deductDiscount parameter ZA_RAP_Discount result [1] $self;
+*                        > ```
+*                                  ^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZA_RAP_DISCOUNT#
+   determination setInitialStatus on modify { create; }
+*                ^^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_TRAVEL#SETINITIALSTATUS().
+*                                 kind Method
+*                                 display_name setInitialStatus
+*                                 documentation
+*                                 > ```bdef
+*                                 > determination setInitialStatus on modify { create; }
+*                                 > ```
+   validation validateDates on save { create; field BeginDate, EndDate; }
+*             ^^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_TRAVEL#VALIDATEDATES().
+*                           kind Method
+*                           display_name validateDates
+*                           documentation
+*                           > ```bdef
+*                           > validation validateDates on save { create; field BeginDate, EndDate; }
+*                           > ```
+*                                                   ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#BEGINDATE.
+*                                                              ^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#ENDDATE.
+ 
+   association _Booking { create; }
+*              ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#_BOOKING.
+ 
+   mapping for zrap_atravel
+*              ^^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#
+   {
+     TravelID = travel_id;
+*    ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
+*               ^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#TRAVEL_ID.
+     AgencyID = agency_id;
+*    ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#AGENCYID.
+*               ^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#AGENCY_ID.
+     CustomerID = customer_id;
+*    ^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#CUSTOMERID.
+*                 ^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#CUSTOMER_ID.
+     BeginDate = begin_date;
+*    ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#BEGINDATE.
+*                ^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#BEGIN_DATE.
+     EndDate = end_date;
+*    ^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#ENDDATE.
+*              ^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#END_DATE.
+     TotalPrice = total_price;
+*    ^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TOTALPRICE.
+*                 ^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#TOTAL_PRICE.
+     CurrencyCode = currency_code;
+*    ^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#CURRENCYCODE.
+*                   ^^^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#CURRENCY_CODE.
+     Description = description;
+*    ^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#DESCRIPTION.
+*                  ^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#DESCRIPTION.
+     OverallStatus = overall_status;
+*    ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#OVERALLSTATUS.
+*                    ^^^^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#OVERALL_STATUS.
+     LastChangedAt = last_changed_at;
+*    ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#LASTCHANGEDAT.
+*                    ^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#LAST_CHANGED_AT.
+   }
+ }
+ 
+ define behavior for ZI_RAP_Booking alias Booking
+*                    ^^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#
+*                                         ^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#
+ persistent table zrap_abooking
+*                 ^^^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ABOOKING#
+ lock dependent by _Travel
+*                  ^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#_TRAVEL.
+ authorization dependent by _Travel
+*                           ^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#_TRAVEL.
+ early numbering
+ {
+   update;
+   delete;
+   field ( readonly ) TravelID, BookingID;
+*                     ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#TRAVELID.
+*                               ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#BOOKINGID.
+   association _Travel;
+*              ^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#_TRAVEL.
+   mapping for zrap_abooking corresponding
+*              ^^^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ABOOKING#
+   {
+     BookingID = booking_id;
+*    ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#BOOKINGID.
+*                ^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ABOOKING#BOOKING_ID.
+   }
+ }
+ 

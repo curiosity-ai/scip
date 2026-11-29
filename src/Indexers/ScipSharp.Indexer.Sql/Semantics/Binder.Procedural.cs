@@ -96,7 +96,7 @@ internal sealed partial class Binder
 
         if (v.Anchor is { } anchor)
         {
-            var rowType = v.TypeText.EndsWith("%ROWTYPE", StringComparison.OrdinalIgnoreCase);
+            var rowType = v.RowAnchor || v.TypeText.EndsWith("%ROWTYPE", StringComparison.OrdinalIgnoreCase);
             if (anchor.Parts.Count == 1 && FindVar(anchor.Last.Key) is { } other)
             {
                 Ref(anchor.Last.Token, other.Symbol, Kind.Variable);

@@ -1,0 +1,133 @@
+  {
+    "_version": "1.60.0",
+    "sap.app": {
+      "id": "demo.shop",
+//           ^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#
+//                     kind Class
+//                     display_name Component
+//                     documentation
+//                     > UI5 component demo.shop 1.2.0
+      "type": "application",
+      "i18n": "i18n/i18n.properties",
+      "title": "{{appTitle}}",
+//                ^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#appTitle.
+      "description": "{{appDescription}}",
+//                      ^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#appDescription.
+      "applicationVersion": { "version": "1.2.0" },
+      "dataSources": {
+        "mainService": {
+//       ^^^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#dataSources.mainService.
+//                   kind Field
+//                   display_name mainService
+//                   documentation
+//                   > Data source mainService (OData, /odata/v4/catalog/)
+          "uri": "/odata/v4/catalog/",
+          "type": "OData",
+          "settings": {
+            "odataVersion": "4.0",
+            "localUri": "localService/metadata.xml",
+            "annotations": ["shopAnnotations"]
+//                           ^^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#dataSources.shopAnnotations.
+          }
+        },
+        "shopAnnotations": {
+//       ^^^^^^^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#dataSources.shopAnnotations.
+//                       kind Field
+//                       display_name shopAnnotations
+//                       documentation
+//                       > Data source shopAnnotations (ODataAnnotation, annotations/annotations.xml)
+          "uri": "annotations/annotations.xml",
+          "type": "ODataAnnotation"
+        }
+      }
+    },
+    "sap.ui5": {
+      "dependencies": {
+        "minUI5Version": "1.120.0",
+        "libs": { "sap.m": {}, "sap.ui.core": {}, "sap.f": {} }
+//                 ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/library#
+//                              ^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/library#
+//                                                 ^^^^^ reference scip-ui5 ui5 sap.f . sap/f/library#
+      },
+      "rootView": { "viewName": "demo.shop.view.App", "type": "XML", "id": "app" },
+//                               ^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`App.view`#
+      "models": {
+        "i18n": {
+//       ^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
+//            kind Field
+//            display_name i18n
+//            documentation
+//            > Model i18n
+          "type": "sap.ui.model.resource.ResourceModel",
+//                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/model/resource/ResourceModel#
+          "settings": { "bundleName": "demo.shop.i18n.i18n" }
+        },
+        "": {
+          "dataSource": "mainService",
+//                       ^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#dataSources.mainService.
+          "settings": { "autoExpandSelect": true }
+        },
+        "view": { "type": "sap.ui.model.json.JSONModel" }
+//       ^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.view.
+//            kind Field
+//            display_name view
+//            documentation
+//            > Model view
+//                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/model/json/JSONModel#
+      },
+      "commands": {
+        "Save": { "shortcut": "Ctrl+S" }
+//       ^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#commands.Save.
+//            kind Event
+//            display_name Save
+//            documentation
+//            > Command Save
+      },
+      "routing": {
+        "config": {
+          "routerClass": "sap.m.routing.Router",
+//                        ^^^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/routing/Router#
+          "type": "View",
+          "viewType": "XML",
+          "path": "demo.shop.view",
+          "controlId": "app",
+//                      ^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`App.view`#app.
+          "controlAggregation": "pages"
+        },
+        "routes": [
+          { "pattern": "", "name": "list", "target": "list" },
+//                                  ^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#routes.list.
+//                                       kind Event
+//                                       display_name list
+//                                       documentation
+//                                       > Route list (pattern "")
+//                                                    ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#targets.list.
+          { "pattern": "products/{id}", "name": "detail", "target": ["detail"] }
+//                                               ^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#routes.detail.
+//                                                      kind Event
+//                                                      display_name detail
+//                                                      documentation
+//                                                      > Route detail (pattern "products/{id}")
+//                                                                    ^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#targets.detail.
+        ],
+        "targets": {
+          "list": { "id": "list", "name": "ProductList" },
+//         ^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#targets.list.
+//              kind Field
+//              display_name list
+//              documentation
+//              > Routing target list
+//                                         ^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`ProductList.view`#
+          "detail": { "id": "detail", "name": "ProductDetail", "parent": "list" }
+//         ^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#targets.detail.
+//                kind Field
+//                display_name detail
+//                documentation
+//                > Routing target detail
+//                                             ^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`ProductDetail.view`#
+//                                                                        ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#targets.list.
+        }
+      }
+    }
+  }
+  

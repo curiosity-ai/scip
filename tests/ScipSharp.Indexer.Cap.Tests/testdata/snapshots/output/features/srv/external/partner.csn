@@ -1,0 +1,94 @@
+  {
+    "definitions": {
+//    ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/
+      "API_PARTNER": { "kind": "service", "@cds.external": true },
+//     ^^^^^^^^^^^ definition scip-cap npm @test/features 1.2.3 API_PARTNER/
+//                 kind Interface
+//                 display_name API_PARTNER
+//                                                              ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/
+//    ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#
+      "API_PARTNER.Partners": {
+//     ^^^^^^^^^^^ reference scip-cap npm @test/features 1.2.3 API_PARTNER/
+//                 ^^^^^^^^ definition scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#
+//                          kind Class
+//                          display_name Partners
+//                          documentation
+//                          > Business partners of the remote API.
+        "kind": "entity",
+        "@cds.persistence.skip": true,
+        "doc": "Business partners of the remote API.",
+        "elements": {
+//        ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#PartnerID.
+          "PartnerID": { "key": true, "type": "cds.String", "length": 10 },
+//         ^^^^^^^^^ definition scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#PartnerID.
+//                   kind Field
+//                   display_name PartnerID
+//                   enclosing_symbol scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#
+//                   relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                                             ^^^ reference scip-cap npm @sap/cds . cds/
+//                                                 ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                                                       ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#PartnerID.
+//        ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#Name.
+          "Name": { "type": "cds.String", "@title": "Partner name" },
+//         ^^^^ definition scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#Name.
+//              kind Field
+//              display_name Name
+//              enclosing_symbol scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#
+//              documentation
+//              > @title: Partner name
+//              relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                           ^^^ reference scip-cap npm @sap/cds . cds/
+//                               ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                                                 ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#Name.
+//        ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#to_Address.
+          "to_Address": {
+//         ^^^^^^^^^^ definition scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#to_Address.
+//                    kind Field
+//                    display_name to_Address
+//                    enclosing_symbol scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#
+//                    relationship scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses# type_definition
+            "type": "cds.Association",
+            "target": "API_PARTNER.Addresses",
+//                     ^^^^^^^^^^^ reference scip-cap npm @test/features 1.2.3 API_PARTNER/
+//                                 ^^^^^^^^^ reference scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#
+            "keys": [{ "ref": ["AddressID"] }]
+//                              ^^^^^^^^^ reference scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#AddressID.
+          }
+//        ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#to_Address.
+        }
+      },
+//    ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#
+//    ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#
+      "API_PARTNER.Addresses": {
+//     ^^^^^^^^^^^ reference scip-cap npm @test/features 1.2.3 API_PARTNER/
+//                 ^^^^^^^^^ definition scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#
+//                           kind Class
+//                           display_name Addresses
+        "kind": "entity",
+        "elements": {
+//        ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#AddressID.
+          "AddressID": { "key": true, "type": "cds.String" },
+//         ^^^^^^^^^ definition scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#AddressID.
+//                   kind Field
+//                   display_name AddressID
+//                   enclosing_symbol scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#
+//                   relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                                             ^^^ reference scip-cap npm @sap/cds . cds/
+//                                                 ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                                         ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#AddressID.
+//        ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#City.
+          "City": { "type": "cds.String" }
+//         ^^^^ definition scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#City.
+//              kind Field
+//              display_name City
+//              enclosing_symbol scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#
+//              relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                           ^^^ reference scip-cap npm @sap/cds . cds/
+//                               ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                       ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#City.
+        }
+      }
+//    ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#
+    }
+  }
+  

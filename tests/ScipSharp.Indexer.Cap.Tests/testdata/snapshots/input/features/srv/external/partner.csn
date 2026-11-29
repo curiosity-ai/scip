@@ -1,0 +1,26 @@
+{
+  "definitions": {
+    "API_PARTNER": { "kind": "service", "@cds.external": true },
+    "API_PARTNER.Partners": {
+      "kind": "entity",
+      "@cds.persistence.skip": true,
+      "doc": "Business partners of the remote API.",
+      "elements": {
+        "PartnerID": { "key": true, "type": "cds.String", "length": 10 },
+        "Name": { "type": "cds.String", "@title": "Partner name" },
+        "to_Address": {
+          "type": "cds.Association",
+          "target": "API_PARTNER.Addresses",
+          "keys": [{ "ref": ["AddressID"] }]
+        }
+      }
+    },
+    "API_PARTNER.Addresses": {
+      "kind": "entity",
+      "elements": {
+        "AddressID": { "key": true, "type": "cds.String" },
+        "City": { "type": "cds.String" }
+      }
+    }
+  }
+}

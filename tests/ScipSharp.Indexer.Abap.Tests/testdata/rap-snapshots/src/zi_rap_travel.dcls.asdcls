@@ -1,0 +1,23 @@
+ @EndUserText.label: 'Access to travels'
+ @MappingRole: true
+ define role ZI_RAP_TRAVEL_ROLE {
+*            ^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap . DCLS/ZI_RAP_TRAVEL_ROLE#
+*                               kind Object
+*                               display_name ZI_RAP_TRAVEL_ROLE
+*                               documentation
+*                               > ```cds
+*                               > define role ZI_RAP_TRAVEL_ROLE
+*                               > ```
+*                               documentation
+*                               > Access to travels
+   grant select on ZI_RAP_Travel
+*                  ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+     where ( AgencyID ) = aspect pfcg_auth( ZRAP_AGNCY, ZAGENCY, ACTVT = '03' )
+*            ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#AGENCYID.
+       and _Agency.Name is not initial
+*          ^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#_AGENCY.
+*                  ^^^^ reference scip-abap abap rap . ZI_RAP_AGENCY#NAME.
+       and OverallStatus <> 'X';
+*          ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#OVERALLSTATUS.
+ }
+ 

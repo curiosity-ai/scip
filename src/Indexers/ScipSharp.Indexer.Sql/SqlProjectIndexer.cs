@@ -1,4 +1,5 @@
 using System.Text;
+using ScipSharp.Indexer.Sql.Hdi;
 using ScipSharp.Indexer.Sql.Semantics;
 using ScipSharp.Indexer.Sql.Syntax;
 
@@ -40,15 +41,20 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
 
     public const string ToolVersion = "0.1.0";
 
-    private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".sql", ".ddl", ".dml", ".pks", ".pkb", ".pls", ".plb", ".pck", ".prc", ".fnc", ".trg", ".tps", ".tpb", ".pgsql", ".psql", ".plpgsql", ".mysql", ".tsql", ".sqlite",
-    };
+    private static readonly HashSet<string> Extensions = new(
+        [".sql", ".ddl", ".dml", ".pks", ".pkb", ".pls", ".plb", ".pck", ".prc", ".fnc", ".trg", ".tps", ".tpb", ".pgsql", ".psql", ".plpgsql", ".mysql", ".tsql", ".sqlite", .. Dialects.DialectExtensions, .. HdiArtifacts.Extensions],
+        StringComparer.OrdinalIgnoreCase);
+
+    private const string NamespaceFile = ".hdinamespace";
+
+    /// <summary><c>.hdinamespace</c> files found by <see cref="DiscoverFiles"/> (relative paths).</summary>
+    private readonly List<string> _namespaceFiles = [];
 
     /// <summary>Discovers the SQL files of the project, relative to the root, in natural order.</summary>
     public List<string> DiscoverFiles()
     {
         var result = new List<string>();
+        _namespaceFiles.Clear();
         if (File.Exists(root))
         {
             return [Path.GetFileName(root)];
@@ -79,6 +85,10 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
                     {
                         stack.Push(entry);
                     }
+                }
+                else if (name.Equals(NamespaceFile, StringComparison.OrdinalIgnoreCase))
+                {
+                    _namespaceFiles.Add(Path.GetRelativePath(root, entry).Replace(Path.DirectorySeparatorChar, '/'));
                 }
                 else if (Extensions.Contains(Path.GetExtension(entry)))
                 {
@@ -126,15 +136,33 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
             }
         }
 
-        var projectDialect = options.Dialect ?? Dialects.Detect(texts.Select(t => t.Text));
+        // A project with HDI artefacts is a SAP HANA project: plain .sql files without clear signs are HANA SQL too.
+        var hasHdi = texts.Any(t => HdiArtifacts.KindOf(t.Path) != HdiKind.None);
+        var projectDialect = options.Dialect ?? (hasHdi ? SqlDialect.Hana : Dialects.Detect(texts.Select(t => t.Text)));
+        var namespaces = ReadNamespaces();
+        var cdsNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (path, text) in texts)
+        {
+            if (HdiArtifacts.KindOf(path) == HdiKind.Cds)
+            {
+                cdsNames.UnionWith(CdsReader.Names(text, options.Dialect ?? SqlDialect.Hana, NamespaceOf(path, namespaces)));
+            }
+        }
+
         var parsed = new List<(string Path, SqlDialect Dialect, ParsedScript Script)>();
         foreach (var (path, text) in texts)
         {
-            var dialect = options.Dialect ?? FileDialect(text, projectDialect);
+            var kind = HdiArtifacts.KindOf(path);
+            var dialect = options.Dialect ?? (kind != HdiKind.None ? SqlDialect.Hana : Dialects.FromExtension(Path.GetExtension(path)) ?? FileDialect(text, projectDialect));
             ParsedScript script;
             try
             {
-                script = SqlParser.ParseScript(text, dialect);
+                script = kind switch
+                {
+                    HdiKind.None => SqlParser.ParseScript(text, dialect),
+                    HdiKind.Sql => SqlParser.ParseScript(text, dialect, impliedCreate: true),
+                    _ => HdiArtifacts.Read(kind, text, dialect, NamespaceOf(path, namespaces), cdsNames),
+                };
             }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException or IndexOutOfRangeException or NullReferenceException)
             {
@@ -159,7 +187,7 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
         var emitPass = new Binder(names, state, options.DefaultSchema, catalogPass);
         foreach (var (path, dialect, script) in parsed)
         {
-            var doc = new DocumentBuilder(path, script.Source);
+            var doc = new DocumentBuilder(path, script.Source, HdiArtifacts.Language(HdiArtifacts.KindOf(path)));
             emitPass.BindFile(script, dialect, doc, ModelOf(path));
             onDocument(doc.Build());
         }
@@ -189,10 +217,70 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
         return index;
     }
 
+    /// <summary>The <c>.hdinamespace</c> rules by directory (relative, <c>""</c> for the root).</summary>
+    private Dictionary<string, (string Name, bool Append)> ReadNamespaces()
+    {
+        var result = new Dictionary<string, (string, bool)>(StringComparer.Ordinal);
+        foreach (var rel in _namespaceFiles)
+        {
+            try
+            {
+                if (HdiArtifacts.ReadNamespace(DecodeText(File.ReadAllBytes(Path.Combine(BaseDirectory, rel)))) is { } ns)
+                {
+                    result[DirectoryOf(rel)] = ns;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                warn?.Invoke($"warning: cannot read {rel}: {e.Message}");
+            }
+        }
+
+        return result;
+    }
+
+    private static string DirectoryOf(string relativePath)
+    {
+        var slash = relativePath.LastIndexOf('/');
+        return slash < 0 ? "" : relativePath[..slash];
+    }
+
+    /// <summary>
+    /// The HDI namespace of a file: the nearest <c>.hdinamespace</c> in its directory or above; with
+    /// <c>"subfolder": "append"</c> the sub-folders below that directory are appended (<c>com.acme.sub.dir</c>).
+    /// </summary>
+    internal static string NamespaceOf(string path, IReadOnlyDictionary<string, (string Name, bool Append)> rules)
+    {
+        var dir = DirectoryOf(path);
+        for (var d = dir; ; d = DirectoryOf(d))
+        {
+            if (rules.TryGetValue(d, out var rule))
+            {
+                var sub = dir.Length > d.Length ? dir[(d.Length == 0 ? 0 : d.Length + 1)..].Replace('/', '.') : "";
+                return rule.Append && sub.Length > 0 ? (rule.Name.Length > 0 ? rule.Name + "." + sub : sub) : rule.Name;
+            }
+
+            if (d.Length == 0)
+            {
+                return "";
+            }
+        }
+    }
+
+    /// <summary>
+    /// The dialect of a file: its own clear signs, else the project's. A file whose signs point to the family of the
+    /// project dialect (PostgreSQL syntax in a Redshift project), or only to syntax that the project dialect shares
+    /// (<c>$$</c> bodies in a Snowflake project), stays in the project dialect.
+    /// </summary>
     private static SqlDialect FileDialect(string text, SqlDialect projectDialect)
     {
         var d = Dialects.Detect([text]);
-        return d == SqlDialect.Ansi ? projectDialect : d;
+        if (d == SqlDialect.Ansi || (d.IsCore() && projectDialect.Family() == d))
+        {
+            return projectDialect;
+        }
+
+        return d.IsCore() && !projectDialect.IsCore() && !Dialects.HasOwnSigns(text) ? projectDialect : d;
     }
 
     private static string DecodeText(byte[] bytes)

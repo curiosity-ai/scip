@@ -1,0 +1,43 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::orders_of`().
+  FUNCTION "acme.shop::orders_of" (im_customer INTEGER)
+--         ^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::orders_of`().
+--                                kind Function
+--                                display_name acme.shop::orders_of
+--                                documentation
+--                                > ```sql
+--                                > FUNCTION default.acme.shop::orders_of(im_customer INTEGER) RETURNS TABLE
+--                                > ```
+--                                 ^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::orders_of`().(IM_CUSTOMER)
+--                                             kind Parameter
+--                                             display_name im_customer
+--                                             documentation
+--                                             > ```sql
+--                                             > im_customer INTEGER
+--                                             > ```
+    RETURNS TABLE ("ID" INTEGER, "AMOUNT" DECIMAL(15, 2))
+--                 ^^^^ definition scip-sql . hana . default/`acme.shop::orders_of`().(ID)
+--                      kind Parameter
+--                      display_name ID
+--                      documentation
+--                      > ```sql
+--                      > "ID" INTEGER
+--                      > ```
+--                               ^^^^^^^^ definition scip-sql . hana . default/`acme.shop::orders_of`().(AMOUNT)
+--                                        kind Parameter
+--                                        display_name AMOUNT
+--                                        documentation
+--                                        > ```sql
+--                                        > "AMOUNT" DECIMAL(15, 2)
+--                                        > ```
+    LANGUAGE SQLSCRIPT
+    SQL SECURITY INVOKER AS
+  BEGIN
+    RETURN SELECT "ID", "AMOUNT" FROM "acme.shop::Orders" WHERE "CUSTOMER_ID" = :im_customer;
+--                ^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#ID.
+--                      ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#AMOUNT.
+--                                    ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+--                                                              ^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID.
+--                                                                              ^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::orders_of`().(IM_CUSTOMER)
+  END
+--  ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::orders_of`().
+  

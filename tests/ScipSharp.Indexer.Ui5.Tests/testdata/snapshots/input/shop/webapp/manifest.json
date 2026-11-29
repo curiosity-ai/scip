@@ -1,0 +1,65 @@
+{
+  "_version": "1.60.0",
+  "sap.app": {
+    "id": "demo.shop",
+    "type": "application",
+    "i18n": "i18n/i18n.properties",
+    "title": "{{appTitle}}",
+    "description": "{{appDescription}}",
+    "applicationVersion": { "version": "1.2.0" },
+    "dataSources": {
+      "mainService": {
+        "uri": "/odata/v4/catalog/",
+        "type": "OData",
+        "settings": {
+          "odataVersion": "4.0",
+          "localUri": "localService/metadata.xml",
+          "annotations": ["shopAnnotations"]
+        }
+      },
+      "shopAnnotations": {
+        "uri": "annotations/annotations.xml",
+        "type": "ODataAnnotation"
+      }
+    }
+  },
+  "sap.ui5": {
+    "dependencies": {
+      "minUI5Version": "1.120.0",
+      "libs": { "sap.m": {}, "sap.ui.core": {}, "sap.f": {} }
+    },
+    "rootView": { "viewName": "demo.shop.view.App", "type": "XML", "id": "app" },
+    "models": {
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": { "bundleName": "demo.shop.i18n.i18n" }
+      },
+      "": {
+        "dataSource": "mainService",
+        "settings": { "autoExpandSelect": true }
+      },
+      "view": { "type": "sap.ui.model.json.JSONModel" }
+    },
+    "commands": {
+      "Save": { "shortcut": "Ctrl+S" }
+    },
+    "routing": {
+      "config": {
+        "routerClass": "sap.m.routing.Router",
+        "type": "View",
+        "viewType": "XML",
+        "path": "demo.shop.view",
+        "controlId": "app",
+        "controlAggregation": "pages"
+      },
+      "routes": [
+        { "pattern": "", "name": "list", "target": "list" },
+        { "pattern": "products/{id}", "name": "detail", "target": ["detail"] }
+      ],
+      "targets": {
+        "list": { "id": "list", "name": "ProductList" },
+        "detail": { "id": "detail", "name": "ProductDetail", "parent": "list" }
+      }
+    }
+  }
+}

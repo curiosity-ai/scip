@@ -125,8 +125,11 @@ internal sealed class DbObject(ObjectKind kind, string dbKey, string schemaKey, 
         EverColumns[c.Key] = c;
     }
 
+    /// <summary>For synonyms: the target's (database, schema, name) keys, resolved lazily so that forward targets work.</summary>
+    public (string? Db, string? Schema, string Name)? SynonymTarget { get; init; }
+
     public bool IsRelation => Kind is ObjectKind.Table or ObjectKind.View or ObjectKind.MaterializedView or ObjectKind.Sequence
-        or ObjectKind.Type or ObjectKind.Domain or ObjectKind.Unknown;
+        or ObjectKind.Type or ObjectKind.Domain or ObjectKind.Unknown or ObjectKind.Synonym;
 
     public override string ToString() => Symbol;
 }

@@ -1,0 +1,153 @@
+  .LOGON tdprod/etl_user,secret
+  .SET WIDTH 200
+  -- Teradata: MULTISET/SET tables, primary indexes, volatile tables, macros, SEL, QUALIFY, SAMPLE.
+--⌄ enclosing_range_start scip-sql . teradata . sales_db/sales#
+  CREATE MULTISET TABLE sales_db.sales, NO FALLBACK, NO BEFORE JOURNAL
+--                      ^^^^^^^^ reference scip-sql . teradata . sales_db/
+--                               ^^^^^ definition scip-sql . teradata . sales_db/sales#
+--                                     kind Class
+--                                     display_name sales
+--                                     documentation
+--                                     > ```sql
+--                                     > TABLE sales_db.sales
+--                                     > ```
+--                                     documentation
+--                                     > Teradata: MULTISET/SET tables, primary indexes, volatile tables, macros, SEL, QUALIFY, SAMPLE.
+  (
+--  ⌄ enclosing_range_start scip-sql . teradata . sales_db/sales#sale_id.
+    sale_id INTEGER NOT NULL,
+--  ^^^^^^^ definition scip-sql . teradata . sales_db/sales#sale_id.
+--          kind Field
+--          display_name sale_id
+--          documentation
+--          > ```sql
+--          > sale_id INTEGER NOT NULL
+--          > ```
+--                         ⌃ enclosing_range_end scip-sql . teradata . sales_db/sales#sale_id.
+--  ⌄ enclosing_range_start scip-sql . teradata . sales_db/sales#store_id.
+    store_id INTEGER,
+--  ^^^^^^^^ definition scip-sql . teradata . sales_db/sales#store_id.
+--           kind Field
+--           display_name store_id
+--           documentation
+--           > ```sql
+--           > store_id INTEGER
+--           > ```
+--                 ⌃ enclosing_range_end scip-sql . teradata . sales_db/sales#store_id.
+--  ⌄ enclosing_range_start scip-sql . teradata . sales_db/sales#amount.
+    amount DECIMAL(12, 2) FORMAT 'ZZZ,ZZ9.99',
+--  ^^^^^^ definition scip-sql . teradata . sales_db/sales#amount.
+--         kind Field
+--         display_name amount
+--         documentation
+--         > ```sql
+--         > amount DECIMAL(12, 2) FORMAT 'ZZZ,ZZ9.99'
+--         > ```
+--                                          ⌃ enclosing_range_end scip-sql . teradata . sales_db/sales#amount.
+--  ⌄ enclosing_range_start scip-sql . teradata . sales_db/sales#sale_dt.
+    sale_dt DATE FORMAT 'YYYY-MM-DD'
+--  ^^^^^^^ definition scip-sql . teradata . sales_db/sales#sale_dt.
+--          kind Field
+--          display_name sale_dt
+--          documentation
+--          > ```sql
+--          > sale_dt DATE FORMAT 'YYYY-MM-DD'
+--          > ```
+--                                 ⌃ enclosing_range_end scip-sql . teradata . sales_db/sales#sale_dt.
+  )
+  PRIMARY INDEX (sale_id);
+--                      ⌃ enclosing_range_end scip-sql . teradata . sales_db/sales#
+  
+--⌄ enclosing_range_start scip-sql . teradata . default/vt_big#
+  CREATE VOLATILE TABLE vt_big AS (
+--                      ^^^^^^ definition scip-sql . teradata . default/vt_big#
+--                             kind Class
+--                             display_name vt_big
+--                             documentation
+--                             > ```sql
+--                             > TABLE default.vt_big
+--                             > ```
+    SEL store_id, SUM(amount) AS total FROM sales_db.sales GROUP BY 1
+--      ^^^^^^^^ reference scip-sql . teradata . sales_db/sales#store_id.
+--      ^^^^^^^^ definition scip-sql . teradata . default/vt_big#store_id.
+--               kind Field
+--               display_name store_id
+--               documentation
+--               > ```sql
+--               > store_id (column of default.vt_big)
+--               > ```
+--               relationship scip-sql . teradata . sales_db/sales#store_id. reference
+--                    ^^^^^^ reference scip-sql . teradata . sales_db/sales#amount.
+--                               ^^^^^ definition scip-sql . teradata . default/vt_big#total.
+--                                     kind Field
+--                                     display_name total
+--                                     documentation
+--                                     > ```sql
+--                                     > total (column of default.vt_big)
+--                                     > ```
+--                                          ^^^^^^^^ reference scip-sql . teradata . sales_db/
+--                                                   ^^^^^ reference scip-sql . teradata . sales_db/sales#
+  ) WITH DATA PRIMARY INDEX (store_id) ON COMMIT PRESERVE ROWS;
+--                                                           ⌃ enclosing_range_end scip-sql . teradata . default/vt_big#
+  
+--⌄ enclosing_range_start scip-sql . teradata . sales_db/store_sales(integer).
+  REPLACE MACRO sales_db.store_sales (p_store INTEGER) AS (
+--              ^^^^^^^^ reference scip-sql . teradata . sales_db/
+--                       ^^^^^^^^^^^ definition scip-sql . teradata . sales_db/store_sales(integer).
+--                                   kind Method
+--                                   display_name store_sales
+--                                   documentation
+--                                   > ```sql
+--                                   > PROCEDURE sales_db.store_sales(p_store INTEGER)
+--                                   > ```
+--                                    ^^^^^^^ definition scip-sql . teradata . sales_db/store_sales(integer).(p_store)
+--                                            kind Parameter
+--                                            display_name p_store
+--                                            documentation
+--                                            > ```sql
+--                                            > p_store INTEGER
+--                                            > ```
+    SEL sale_id, amount FROM sales_db.sales WHERE store_id = :p_store;
+--      ^^^^^^^ reference scip-sql . teradata . sales_db/sales#sale_id.
+--               ^^^^^^ reference scip-sql . teradata . sales_db/sales#amount.
+--                           ^^^^^^^^ reference scip-sql . teradata . sales_db/
+--                                    ^^^^^ reference scip-sql . teradata . sales_db/sales#
+--                                                ^^^^^^^^ reference scip-sql . teradata . sales_db/sales#store_id.
+--                                                           ^^^^^^^^ reference scip-sql . teradata . sales_db/store_sales(integer).(p_store)
+  );
+--⌃ enclosing_range_end scip-sql . teradata . sales_db/store_sales(integer).
+  
+  EXEC sales_db.store_sales(42);
+--     ^^^^^^^^ reference scip-sql . teradata . sales_db/
+--              ^^^^^^^^^^^ reference scip-sql . teradata . sales_db/store_sales(integer).
+  
+  SEL s.store_id, s.amount
+--    ^ reference local 0
+--      ^^^^^^^^ reference scip-sql . teradata . sales_db/sales#store_id.
+--                ^ reference local 0
+--                  ^^^^^^ reference scip-sql . teradata . sales_db/sales#amount.
+  FROM sales_db.sales s
+--     ^^^^^^^^ reference scip-sql . teradata . sales_db/
+--              ^^^^^ reference scip-sql . teradata . sales_db/sales#
+--                    ^ definition local 0
+--                      kind Variable
+--                      display_name s
+--                      documentation
+--                      > ```sql
+--                      > s: sales_db.sales
+--                      > ```
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY s.store_id ORDER BY s.amount DESC) = 1;
+--                                        ^ reference local 0
+--                                          ^^^^^^^^ reference scip-sql . teradata . sales_db/sales#store_id.
+--                                                            ^ reference local 0
+--                                                              ^^^^^^ reference scip-sql . teradata . sales_db/sales#amount.
+  
+  LOCKING ROW FOR ACCESS
+  SELECT store_id, total FROM vt_big SAMPLE 10;
+--       ^^^^^^^^ reference scip-sql . teradata . default/vt_big#store_id.
+--                 ^^^^^ reference scip-sql . teradata . default/vt_big#total.
+--                            ^^^^^^ reference scip-sql . teradata . default/vt_big#
+  
+  COLLECT STATISTICS COLUMN (store_id) ON sales_db.sales;
+  .QUIT
+  

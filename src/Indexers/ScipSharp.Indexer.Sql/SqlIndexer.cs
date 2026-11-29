@@ -3,7 +3,10 @@ using ScipSharp.Indexing;
 namespace ScipSharp.Indexer.Sql;
 
 /// <summary>
-/// Native C# SCIP indexer for SQL (ANSI, PostgreSQL/PL/pgSQL, T-SQL, MySQL/MariaDB, SQLite, Oracle PL/SQL). No database
+/// Native C# SCIP indexer for SQL (ANSI, PostgreSQL/PL/pgSQL, T-SQL, MySQL/MariaDB, SQLite, Oracle PL/SQL, SAP HANA
+/// SQLScript and HDI design-time artefacts, Snowflake, BigQuery, Redshift, Databricks/Spark/Hive, Trino/Presto/Athena,
+/// DuckDB, ClickHouse, Db2, Teradata, and best effort for Greenplum, Vertica, Exasol, StarRocks/Doris, Materialize,
+/// Flink, Firebird and Informix). No database
 /// server or external tool is needed. See README.md in this project for the symbol scheme, scope and known gaps.
 /// </summary>
 public sealed class SqlIndexer : IIndexer
@@ -11,19 +14,23 @@ public sealed class SqlIndexer : IIndexer
     private const string Usage = """
         usage: scip index sql [options]
 
-        scip-sql indexes the .sql files below the project root as one catalog (native C# indexer).
+        scip-sql indexes the .sql files (and SAP HANA HDI .hdb* artefacts) below the project root as one catalog (native C# indexer).
 
         Options:
           -h --help                    display this help and exit
-             --dialect=<d>             ansi | postgres | tsql | mysql | sqlite | plsql (default: auto-detect per file)
-             --default-schema=<s>      schema of unqualified names (default: public / dbo / main / default)
+             --dialect=<d>             ansi | postgres | tsql | mysql | sqlite | plsql | hana | snowflake | bigquery |
+                                       redshift | databricks | sparksql | hive | trino | duckdb | clickhouse | db2 |
+                                       teradata | mariadb | greenplum | vertica | exasol | starrocks | materialize |
+                                       flink | firebird | informix (aliases: presto, athena, impala, doris, ...;
+                                       default: auto-detect per file)
+             --default-schema=<s>      schema of unqualified names (default: public / dbo / main / PUBLIC / default)
              --package-name=<name>     package name in symbols (default: the project directory name)
              --package-version=<v>     package version in symbols (default: empty)
         """;
 
     public string Name => "sql";
 
-    public string Languages => "SQL (ANSI, PostgreSQL, T-SQL, MySQL, SQLite, PL/SQL)";
+    public string Languages => "SQL (ANSI, PostgreSQL, T-SQL, MySQL/MariaDB, SQLite, PL/SQL, SAP HANA SQLScript + HDI, Snowflake, BigQuery, Redshift, Databricks/Spark/Hive, Trino, DuckDB, ClickHouse, Db2, Teradata, ...)";
 
     public string UpstreamProject => "(none: native implementation)";
 

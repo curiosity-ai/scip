@@ -1,0 +1,196 @@
+  {
+    "namespace": "shop",
+    "definitions": {
+//    ⌄ enclosing_range_start scip-cap npm csn-only . shop/Products#
+      "shop.Products": {
+//     ^^^^ reference scip-cap npm csn-only . shop/
+//          ^^^^^^^^ definition scip-cap npm csn-only . shop/Products#
+//                   kind Class
+//                   display_name Products
+//                   relationship scip-cap npm csn-only . shop/Tracked# implementation
+        "kind": "entity",
+        "includes": ["shop.Tracked"],
+//                    ^^^^ reference scip-cap npm csn-only . shop/
+//                         ^^^^^^^ reference scip-cap npm csn-only . shop/Tracked#
+        "elements": {
+//        ⌄ enclosing_range_start scip-cap npm csn-only . shop/Products#ID.
+          "ID": { "key": true, "type": "cds.UUID" },
+//         ^^ definition scip-cap npm csn-only . shop/Products#ID.
+//            kind Field
+//            display_name ID
+//            enclosing_symbol scip-cap npm csn-only . shop/Products#
+//            relationship scip-cap npm @sap/cds . cds/UUID# type_definition
+//                                      ^^^ reference scip-cap npm @sap/cds . cds/
+//                                          ^^^^ reference scip-cap npm @sap/cds . cds/UUID#
+//                                                ⌃ enclosing_range_end scip-cap npm csn-only . shop/Products#ID.
+//        ⌄ enclosing_range_start scip-cap npm csn-only . shop/Products#name.
+          "name": { "type": "cds.String", "length": 100, "@title": "Product name" },
+//         ^^^^ definition scip-cap npm csn-only . shop/Products#name.
+//              kind Field
+//              display_name name
+//              enclosing_symbol scip-cap npm csn-only . shop/Products#
+//              documentation
+//              > @title: Product name
+//              relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                           ^^^ reference scip-cap npm @sap/cds . cds/
+//                               ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                                                                ⌃ enclosing_range_end scip-cap npm csn-only . shop/Products#name.
+//        ⌄ enclosing_range_start scip-cap npm csn-only . shop/Products#category.
+          "category": { "type": "cds.Association", "target": "shop.Categories", "keys": [{ "ref": ["code"] }] },
+//         ^^^^^^^^ definition scip-cap npm csn-only . shop/Products#category.
+//                  kind Field
+//                  display_name category
+//                  enclosing_symbol scip-cap npm csn-only . shop/Products#
+//                  relationship scip-cap npm csn-only . shop/Categories# type_definition
+//                                                            ^^^^ reference scip-cap npm csn-only . shop/
+//                                                                 ^^^^^^^^^^ reference scip-cap npm csn-only . shop/Categories#
+//                                                                                                  ^^^^ reference scip-cap npm csn-only . shop/Categories#code.
+//                                                                                                            ⌃ enclosing_range_end scip-cap npm csn-only . shop/Products#category.
+//        ⌄ enclosing_range_start scip-cap npm csn-only . shop/Products#price.
+          "price": { "type": "shop.Amount" }
+//         ^^^^^ definition scip-cap npm csn-only . shop/Products#price.
+//               kind Field
+//               display_name price
+//               enclosing_symbol scip-cap npm csn-only . shop/Products#
+//               relationship scip-cap npm csn-only . shop/Amount# type_definition
+//                            ^^^^ reference scip-cap npm csn-only . shop/
+//                                 ^^^^^^ reference scip-cap npm csn-only . shop/Amount#
+//                                         ⌃ enclosing_range_end scip-cap npm csn-only . shop/Products#price.
+        },
+        "actions": {
+//        ⌄ enclosing_range_start scip-cap npm csn-only . shop/Products#discount().
+          "discount": {
+//         ^^^^^^^^ definition scip-cap npm csn-only . shop/Products#discount().
+//                  kind Method
+//                  display_name discount
+//                  enclosing_symbol scip-cap npm csn-only . shop/Products#
+            "kind": "action",
+//                      ⌄ enclosing_range_start scip-cap npm csn-only . shop/Products#discount().(percent)
+            "params": { "percent": { "type": "cds.Integer" } },
+//                       ^^^^^^^ definition scip-cap npm csn-only . shop/Products#discount().(percent)
+//                               kind Parameter
+//                               display_name percent
+//                               enclosing_symbol scip-cap npm csn-only . shop/Products#discount().
+//                               relationship scip-cap npm @sap/cds . cds/Integer# type_definition
+//                                            ^^^ reference scip-cap npm @sap/cds . cds/
+//                                                ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
+//                                                         ⌃ enclosing_range_end scip-cap npm csn-only . shop/Products#discount().(percent)
+            "returns": { "type": "shop.Products" }
+//                                ^^^^ reference scip-cap npm csn-only . shop/
+//                                     ^^^^^^^^ reference scip-cap npm csn-only . shop/Products#
+          }
+//        ⌃ enclosing_range_end scip-cap npm csn-only . shop/Products#discount().
+        }
+      },
+//    ⌃ enclosing_range_end scip-cap npm csn-only . shop/Products#
+//    ⌄ enclosing_range_start scip-cap npm csn-only . shop/Categories#
+      "shop.Categories": {
+//     ^^^^ reference scip-cap npm csn-only . shop/
+//          ^^^^^^^^^^ definition scip-cap npm csn-only . shop/Categories#
+//                     kind Class
+//                     display_name Categories
+        "kind": "entity",
+        "elements": {
+//        ⌄ enclosing_range_start scip-cap npm csn-only . shop/Categories#code.
+          "code": { "key": true, "type": "cds.String" },
+//         ^^^^ definition scip-cap npm csn-only . shop/Categories#code.
+//              kind Field
+//              display_name code
+//              enclosing_symbol scip-cap npm csn-only . shop/Categories#
+//              relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                                        ^^^ reference scip-cap npm @sap/cds . cds/
+//                                            ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                                    ⌃ enclosing_range_end scip-cap npm csn-only . shop/Categories#code.
+//        ⌄ enclosing_range_start scip-cap npm csn-only . shop/Categories#products.
+          "products": {
+//         ^^^^^^^^ definition scip-cap npm csn-only . shop/Categories#products.
+//                  kind Field
+//                  display_name products
+//                  enclosing_symbol scip-cap npm csn-only . shop/Categories#
+//                  relationship scip-cap npm csn-only . shop/Products# type_definition
+            "type": "cds.Association",
+            "cardinality": { "max": "*" },
+            "target": "shop.Products",
+//                     ^^^^ reference scip-cap npm csn-only . shop/
+//                          ^^^^^^^^ reference scip-cap npm csn-only . shop/Products#
+            "on": [{ "ref": ["products", "category"] }, "=", { "ref": ["$self"] }]
+//                            ^^^^^^^^ reference scip-cap npm csn-only . shop/Categories#products.
+//                                        ^^^^^^^^ reference scip-cap npm csn-only . shop/Products#category.
+          }
+//        ⌃ enclosing_range_end scip-cap npm csn-only . shop/Categories#products.
+        }
+      },
+//    ⌃ enclosing_range_end scip-cap npm csn-only . shop/Categories#
+//    ⌄ enclosing_range_start scip-cap npm csn-only . shop/Tracked#
+      "shop.Tracked": {
+//     ^^^^ reference scip-cap npm csn-only . shop/
+//          ^^^^^^^ definition scip-cap npm csn-only . shop/Tracked#
+//                  kind Mixin
+//                  display_name Tracked
+        "kind": "aspect",
+//                    ⌄ enclosing_range_start scip-cap npm csn-only . shop/Tracked#createdAt.
+        "elements": { "createdAt": { "type": "cds.Timestamp" } }
+//                     ^^^^^^^^^ definition scip-cap npm csn-only . shop/Tracked#createdAt.
+//                               kind Field
+//                               display_name createdAt
+//                               enclosing_symbol scip-cap npm csn-only . shop/Tracked#
+//                               relationship scip-cap npm @sap/cds . cds/Timestamp# type_definition
+//                                            ^^^ reference scip-cap npm @sap/cds . cds/
+//                                                ^^^^^^^^^ reference scip-cap npm @sap/cds . cds/Timestamp#
+//                                                           ⌃ enclosing_range_end scip-cap npm csn-only . shop/Tracked#createdAt.
+      },
+//    ⌃ enclosing_range_end scip-cap npm csn-only . shop/Tracked#
+//    ⌄ enclosing_range_start scip-cap npm csn-only . shop/Amount#
+      "shop.Amount": { "kind": "type", "type": "cds.Decimal", "precision": 9, "scale": 2 },
+//     ^^^^ reference scip-cap npm csn-only . shop/
+//          ^^^^^^ definition scip-cap npm csn-only . shop/Amount#
+//                 kind TypeAlias
+//                 display_name Amount
+//                 relationship scip-cap npm @sap/cds . cds/Decimal# type_definition
+//                                              ^^^ reference scip-cap npm @sap/cds . cds/
+//                                                  ^^^^^^^ reference scip-cap npm @sap/cds . cds/Decimal#
+//                                                                                       ⌃ enclosing_range_end scip-cap npm csn-only . shop/Amount#
+//    ⌄ enclosing_range_start scip-cap npm csn-only . ShopService/
+      "ShopService": { "kind": "service" },
+//     ^^^^^^^^^^^ definition scip-cap npm csn-only . ShopService/
+//                 kind Interface
+//                 display_name ShopService
+//                                       ⌃ enclosing_range_end scip-cap npm csn-only . ShopService/
+//    ⌄ enclosing_range_start scip-cap npm csn-only . ShopService/Products#
+      "ShopService.Products": {
+//     ^^^^^^^^^^^ reference scip-cap npm csn-only . ShopService/
+//                 ^^^^^^^^ definition scip-cap npm csn-only . ShopService/Products#
+//                          kind Class
+//                          display_name Products
+//                          relationship scip-cap npm csn-only . shop/Products# reference
+        "kind": "entity",
+        "projection": {
+          "from": { "ref": ["shop.Products"] },
+//                           ^^^^ reference scip-cap npm csn-only . shop/
+//                                ^^^^^^^^ reference scip-cap npm csn-only . shop/Products#
+//                         ⌄ enclosing_range_start scip-cap npm csn-only . ShopService/Products#categoryCode.
+          "columns": ["*", { "ref": ["category", "code"], "as": "categoryCode" }],
+//                                    ^^^^^^^^ reference scip-cap npm csn-only . shop/Products#category.
+//                                                ^^^^ reference scip-cap npm csn-only . shop/Categories#code.
+//                                                               ^^^^^^^^^^^^ definition scip-cap npm csn-only . ShopService/Products#categoryCode.
+//                                                                            kind Field
+//                                                                            display_name categoryCode
+//                                                                            enclosing_symbol scip-cap npm csn-only . ShopService/Products#
+//                                                                            relationship scip-cap npm csn-only . shop/Categories#code. reference
+//                                                                             ⌃ enclosing_range_end scip-cap npm csn-only . ShopService/Products#categoryCode.
+          "excluding": ["createdAt"]
+//                       ^^^^^^^^^ reference scip-cap npm csn-only . shop/Tracked#createdAt.
+        },
+        "@UI.LineItem": [{ "Value": { "=": "name" } }]
+//                                          ^^^^ reference scip-cap npm csn-only . shop/Products#name.
+      }
+//    ⌃ enclosing_range_end scip-cap npm csn-only . ShopService/Products#
+    },
+    "extensions": [
+      { "annotate": "shop.Products", "elements": { "name": { "@Common.Label": "Name" } } }
+//                   ^^^^ reference scip-cap npm csn-only . shop/
+//                        ^^^^^^^^ reference scip-cap npm csn-only . shop/Products#
+//                                                  ^^^^ reference scip-cap npm csn-only . shop/Products#name.
+    ]
+  }
+  

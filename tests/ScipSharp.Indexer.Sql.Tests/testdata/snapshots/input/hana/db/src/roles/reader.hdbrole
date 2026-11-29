@@ -1,0 +1,9 @@
+{
+  "role": {
+    "name": "acme.shop::reader",
+    "object_privileges": [
+      { "name": "acme.shop::OpenOrders", "type": "VIEW", "privileges": ["SELECT"] },
+      { "name": "acme.shop::summarize_orders", "type": "PROCEDURE", "privileges": ["EXECUTE"] }
+    ]
+  }
+}

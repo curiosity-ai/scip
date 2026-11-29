@@ -3,7 +3,7 @@ using ScipSharp.Indexer.Sql.Lexing;
 namespace ScipSharp.Indexer.Sql.Semantics;
 
 /// <summary>Accumulates the occurrences and symbol information of one SCIP document.</summary>
-internal sealed class DocumentBuilder(string relativePath, SourceText source)
+internal sealed class DocumentBuilder(string relativePath, SourceText source, string language = "SQL")
 {
     private readonly Dictionary<string, SymbolInformation> _infos = new(StringComparer.Ordinal);
     private readonly HashSet<(int Start, int End, string Symbol, int Roles)> _seen = [];
@@ -78,7 +78,7 @@ internal sealed class DocumentBuilder(string relativePath, SourceText source)
         var doc = new Document
         {
             RelativePath = relativePath,
-            Language = "SQL",
+            Language = language,
             PositionEncoding = PositionEncoding.Utf16CodeUnitOffsetFromLineStart,
         };
         doc.Occurrences.AddRange(_occurrences);

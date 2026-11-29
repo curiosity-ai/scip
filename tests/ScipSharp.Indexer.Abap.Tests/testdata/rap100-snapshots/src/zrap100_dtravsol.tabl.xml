@@ -1,0 +1,311 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
+  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+   <asx:values>
+    <DD02V>
+     <TABNAME>ZRAP100_DTRAVSOL</TABNAME>
+*             ^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#
+*                              kind Struct
+*                              display_name ZRAP100_DTRAVSOL
+*                              documentation
+*                              > ```abap
+*                              > TABL ZRAP100_DTRAVSOL
+*                              > ```
+*                              documentation
+*                              > ##GENERATED ZRAP100_ATRAVSOL
+     <DDLANGUAGE>E</DDLANGUAGE>
+     <TABCLASS>TRANSP</TABCLASS>
+     <CLIDEP>X</CLIDEP>
+     <LANGDEP>X</LANGDEP>
+     <DDTEXT>##GENERATED ZRAP100_ATRAVSOL</DDTEXT>
+     <MASTERLANG>E</MASTERLANG>
+     <CONTFLAG>A</CONTFLAG>
+     <EXCLASS>4</EXCLASS>
+    </DD02V>
+    <DD09L>
+     <TABNAME>ZRAP100_DTRAVSOL</TABNAME>
+     <AS4LOCAL>A</AS4LOCAL>
+     <TABKAT>0</TABKAT>
+     <TABART>APPL0</TABART>
+     <BUFALLOW>N</BUFALLOW>
+    </DD09L>
+    <DD03P_TABLE>
+     <DD03P>
+      <FIELDNAME>MANDT</FIELDNAME>
+*                ^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#MANDT.
+*                      kind Field
+*                      display_name MANDT
+*                      documentation
+*                      > ```abap
+*                      > ZRAP100_DTRAVSOL-MANDT TYPE mandt
+*                      > ```
+      <KEYFLAG>X</KEYFLAG>
+      <ROLLNAME>MANDT</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <NOTNULL>X</NOTNULL>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>TRAVELID</FIELDNAME>
+*                ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#TRAVELID.
+*                         kind Field
+*                         display_name TRAVELID
+*                         documentation
+*                         > ```abap
+*                         > ZRAP100_DTRAVSOL-TRAVELID TYPE /dmo/travel_id
+*                         > ```
+      <KEYFLAG>X</KEYFLAG>
+      <ROLLNAME>/DMO/TRAVEL_ID</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <NOTNULL>X</NOTNULL>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>AGENCYID</FIELDNAME>
+*                ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#AGENCYID.
+*                         kind Field
+*                         display_name AGENCYID
+*                         documentation
+*                         > ```abap
+*                         > ZRAP100_DTRAVSOL-AGENCYID TYPE /dmo/agency_id
+*                         > ```
+      <ROLLNAME>/DMO/AGENCY_ID</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>CUSTOMERID</FIELDNAME>
+*                ^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#CUSTOMERID.
+*                           kind Field
+*                           display_name CUSTOMERID
+*                           documentation
+*                           > ```abap
+*                           > ZRAP100_DTRAVSOL-CUSTOMERID TYPE /dmo/customer_id
+*                           > ```
+      <ROLLNAME>/DMO/CUSTOMER_ID</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>BEGINDATE</FIELDNAME>
+*                ^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#BEGINDATE.
+*                          kind Field
+*                          display_name BEGINDATE
+*                          documentation
+*                          > ```abap
+*                          > ZRAP100_DTRAVSOL-BEGINDATE TYPE /dmo/begin_date
+*                          > ```
+      <ROLLNAME>/DMO/BEGIN_DATE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <SHLPORIGIN>T</SHLPORIGIN>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>ENDDATE</FIELDNAME>
+*                ^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#ENDDATE.
+*                        kind Field
+*                        display_name ENDDATE
+*                        documentation
+*                        > ```abap
+*                        > ZRAP100_DTRAVSOL-ENDDATE TYPE /dmo/end_date
+*                        > ```
+      <ROLLNAME>/DMO/END_DATE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <SHLPORIGIN>T</SHLPORIGIN>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>BOOKINGFEE</FIELDNAME>
+*                ^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#BOOKINGFEE.
+*                           kind Field
+*                           display_name BOOKINGFEE
+*                           documentation
+*                           > ```abap
+*                           > ZRAP100_DTRAVSOL-BOOKINGFEE TYPE /dmo/booking_fee
+*                           > ```
+      <ROLLNAME>/DMO/BOOKING_FEE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <REFTABLE>ZRAP100_DTRAVSOL</REFTABLE>
+      <REFFIELD>CURRENCYCODE</REFFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>TOTALPRICE</FIELDNAME>
+*                ^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#TOTALPRICE.
+*                           kind Field
+*                           display_name TOTALPRICE
+*                           documentation
+*                           > ```abap
+*                           > ZRAP100_DTRAVSOL-TOTALPRICE TYPE /dmo/total_price
+*                           > ```
+      <ROLLNAME>/DMO/TOTAL_PRICE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <REFTABLE>ZRAP100_DTRAVSOL</REFTABLE>
+      <REFFIELD>CURRENCYCODE</REFFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>CURRENCYCODE</FIELDNAME>
+*                ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#CURRENCYCODE.
+*                             kind Field
+*                             display_name CURRENCYCODE
+*                             documentation
+*                             > ```abap
+*                             > ZRAP100_DTRAVSOL-CURRENCYCODE TYPE /dmo/currency_code
+*                             > ```
+      <ROLLNAME>/DMO/CURRENCY_CODE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>DESCRIPTION</FIELDNAME>
+*                ^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#DESCRIPTION.
+*                            kind Field
+*                            display_name DESCRIPTION
+*                            documentation
+*                            > ```abap
+*                            > ZRAP100_DTRAVSOL-DESCRIPTION TYPE /dmo/description
+*                            > ```
+      <ROLLNAME>/DMO/DESCRIPTION</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>OVERALLSTATUS</FIELDNAME>
+*                ^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#OVERALLSTATUS.
+*                              kind Field
+*                              display_name OVERALLSTATUS
+*                              documentation
+*                              > ```abap
+*                              > ZRAP100_DTRAVSOL-OVERALLSTATUS TYPE /dmo/overall_status
+*                              > ```
+      <ROLLNAME>/DMO/OVERALL_STATUS</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <VALEXI>X</VALEXI>
+      <SHLPORIGIN>F</SHLPORIGIN>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>ATTACHMENT</FIELDNAME>
+*                ^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#ATTACHMENT.
+*                           kind Field
+*                           display_name ATTACHMENT
+*                           documentation
+*                           > ```abap
+*                           > ZRAP100_DTRAVSOL-ATTACHMENT TYPE /dmo/attachment
+*                           > ```
+      <ROLLNAME>/DMO/ATTACHMENT</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>MIMETYPE</FIELDNAME>
+*                ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#MIMETYPE.
+*                         kind Field
+*                         display_name MIMETYPE
+*                         documentation
+*                         > ```abap
+*                         > ZRAP100_DTRAVSOL-MIMETYPE TYPE /dmo/mime_type
+*                         > ```
+      <ROLLNAME>/DMO/MIME_TYPE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>FILENAME</FIELDNAME>
+*                ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#FILENAME.
+*                         kind Field
+*                         display_name FILENAME
+*                         documentation
+*                         > ```abap
+*                         > ZRAP100_DTRAVSOL-FILENAME TYPE /dmo/filename
+*                         > ```
+      <ROLLNAME>/DMO/FILENAME</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>CREATEDBY</FIELDNAME>
+*                ^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#CREATEDBY.
+*                          kind Field
+*                          display_name CREATEDBY
+*                          documentation
+*                          > ```abap
+*                          > ZRAP100_DTRAVSOL-CREATEDBY TYPE abp_creation_user
+*                          > ```
+      <ROLLNAME>ABP_CREATION_USER</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>CREATEDAT</FIELDNAME>
+*                ^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#CREATEDAT.
+*                          kind Field
+*                          display_name CREATEDAT
+*                          documentation
+*                          > ```abap
+*                          > ZRAP100_DTRAVSOL-CREATEDAT TYPE abp_creation_tstmpl
+*                          > ```
+      <ROLLNAME>ABP_CREATION_TSTMPL</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>LOCALLASTCHANGEDBY</FIELDNAME>
+*                ^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#LOCALLASTCHANGEDBY.
+*                                   kind Field
+*                                   display_name LOCALLASTCHANGEDBY
+*                                   documentation
+*                                   > ```abap
+*                                   > ZRAP100_DTRAVSOL-LOCALLASTCHANGEDBY TYPE abp_locinst_lastchange_user
+*                                   > ```
+      <ROLLNAME>ABP_LOCINST_LASTCHANGE_USER</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>LOCALLASTCHANGEDAT</FIELDNAME>
+*                ^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#LOCALLASTCHANGEDAT.
+*                                   kind Field
+*                                   display_name LOCALLASTCHANGEDAT
+*                                   documentation
+*                                   > ```abap
+*                                   > ZRAP100_DTRAVSOL-LOCALLASTCHANGEDAT TYPE abp_locinst_lastchange_tstmpl
+*                                   > ```
+      <ROLLNAME>ABP_LOCINST_LASTCHANGE_TSTMPL</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>LASTCHANGEDAT</FIELDNAME>
+*                ^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_DTRAVSOL#LASTCHANGEDAT.
+*                              kind Field
+*                              display_name LASTCHANGEDAT
+*                              documentation
+*                              > ```abap
+*                              > ZRAP100_DTRAVSOL-LASTCHANGEDAT TYPE abp_lastchange_tstmpl
+*                              > ```
+      <ROLLNAME>ABP_LASTCHANGE_TSTMPL</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>.INCLUDE</FIELDNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <PRECFIELD>SYCH_BDL_DRAFT_ADMIN_INC</PRECFIELD>
+      <MASK>      S</MASK>
+      <DDTEXT>Standard Include for Draft Administration (BDL Syntax Check)</DDTEXT>
+      <COMPTYPE>S</COMPTYPE>
+      <GROUPNAME>%ADMIN</GROUPNAME>
+     </DD03P>
+    </DD03P_TABLE>
+    <TABL_EXTRAS>
+     <TDDAT>
+      <TABNAME>ZRAP100_DTRAVSOL</TABNAME>
+      <CCLASS>CUS_DEV_SUP_DA</CCLASS>
+     </TDDAT>
+    </TABL_EXTRAS>
+   </asx:values>
+  </asx:abap>
+ </abapGit>
+ 

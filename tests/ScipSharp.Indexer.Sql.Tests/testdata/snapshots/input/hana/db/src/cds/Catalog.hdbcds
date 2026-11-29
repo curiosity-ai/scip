@@ -1,0 +1,21 @@
+namespace acme.shop;
+
+context Catalog {
+    @Comment: 'Products on sale'
+    entity Products {
+        key ID : Integer;
+        NAME : String(100);
+        PRICE : Decimal(15, 2);
+        SUPPLIER : Association to Suppliers;
+    };
+
+    entity Suppliers {
+        key ID : Integer;
+        NAME : String(100);
+    };
+
+    view CheapProducts as select from Products {
+        ID,
+        NAME as PRODUCT_NAME
+    } where PRICE < 10;
+};

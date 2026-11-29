@@ -25,6 +25,8 @@
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Pascal` | new indexer (see TODO.md for gaps) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Sql` | new indexer (see TODO.md for gaps) |
 | abaplint (`packages/core`, via an existing C# port; no upstream SCIP indexer) | `src/Indexers/ScipSharp.Indexer.Abap` | new indexer (see its README) |
+| (none — native) | `src/Indexers/ScipSharp.Indexer.Cap` | new indexer (see TODO.md for gaps) |
+| (none — native) | `src/Indexers/ScipSharp.Indexer.Ui5` | new indexer (see TODO.md for gaps) |
 
 ## Key differences from the Go implementation
 
@@ -91,6 +93,20 @@ implementations. Each one reports `UpstreamProject` as `(none: native implementa
   expansion). Symbols are `scip-sql . <pkg> <ver> [db/]schema/table#column.`; constraints, indexes and triggers are
   `table#name:`, routines `schema/f(normalized types).`, PL/SQL packages namespaces; identifiers are case-folded per
   dialect; unknown objects become external symbols. Not built on ScriptDom or libpg_query (dialect-limited, non-native).
+  - **SAP HANA / HDI.** `--dialect=hana` (auto-detected from `.hdb*` artefacts and SQLScript syntax) folds unquoted
+    names to upper case and keeps `"ns::object"` names exact. SQLScript is parsed natively: table variables are declared by
+    their first `lt = SELECT …`, `:var` references, table-typed parameters, `DECLARE` (tables, `LIKE`, cursors, handlers),
+    `DO` blocks, libraries and `CE_*` functions resolve. HDI artefacts feed the same catalog: SQL-like
+    `.hdbtable`/`.hdbprocedure`/… are parsed with an implied `CREATE`; `.hdbsynonym`/`.hdbrole`/`.hdbgrants`/
+    `.hdbtabledata` (JSON) and `.hdbcalculationview`/`.hdbanalyticprivilege` (XML) are read with small position-keeping
+    scanners, so occurrences point into the JSON/XML text; legacy `.hdbcds` is best effort; `.hdinamespace` gives CDS
+    namespaces. Container objects have no design-time schema and are placed in the default schema.
+  - **Dialect families.** Beyond the core dialects, every other dialect (Snowflake, BigQuery, Redshift,
+    Databricks/Spark/Hive, Trino, DuckDB, ClickHouse, Db2, Teradata, MariaDB, Greenplum, Vertica, Exasol, StarRocks,
+    Materialize, Flink, Firebird, Informix) maps to a core family whose parser and binder it reuses. Lexical and naming
+    rules (case folding following sqlglot's normalization strategies, quotes, strings, comments, default schema, file
+    extensions) come from a per-dialect `DialectRules` table, and syntax only one dialect has is gated on that dialect.
+    A test checks that no detection signal changes the dialect chosen for any core-dialect corpus file.
 ### ABAP (`ScipSharp.Indexer.Abap`)
 
 There is no upstream SCIP indexer for ABAP. The indexer is built on a C# port of the abaplint parser and syntax check
@@ -106,4 +122,32 @@ structure test suites run in `tests/ScipSharp.Indexer.Abap.Tests`.
 - abaplint records no reference for `CALL FUNCTION 'X'`, `INCLUDE`, `SUBMIT`, `CLASS … IMPLEMENTATION` or dictionary types and
   tables; those are added from the statement trees.
 - See `src/Indexers/ScipSharp.Indexer.Abap/README.md` for the symbol layout and the known gaps.
+- **CDS and RAP.** The CDS lexer and combinator grammar (`packages/core/src/cds`), the BDEF parser (`src/bdef`) and the
+  DDLS, DDLX, BDEF, SRVD and SRVB objects are ported from abaplint 2.120.126 into `Language/Cds` and `Language/Bdef`
+  (all 347 CDS and 19 BDEF parser cases of abaplint pass). `CDSDetermineTypes` gives CDS entities structure types for the
+  ABAP syntax check (an optional node test compares them with `@abaplint/core`). abaplint has no parser for access
+  controls (DCLS) or service definitions (SRVD); these use hand-written token readers over the CDS lexer, and SRVB is read
+  from its abapGit XML. The SCIP mapping (CDS declarations, path resolution through sources and associations, BDEF
+  members, EML and derived types in ABAP, handler-method relationships) lives in `Rap/`.
+
+### SAP CAP CDS (`ScipSharp.Indexer.Cap`)
+
+Native, no upstream; `@sap/cds`, `@sap/cds-compiler` and cds-lsp (SAP Developer License) are neither used nor read. A CDL
+lexer, a tolerant recursive-descent parser for CDL with embedded CQL/CXL, and a CSN reader produce one syntax tree. Model
+loading follows `using … from` into relative files, npm workspaces, `node_modules` and `@sap/cds/common` (a stand-in
+written from the public capire docs when `@sap/cds` is not installed). A two-pass resolver handles aliases and namespaces,
+includes, projections, associations, `extend`/`annotate`, auto-exposure and auto-redirection, generated
+`texts`/`up_`/foreign keys, `#enum` values and i18n bundles. Symbols are `scip-cap npm <package> <version>` with dotted
+names split into namespaces and types.
+
+### SAP UI5 / Fiori (`ScipSharp.Indexer.Ui5`)
+
+Native, no upstream. UI5/Fiori semantics come from the app's own artefacts: a tolerant, position-preserving XML parser
+(attribute values keep a decoded-index→offset map, so binding and annotation paths inside them get exact ranges; checked
+against `XmlReader`), a position-preserving JSON parser for `manifest.json`, a UI5 binding-syntax parser, and an OData EDM
+registry built from every EDMX document (V2 associations, V4 aliases, annotation documents). Names resolve through the
+descriptor: model → dataSource → local metadata, routing targets → views, `sap.app.id` → module namespace. OData symbols
+(`scip-odata odata <namespace> . Entity#prop.`) use only CSDL names so that a CAP or RAP index could match them later.
+UI5 library metadata (`api.json`) is not loaded, and controller JS/TS gets only a cheap line and string-literal scan;
+full script semantics stay with the TypeScript indexer, whose symbols differ.
 

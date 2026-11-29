@@ -1,0 +1,9 @@
+FUNCTION "acme.shop::order_total" (im_customer INTEGER)
+  RETURNS rv_total DECIMAL(15, 2)
+  LANGUAGE SQLSCRIPT
+  SQL SECURITY INVOKER AS
+BEGIN
+  SELECT IFNULL(SUM("AMOUNT"), 0) INTO rv_total
+    FROM "acme.shop::Orders"
+   WHERE "CUSTOMER_ID" = :im_customer;
+END

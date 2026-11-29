@@ -1,0 +1,51 @@
+  -- Customers of the shop.
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Customers`#
+  COLUMN TABLE "acme.shop::Customers" (
+--             ^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Customers`#
+--                                    kind Class
+--                                    display_name acme.shop::Customers
+--                                    documentation
+--                                    > ```sql
+--                                    > TABLE default.acme.shop::Customers
+--                                    > ```
+--                                    documentation
+--                                    > Customers of the shop.
+--                                    documentation
+--                                    > Customers
+--  ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Customers`#ID.
+    "ID" INTEGER NOT NULL COMMENT 'Customer number',
+--  ^^^^ definition scip-sql . hana . default/`acme.shop::Customers`#ID.
+--       kind Field
+--       display_name ID
+--       documentation
+--       > ```sql
+--       > "ID" INTEGER NOT NULL COMMENT 'Customer number'
+--       > ```
+--       documentation
+--       > Customer number
+--                                                ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Customers`#ID.
+--  ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Customers`#NAME.
+    "NAME" NVARCHAR(100),
+--  ^^^^^^ definition scip-sql . hana . default/`acme.shop::Customers`#NAME.
+--         kind Field
+--         display_name NAME
+--         documentation
+--         > ```sql
+--         > "NAME" NVARCHAR(100)
+--         > ```
+--                     ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Customers`#NAME.
+--  ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Customers`#COUNTRY.
+    "COUNTRY" NVARCHAR(3),
+--  ^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Customers`#COUNTRY.
+--            kind Field
+--            display_name COUNTRY
+--            documentation
+--            > ```sql
+--            > "COUNTRY" NVARCHAR(3)
+--            > ```
+--                      ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Customers`#COUNTRY.
+    PRIMARY KEY ("ID")
+--               ^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#ID.
+  ) COMMENT 'Customers'
+--                    ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Customers`#
+  

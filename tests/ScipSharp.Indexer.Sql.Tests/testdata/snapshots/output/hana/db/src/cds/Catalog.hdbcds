@@ -1,0 +1,115 @@
+  namespace acme.shop;
+  
+  context Catalog {
+      @Comment: 'Products on sale'
+--    ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Catalog.Products`#
+      entity Products {
+--           ^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Catalog.Products`#
+--                    kind Class
+--                    display_name acme.shop::Catalog.Products
+--                    documentation
+--                    > ```sql
+--                    > ENTITY default.acme.shop::Catalog.Products
+--                    > ```
+--                    documentation
+--                    > Products on sale
+--        ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Catalog.Products`#ID.
+          key ID : Integer;
+--            ^^ definition scip-sql . hana . default/`acme.shop::Catalog.Products`#ID.
+--               kind Field
+--               display_name ID
+--               documentation
+--               > ```sql
+--               > key ID : Integer
+--               > ```
+--                       ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Catalog.Products`#ID.
+--        ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Catalog.Products`#NAME.
+          NAME : String(100);
+--        ^^^^ definition scip-sql . hana . default/`acme.shop::Catalog.Products`#NAME.
+--             kind Field
+--             display_name NAME
+--             documentation
+--             > ```sql
+--             > NAME : String(100)
+--             > ```
+--                         ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Catalog.Products`#NAME.
+--        ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Catalog.Products`#PRICE.
+          PRICE : Decimal(15, 2);
+--        ^^^^^ definition scip-sql . hana . default/`acme.shop::Catalog.Products`#PRICE.
+--              kind Field
+--              display_name PRICE
+--              documentation
+--              > ```sql
+--              > PRICE : Decimal(15, 2)
+--              > ```
+--                             ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Catalog.Products`#PRICE.
+          SUPPLIER : Association to Suppliers;
+      };
+--    ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Catalog.Products`#
+  
+--    ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Catalog.Suppliers`#
+      entity Suppliers {
+--           ^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Catalog.Suppliers`#
+--                     kind Class
+--                     display_name acme.shop::Catalog.Suppliers
+--                     documentation
+--                     > ```sql
+--                     > ENTITY default.acme.shop::Catalog.Suppliers
+--                     > ```
+--        ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Catalog.Suppliers`#ID.
+          key ID : Integer;
+--            ^^ definition scip-sql . hana . default/`acme.shop::Catalog.Suppliers`#ID.
+--               kind Field
+--               display_name ID
+--               documentation
+--               > ```sql
+--               > key ID : Integer
+--               > ```
+--                       ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Catalog.Suppliers`#ID.
+--        ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Catalog.Suppliers`#NAME.
+          NAME : String(100);
+--        ^^^^ definition scip-sql . hana . default/`acme.shop::Catalog.Suppliers`#NAME.
+--             kind Field
+--             display_name NAME
+--             documentation
+--             > ```sql
+--             > NAME : String(100)
+--             > ```
+--                         ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Catalog.Suppliers`#NAME.
+      };
+--    ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Catalog.Suppliers`#
+  
+--    ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Catalog.CheapProducts`#
+      view CheapProducts as select from Products {
+--         ^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Catalog.CheapProducts`#
+--                       kind Class
+--                       display_name acme.shop::Catalog.CheapProducts
+--                       documentation
+--                       > ```sql
+--                       > VIEW default.acme.shop::Catalog.CheapProducts
+--                       > ```
+--                                      ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Catalog.Products`#
+          ID,
+--        ^^ reference scip-sql . hana . default/`acme.shop::Catalog.Products`#ID.
+--        ^^ definition scip-sql . hana . default/`acme.shop::Catalog.CheapProducts`#ID.
+--           kind Field
+--           display_name ID
+--           documentation
+--           > ```sql
+--           > ID (column of default.acme.shop::Catalog.CheapProducts)
+--           > ```
+--           relationship scip-sql . hana . default/`acme.shop::Catalog.Products`#ID. reference
+          NAME as PRODUCT_NAME
+--        ^^^^ reference scip-sql . hana . default/`acme.shop::Catalog.Products`#NAME.
+--                ^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Catalog.CheapProducts`#PRODUCT_NAME.
+--                             kind Field
+--                             display_name PRODUCT_NAME
+--                             documentation
+--                             > ```sql
+--                             > PRODUCT_NAME (column of default.acme.shop::Catalog.CheapProducts)
+--                             > ```
+--                             relationship scip-sql . hana . default/`acme.shop::Catalog.Products`#NAME. reference
+      } where PRICE < 10;
+--    ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Catalog.CheapProducts`#
+  };
+  

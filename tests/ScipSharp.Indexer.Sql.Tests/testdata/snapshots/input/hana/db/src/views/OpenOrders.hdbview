@@ -1,0 +1,5 @@
+VIEW "acme.shop::OpenOrders" AS
+  SELECT o."ID", o."AMOUNT", c."NAME" AS "CUSTOMER"
+    FROM "acme.shop::Orders" AS o
+    JOIN "acme.shop::Customers" AS c ON c."ID" = o."CUSTOMER_ID"
+   WHERE o."STATUS" = 'N'

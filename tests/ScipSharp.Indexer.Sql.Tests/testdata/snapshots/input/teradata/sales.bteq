@@ -1,0 +1,31 @@
+.LOGON tdprod/etl_user,secret
+.SET WIDTH 200
+-- Teradata: MULTISET/SET tables, primary indexes, volatile tables, macros, SEL, QUALIFY, SAMPLE.
+CREATE MULTISET TABLE sales_db.sales, NO FALLBACK, NO BEFORE JOURNAL
+(
+  sale_id INTEGER NOT NULL,
+  store_id INTEGER,
+  amount DECIMAL(12, 2) FORMAT 'ZZZ,ZZ9.99',
+  sale_dt DATE FORMAT 'YYYY-MM-DD'
+)
+PRIMARY INDEX (sale_id);
+
+CREATE VOLATILE TABLE vt_big AS (
+  SEL store_id, SUM(amount) AS total FROM sales_db.sales GROUP BY 1
+) WITH DATA PRIMARY INDEX (store_id) ON COMMIT PRESERVE ROWS;
+
+REPLACE MACRO sales_db.store_sales (p_store INTEGER) AS (
+  SEL sale_id, amount FROM sales_db.sales WHERE store_id = :p_store;
+);
+
+EXEC sales_db.store_sales(42);
+
+SEL s.store_id, s.amount
+FROM sales_db.sales s
+QUALIFY ROW_NUMBER() OVER (PARTITION BY s.store_id ORDER BY s.amount DESC) = 1;
+
+LOCKING ROW FOR ACCESS
+SELECT store_id, total FROM vt_big SAMPLE 10;
+
+COLLECT STATISTICS COLUMN (store_id) ON sales_db.sales;
+.QUIT

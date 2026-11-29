@@ -1,0 +1,17 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Orders`#`acme.shop::FK_ORDERS_CUSTOMER`:
+  CONSTRAINT "acme.shop::FK_ORDERS_CUSTOMER"
+--           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Orders`#`acme.shop::FK_ORDERS_CUSTOMER`:
+--                                           kind Key
+--                                           display_name acme.shop::FK_ORDERS_CUSTOMER
+--                                           documentation
+--                                           > ```sql
+--                                           > CONSTRAINT "acme.shop::FK_ORDERS_CUSTOMER" ON "acme.shop::Orders" FOREIGN KEY ("CUSTOMER_ID") REFERENCES "acme.shop::Customers" ("ID") ON DELETE CASCADE
+--                                           > ```
+    ON "acme.shop::Orders" FOREIGN KEY ("CUSTOMER_ID")
+--     ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+--                                      ^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID.
+    REFERENCES "acme.shop::Customers" ("ID") ON DELETE CASCADE
+--             ^^^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#
+--                                     ^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#ID.
+--                                                           ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Orders`#`acme.shop::FK_ORDERS_CUSTOMER`:
+  

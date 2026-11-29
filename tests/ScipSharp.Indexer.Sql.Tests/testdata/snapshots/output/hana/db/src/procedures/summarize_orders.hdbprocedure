@@ -1,0 +1,180 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::summarize_orders`().
+  PROCEDURE "acme.shop::summarize_orders" (
+--          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::summarize_orders`().
+--                                        kind Method
+--                                        display_name acme.shop::summarize_orders
+--                                        documentation
+--                                        > ```sql
+--                                        > PROCEDURE default.acme.shop::summarize_orders(IN im_country NVARCHAR(3), IN im_customers TABLE (ID INTEGER), OUT ex_summary "acme.shop::tt_order_summary", OUT ex_count INTEGER)
+--                                        > ```
+      IN im_country NVARCHAR(3),
+--       ^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::summarize_orders`().(IM_COUNTRY)
+--                  kind Parameter
+--                  display_name im_country
+--                  documentation
+--                  > ```sql
+--                  > IN im_country NVARCHAR(3)
+--                  > ```
+      IN im_customers TABLE ("ID" INTEGER),
+--       ^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::summarize_orders`().(IM_CUSTOMERS)
+--                    kind Parameter
+--                    display_name im_customers
+--                    documentation
+--                    > ```sql
+--                    > IN im_customers TABLE (ID INTEGER)
+--                    > ```
+--                           ^^^^ definition local 0
+--                                kind Field
+--                                display_name ID
+--                                documentation
+--                                > ```sql
+--                                > "ID" INTEGER
+--                                > ```
+      OUT ex_summary "acme.shop::tt_order_summary",
+--        ^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::summarize_orders`().(EX_SUMMARY)
+--                   kind Parameter
+--                   display_name ex_summary
+--                   documentation
+--                   > ```sql
+--                   > OUT ex_summary "acme.shop::tt_order_summary"
+--                   > ```
+--                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::tt_order_summary`#
+      OUT ex_count INTEGER )
+--        ^^^^^^^^ definition scip-sql . hana . default/`acme.shop::summarize_orders`().(EX_COUNT)
+--                 kind Parameter
+--                 display_name ex_count
+--                 documentation
+--                 > ```sql
+--                 > OUT ex_count INTEGER
+--                 > ```
+    LANGUAGE SQLSCRIPT
+    SQL SECURITY INVOKER
+    READS SQL DATA AS
+  BEGIN
+--          ⌄ enclosing_range_start local 1
+    DECLARE lv_min DECIMAL(15, 2) DEFAULT 0;
+--          ^^^^^^ definition local 1
+--                 kind Variable
+--                 display_name lv_min
+--                 documentation
+--                 > ```sql
+--                 > DECLARE lv_min DECIMAL(15, 2)
+--                 > ```
+--                                        ⌃ enclosing_range_end local 1
+--          ⌄ enclosing_range_start local 2
+    DECLARE lt_big TABLE ("CUSTOMER_ID" INTEGER, "AMOUNT" DECIMAL(15, 2));
+--          ^^^^^^ definition local 2
+--                 kind Variable
+--                 display_name lt_big
+--                 documentation
+--                 > ```sql
+--                 > DECLARE lt_big TABLE
+--                 > ```
+--                        ^^^^^^^^^^^^^ definition local 3
+--                                      kind Field
+--                                      display_name CUSTOMER_ID
+--                                      documentation
+--                                      > ```sql
+--                                      > "CUSTOMER_ID" INTEGER
+--                                      > ```
+--                                               ^^^^^^^^ definition local 4
+--                                                        kind Field
+--                                                        display_name AMOUNT
+--                                                        documentation
+--                                                        > ```sql
+--                                                        > "AMOUNT" DECIMAL(15, 2)
+--                                                        > ```
+--                                                                      ⌃ enclosing_range_end local 2
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+      SELECT ::SQL_ERROR_CODE, ::SQL_ERROR_MESSAGE FROM DUMMY;
+  
+    -- A table variable declared by assignment.
+    lt_orders = SELECT o."CUSTOMER_ID", o."AMOUNT"
+--  ^^^^^^^^^ definition local 8
+--            kind Variable
+--            display_name lt_orders
+--            documentation
+--            > ```sql
+--            > lt_orders = SELECT ...
+--            > ```
+--            documentation
+--            > A table variable declared by assignment.
+--                     ^ reference local 5
+--                       ^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID.
+--                                      ^ reference local 5
+--                                        ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#AMOUNT.
+                  FROM "acme.shop::Orders" AS o
+--                     ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+--                                            ^ definition local 5
+--                                              kind Variable
+--                                              display_name o
+--                                              documentation
+--                                              > ```sql
+--                                              > o: acme.shop::Orders
+--                                              > ```
+                  JOIN :im_customers AS k ON k."ID" = o."CUSTOMER_ID"
+--                     ^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().(IM_CUSTOMERS)
+--                                      ^ definition local 6
+--                                        kind Variable
+--                                        display_name k
+--                                        documentation
+--                                        > ```sql
+--                                        > k: :im_customers
+--                                        > ```
+--                                           ^ reference local 6
+--                                             ^^^^ reference local 0
+--                                                    ^ reference local 5
+--                                                      ^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID.
+                  JOIN "acme.shop::Customers" AS c ON c."ID" = o."CUSTOMER_ID"
+--                     ^^^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#
+--                                               ^ definition local 7
+--                                                 kind Variable
+--                                                 display_name c
+--                                                 documentation
+--                                                 > ```sql
+--                                                 > c: acme.shop::Customers
+--                                                 > ```
+--                                                    ^ reference local 7
+--                                                      ^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#ID.
+--                                                             ^ reference local 5
+--                                                               ^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID.
+                 WHERE c."COUNTRY" = :im_country;
+--                     ^ reference local 7
+--                       ^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#COUNTRY.
+--                                   ^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().(IM_COUNTRY)
+  
+    lt_big = SELECT * FROM :lt_orders WHERE "AMOUNT" > :lv_min;
+--  ^^^^^^ reference local 2
+--                         ^^^^^^^^^^ reference local 8
+--                                          ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#AMOUNT.
+--                                                     ^^^^^^^ reference local 1
+  
+    ex_summary = SELECT "CUSTOMER_ID", COUNT(*) AS "ORDERS", SUM("AMOUNT") AS "TOTAL"
+--  ^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().(EX_SUMMARY)
+--                      ^^^^^^^^^^^^^ reference local 3
+--                                                 ^^^^^^^^ definition local 9
+--                                                          kind Variable
+--                                                          display_name ORDERS
+--                                                          documentation
+--                                                          > ```sql
+--                                                          > column alias ORDERS
+--                                                          > ```
+--                                                               ^^^^^^^^ reference local 4
+--                                                                            ^^^^^^^ definition local 10
+--                                                                                    kind Variable
+--                                                                                    display_name TOTAL
+--                                                                                    documentation
+--                                                                                    > ```sql
+--                                                                                    > column alias TOTAL
+--                                                                                    > ```
+                   FROM :lt_big
+--                      ^^^^^^^ reference local 2
+                  GROUP BY "CUSTOMER_ID";
+--                         ^^^^^^^^^^^^^ reference local 3
+  
+    SELECT COUNT(*) INTO ex_count FROM :ex_summary;
+--                       ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().(EX_COUNT)
+--                                     ^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().(EX_SUMMARY)
+  END
+--  ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::summarize_orders`().
+  

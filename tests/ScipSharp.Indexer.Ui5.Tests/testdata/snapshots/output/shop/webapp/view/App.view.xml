@@ -1,0 +1,28 @@
+  <mvc:View
+//     ^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`App.view`#
+//          kind Class
+//          display_name App.view
+//          documentation
+//          > XML view demo.shop.view.App
+//     ^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#
+   controllerName="demo.shop.controller.App"
+// ^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#controllerName.
+//                 ^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/App#
+   xmlns="sap.m"
+   xmlns:mvc="sap.ui.core.mvc"
+   displayBlock="true">
+// ^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#displayBlock.
+   <Shell>
+//  ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Shell#
+    <App id="app" busy="{view>/busy}"/>
+//   ^^^ reference scip-ui5 ui5 sap.m . sap/m/App#
+//           ^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`App.view`#app.
+//               kind Field
+//               display_name app
+//               documentation
+//               > Control id app (sap.m.App)
+//                ^^^^ reference scip-ui5 ui5 sap.m . sap/m/App#busy.
+//                       ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.view.
+   </Shell>
+  </mvc:View>
+  

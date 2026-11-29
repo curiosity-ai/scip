@@ -1,0 +1,161 @@
+{
+  "name": "@capire/sflight",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CAP flight demo scenario",
+  "license": "SAP SAMPLE CODE LICENSE",
+  "repository": "https://github.com/SAP-samples/cap-sflight",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "npx eslint .",
+    "start": "cds-serve",
+    "build:ui": "npm run build --prefix app/travel_analytics && npm run build --prefix app/travel_processor",
+    "test": "jest",
+    "test:mocha": "mocha",
+    "travel-processor": "cds watch --open sap.fe.cap.travel/index.html?sap-ui-xx-viewCache=false",
+    "travel-analytics": "cds watch --open sap.fe.cap.travel_analytics/index.html?sap-ui-xx-viewCache=false"
+  },
+  "dependencies": {
+    "@cap-js/hana": ">=3",
+    "@sap/cds": ">=10",
+    "@sap/xssec": "^4",
+    "express": "^5"
+  },
+  "devDependencies": {
+    "@cap-js/cds-test": "^1.0.1",
+    "@cap-js/cds-typer": "^0.40.0",
+    "@cap-js/cds-types": "^0.18.0",
+    "@cap-js/sqlite": ">=3",
+    "@sap/cds-dk": ">=10",
+    "@sap/ux-specification": "UI5-1.144",
+    "@types/jest": "^30.0.0",
+    "cds-plugin-ui5": "^0.17.0",
+    "cross-spawn": "^7.0.3",
+    "eslint": "^9 || ^10",
+    "globals": "^17.13.0",
+    "http-proxy": "^1.18.1",
+    "jest": "^30.3.0",
+    "mocha": "^11",
+    "qunit": "^2.9.3",
+    "ts-jest": "^29.2.5",
+    "tsx": "^4.19.2",
+    "typescript-eslint": "^8.72.1"
+  },
+  "cds": {
+    "requires": {
+      "db": {
+        "kind": "sql"
+      },
+      "[production]": {
+        "db": {
+          "kind": "hana"
+        },
+        "auth": {
+          "kind": "xsuaa"
+        }
+      },
+      "[development]": {
+        "auth": {
+          "kind": "mocked-auth",
+          "users": {
+            "rose": {
+              "roles": []
+            },
+            "martha": {
+              "roles": [
+                "reviewer"
+              ]
+            },
+            "amy": {
+              "roles": [
+                "processor"
+              ]
+            },
+            "admin": {
+              "password": "admin",
+              "roles": [
+                "admin"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "log": {
+      "service": true
+    },
+    "fiori": {
+      "wrap_multiple_errors": false
+    },
+    "build": {
+      "[node!]": {
+        "target": "gen",
+        "tasks": [
+          {
+            "for": "nodejs"
+          },
+          {
+            "for": "typescript"
+          },
+          {
+            "for": "hana"
+          }
+        ]
+      },
+      "[java]": {
+        "target": ".",
+        "tasks": [
+          {
+            "for": "java-cf"
+          }
+        ]
+      },
+      "[hana]": {
+        "target": "gen",
+        "tasks": [
+          {
+            "for": "hana"
+          }
+        ]
+      }
+    },
+    "typer": {
+      "output_directory": "@cds-models",
+      "use_entities_proxy": true
+    }
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "globalSetup": "./test/setup.ts",
+    "testEnvironment": "node",
+    "testTimeout": 20000
+  },
+  "mocha": {
+    "node-option": [
+      "import=tsx"
+    ],
+    "require": "test/setup.ts",
+    "spec": "test/**/*.ts",
+    "timeout": 20000
+  },
+  "sapux": [
+    "app/travel_processor",
+    "app/travel_analytics"
+  ],
+  "workspaces": [
+    "app/*"
+  ],
+  "imports": {
+    "#cds-models/*": "./@cds-models/*/index.js"
+  },
+  "overrides": {
+    "qs": "6.17.1",
+    "diff": ">=8.0.3",
+    "serialize-javascript": ">=7.1.4",
+    "brace-expansion": ">=5.0.12",
+    "@humanfs/node": ">=0.16.8",
+    "browserslist": ">=4.28.7"
+  }
+}
