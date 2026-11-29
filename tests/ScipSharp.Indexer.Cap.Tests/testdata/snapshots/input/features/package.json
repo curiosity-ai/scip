@@ -1,0 +1,13 @@
+{
+  "name": "@test/features",
+  "version": "1.2.3",
+  "dependencies": {
+    "@sap/cds": "^9",
+    "@acme/reuse": "^1"
+  },
+  "cds": {
+    "requires": {
+      "API_PARTNER": { "kind": "odata-v2", "model": "srv/external/partner" }
+    }
+  }
+}

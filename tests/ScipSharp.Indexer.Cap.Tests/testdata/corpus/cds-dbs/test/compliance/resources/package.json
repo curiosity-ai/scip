@@ -1,0 +1,19 @@
+{
+  "name": "@test/cds-db-layer",
+  "version": "1.0.0",
+  "description": "Base for db layer validations",
+  "cds": {
+    "requires": {
+      "db": {
+        "kind": "sql",
+        "client": {
+          "xy": 51
+        },
+        "decimal_affinity": "real"
+      }
+    },
+    "features": {
+      "ieee754compatible": true
+    }
+  }
+}

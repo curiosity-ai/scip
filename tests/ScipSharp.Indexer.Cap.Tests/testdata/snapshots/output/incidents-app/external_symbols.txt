@@ -1,0 +1,17 @@
+scip-cap npm @sap/cds . User#
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
+scip-cap npm @sap/cds . cds/Integer#
+scip-cap npm @sap/cds . cds/String#
+scip-cap npm @sap/cds . cds/Timestamp#
+scip-cap npm @sap/cds . cds/UUID#
+scip-cap npm @sap/cds . cuid#
+scip-cap npm @sap/cds . managed#
+scip-cap npm @sap/cds . managed#createdAt.
+  relationship scip-cap npm @sap/cds . cds/Timestamp# type_definition
+scip-cap npm @sap/cds . managed#createdBy.
+  relationship scip-cap npm @sap/cds . User# type_definition
+scip-cap npm @sap/cds . sap/
+scip-cap npm @sap/cds . sap/common/
+scip-cap npm @sap/cds . sap/common/CodeList#
+scip-cap npm @sap/cds . sap/common/CodeList#descr.
+  relationship scip-cap npm @sap/cds . cds/String# type_definition

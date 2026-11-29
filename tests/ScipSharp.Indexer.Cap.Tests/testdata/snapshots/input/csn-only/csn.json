@@ -1,0 +1,52 @@
+{
+  "namespace": "shop",
+  "definitions": {
+    "shop.Products": {
+      "kind": "entity",
+      "includes": ["shop.Tracked"],
+      "elements": {
+        "ID": { "key": true, "type": "cds.UUID" },
+        "name": { "type": "cds.String", "length": 100, "@title": "Product name" },
+        "category": { "type": "cds.Association", "target": "shop.Categories", "keys": [{ "ref": ["code"] }] },
+        "price": { "type": "shop.Amount" }
+      },
+      "actions": {
+        "discount": {
+          "kind": "action",
+          "params": { "percent": { "type": "cds.Integer" } },
+          "returns": { "type": "shop.Products" }
+        }
+      }
+    },
+    "shop.Categories": {
+      "kind": "entity",
+      "elements": {
+        "code": { "key": true, "type": "cds.String" },
+        "products": {
+          "type": "cds.Association",
+          "cardinality": { "max": "*" },
+          "target": "shop.Products",
+          "on": [{ "ref": ["products", "category"] }, "=", { "ref": ["$self"] }]
+        }
+      }
+    },
+    "shop.Tracked": {
+      "kind": "aspect",
+      "elements": { "createdAt": { "type": "cds.Timestamp" } }
+    },
+    "shop.Amount": { "kind": "type", "type": "cds.Decimal", "precision": 9, "scale": 2 },
+    "ShopService": { "kind": "service" },
+    "ShopService.Products": {
+      "kind": "entity",
+      "projection": {
+        "from": { "ref": ["shop.Products"] },
+        "columns": ["*", { "ref": ["category", "code"], "as": "categoryCode" }],
+        "excluding": ["createdAt"]
+      },
+      "@UI.LineItem": [{ "Value": { "=": "name" } }]
+    }
+  },
+  "extensions": [
+    { "annotate": "shop.Products", "elements": { "name": { "@Common.Label": "Name" } } }
+  ]
+}

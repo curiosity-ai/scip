@@ -1,0 +1,33 @@
+scip-cap npm @acme/reuse 2.0.0 acme/
+scip-cap npm @acme/reuse 2.0.0 acme/reuse/
+scip-cap npm @acme/reuse 2.0.0 acme/reuse/Address#
+scip-cap npm @ext/ratings . Ratings#
+scip-cap npm @ext/ratings . Ratings#ID.
+scip-cap npm @ext/ratings . Ratings#stars.
+scip-cap npm @sap/cds . Currency#
+  relationship scip-cap npm @sap/cds . sap/common/Currencies# type_definition
+scip-cap npm @sap/cds . User#
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
+scip-cap npm @sap/cds . cds/
+scip-cap npm @sap/cds . cds/Boolean#
+scip-cap npm @sap/cds . cds/Date#
+scip-cap npm @sap/cds . cds/Decimal#
+scip-cap npm @sap/cds . cds/Integer#
+scip-cap npm @sap/cds . cds/LargeString#
+scip-cap npm @sap/cds . cds/String#
+scip-cap npm @sap/cds . cds/UUID#
+scip-cap npm @sap/cds . cuid#
+scip-cap npm @sap/cds . cuid#ID.
+  relationship scip-cap npm @sap/cds . cds/UUID# type_definition
+scip-cap npm @sap/cds . managed#
+scip-cap npm @sap/cds . managed#createdBy.
+  relationship scip-cap npm @sap/cds . User# type_definition
+scip-cap npm @sap/cds . sap/
+scip-cap npm @sap/cds . sap/common/
+scip-cap npm @sap/cds . sap/common/CodeList#
+scip-cap npm @sap/cds . sap/common/CodeList#name.
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
+scip-cap npm @sap/cds . sap/common/Currencies#
+  relationship scip-cap npm @sap/cds . sap/common/CodeList# implementation
+scip-cap npm @sap/cds . sap/common/Currencies#code.
+  relationship scip-cap npm @sap/cds . cds/String# type_definition

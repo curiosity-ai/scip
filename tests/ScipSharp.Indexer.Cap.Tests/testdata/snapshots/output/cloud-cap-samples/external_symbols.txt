@@ -1,0 +1,50 @@
+scip-cap npm @sap/cds . Currency#
+  relationship scip-cap npm @sap/cds . sap/common/Currencies# type_definition
+scip-cap npm @sap/cds . User#
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
+scip-cap npm @sap/cds . cds/Boolean#
+scip-cap npm @sap/cds . cds/Date#
+scip-cap npm @sap/cds . cds/DateTime#
+scip-cap npm @sap/cds . cds/Decimal#
+scip-cap npm @sap/cds . cds/Double#
+scip-cap npm @sap/cds . cds/Int16#
+scip-cap npm @sap/cds . cds/Integer#
+scip-cap npm @sap/cds . cds/LargeBinary#
+scip-cap npm @sap/cds . cds/String#
+scip-cap npm @sap/cds . cds/Timestamp#
+scip-cap npm @sap/cds . cds/UUID#
+scip-cap npm @sap/cds . cuid#
+scip-cap npm @sap/cds . cuid#ID.
+  relationship scip-cap npm @sap/cds . cds/UUID# type_definition
+scip-cap npm @sap/cds . managed#
+scip-cap npm @sap/cds . managed#createdAt.
+  relationship scip-cap npm @sap/cds . cds/Timestamp# type_definition
+scip-cap npm @sap/cds . managed#createdBy.
+  relationship scip-cap npm @sap/cds . User# type_definition
+scip-cap npm @sap/cds . managed#modifiedAt.
+  relationship scip-cap npm @sap/cds . cds/Timestamp# type_definition
+scip-cap npm @sap/cds . managed#modifiedBy.
+  relationship scip-cap npm @sap/cds . User# type_definition
+scip-cap npm @sap/cds . sap/
+scip-cap npm @sap/cds . sap/common/
+scip-cap npm @sap/cds . sap/common/CodeList#
+scip-cap npm @sap/cds . sap/common/CodeList#descr.
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
+scip-cap npm @sap/cds . sap/common/CodeList#name.
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
+scip-cap npm @sap/cds . sap/common/Countries#
+  relationship scip-cap npm @sap/cds . sap/common/CodeList# implementation
+scip-cap npm @sap/cds . sap/common/Countries#code.
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
+scip-cap npm @sap/cds . sap/common/Currencies#
+  relationship scip-cap npm @sap/cds . sap/common/CodeList# implementation
+scip-cap npm @sap/cds . sap/common/Currencies#code.
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
+scip-cap npm @sap/cds . sap/common/Currencies#symbol.
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
+scip-cap npm @sap/cds . sap/common/Languages#
+  relationship scip-cap npm @sap/cds . sap/common/CodeList# implementation
+scip-cap npm @sap/cds . sap/common/Languages#code.
+  relationship scip-cap npm @sap/cds . sap/common/Locale# type_definition
+scip-cap npm @sap/cds . sap/common/Locale#
+  relationship scip-cap npm @sap/cds . cds/String# type_definition
