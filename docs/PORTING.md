@@ -93,6 +93,20 @@ implementations. Each one reports `UpstreamProject` as `(none: native implementa
   expansion). Symbols are `scip-sql . <pkg> <ver> [db/]schema/table#column.`; constraints, indexes and triggers are
   `table#name:`, routines `schema/f(normalized types).`, PL/SQL packages namespaces; identifiers are case-folded per
   dialect; unknown objects become external symbols. Not built on ScriptDom or libpg_query (dialect-limited, non-native).
+  - **SAP HANA / HDI.** `--dialect=hana` (auto-detected from `.hdb*` artefacts and SQLScript syntax) folds unquoted
+    names to upper case and keeps `"ns::object"` names exact. SQLScript is parsed natively: table variables are declared by
+    their first `lt = SELECT …`, `:var` references, table-typed parameters, `DECLARE` (tables, `LIKE`, cursors, handlers),
+    `DO` blocks, libraries and `CE_*` functions resolve. HDI artefacts feed the same catalog: SQL-like
+    `.hdbtable`/`.hdbprocedure`/… are parsed with an implied `CREATE`; `.hdbsynonym`/`.hdbrole`/`.hdbgrants`/
+    `.hdbtabledata` (JSON) and `.hdbcalculationview`/`.hdbanalyticprivilege` (XML) are read with small position-keeping
+    scanners, so occurrences point into the JSON/XML text; legacy `.hdbcds` is best effort; `.hdinamespace` gives CDS
+    namespaces. Container objects have no design-time schema and are placed in the default schema.
+  - **Dialect families.** Beyond the core dialects, every other dialect (Snowflake, BigQuery, Redshift,
+    Databricks/Spark/Hive, Trino, DuckDB, ClickHouse, Db2, Teradata, MariaDB, Greenplum, Vertica, Exasol, StarRocks,
+    Materialize, Flink, Firebird, Informix) maps to a core family whose parser and binder it reuses. Lexical and naming
+    rules (case folding following sqlglot's normalization strategies, quotes, strings, comments, default schema, file
+    extensions) come from a per-dialect `DialectRules` table, and syntax only one dialect has is gated on that dialect.
+    A test checks that no detection signal changes the dialect chosen for any core-dialect corpus file.
 ### ABAP (`ScipSharp.Indexer.Abap`)
 
 There is no upstream SCIP indexer for ABAP. The indexer is built on a C# port of the abaplint parser and syntax check

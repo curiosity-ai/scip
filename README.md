@@ -3,7 +3,7 @@
 A C# / .NET 11 port of [SCIP](https://github.com/scip-code/scip), the Code Intelligence Protocol — the protocol
 library, the `scip` CLI, and the per-language indexers
 (Java, TypeScript, Rust, C/C++, Ruby, Python, C#, Dart, PHP, ABAP incl. CDS/RAP), plus native indexers for languages without an
-upstream SCIP indexer (COBOL, Visual Basic 6, PL/I, Fortran, Delphi, Pascal, SQL incl. SAP HANA, SAP CAP CDS, SAP UI5/Fiori).
+upstream SCIP indexer (COBOL, Visual Basic 6, PL/I, Fortran, Delphi, Pascal, SQL in 25+ dialects incl. SAP HANA, Snowflake and BigQuery, SAP CAP CDS, SAP UI5/Fiori).
 
 > **Status: working port, partial fidelity.** The core library, the `scip` CLI commands and all nineteen indexers are implemented
 > and tested: nine pure-C# ports of the upstream `scip-*` indexers, an ABAP indexer built on a C# port of abaplint, and nine
