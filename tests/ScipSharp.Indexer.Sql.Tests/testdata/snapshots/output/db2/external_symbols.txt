@@ -1,0 +1,3 @@
+scip-sql . db2 . PAYROLL/
+scip-sql . db2 . SYSIBM/
+scip-sql . db2 . SYSIBM/SYSDUMMY1#

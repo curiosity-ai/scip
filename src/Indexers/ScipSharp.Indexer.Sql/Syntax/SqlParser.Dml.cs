@@ -667,6 +667,41 @@ public sealed partial class SqlParser
             return s;
         }
 
+        if (kw == "ANALYZE")
+        {
+            Accept("COMPRESSION"); // Redshift
+        }
+
+        if (kw is "TRUNCATE" && Cur.IsWord && Cur.Upper is "DATABASE" or "SCHEMA")
+        {
+            SkipToStatementEnd(); // ClickHouse TRUNCATE DATABASE
+            return s;
+        }
+
+        if (kw is "DESCRIBE" or "DESC")
+        {
+            while (Cur.IsWord && Cur.Upper is "HISTORY" or "DETAIL" or "EXTENDED" or "FORMATTED" or "EXTERNAL" or "DYNAMIC" or "ICEBERG" or "HYBRID" or "TRANSIENT" or "EVENT"
+                       && (IsNameToken(At(1)) || At(1).Upper is "TABLE" or "VIEW"))
+            {
+                _p++;
+            }
+
+            if (Is("QUERY") && IsQueryStart(1))
+            {
+                _p++;
+                s.Exprs.Add(new Expr([new SubqueryExpr(ParseQuery())]));
+                SkipToStatementEnd();
+                return s;
+            }
+
+            if (Cur.IsWord && (NonRelationKinds.Contains(Cur.Upper) && (IsNameToken(At(1)) || At(1).Kind is TokenKind.String or TokenKind.Variable || At(1).IsWord)
+                    || (At(1).IsWord && !At(1).IsOp(".") && At(2).IsName && !At(2).IsOp(".") && _d == SqlDialect.Ansi)))
+            {
+                SkipToStatementEnd();
+                return s;
+            }
+        }
+
         while (!StmtEnd)
         {
             if (Cur.IsWord && TableRefModifiers.Contains(Cur.Upper))
@@ -752,6 +787,15 @@ public sealed partial class SqlParser
         {
             _p++;
         }
+        else if (Cur.IsWord && Cur.Upper is "EXTERNAL" or "DYNAMIC" or "MATERIALIZED" or "ICEBERG" or "HYBRID" or "EVENT" && At(1).Upper is "TABLE" or "VIEW")
+        {
+            _p += 2;
+        }
+        else if (Cur.IsWord && (NonRelationKinds.Contains(Cur.Upper) || Cur.Upper is "ALL" or "CURRENT" || (At(1).IsWord && At(2).IsName && !At(1).Is("TO") && !At(1).Is("FROM") && _d == SqlDialect.Ansi))
+                     && !At(1).IsOp(".") && !At(1).IsOp(","))
+        {
+            tableLike = false; // Snowflake/Databricks GRANT ... ON WAREHOUSE w, ON ACCOUNT, ON FUTURE TABLES IN SCHEMA s, ...
+        }
         else if (Cur.IsWord && Cur.Upper is "FUNCTION" or "PROCEDURE" or "SCHEMA" or "DATABASE" or "TYPE" or "DOMAIN" or "LANGUAGE"
                      or "TABLESPACE" or "FOREIGN" or "LARGE" or "ROUTINE" or "PACKAGE" or "DIRECTORY" or "JAVA")
         {
@@ -797,7 +841,7 @@ public sealed partial class SqlParser
                 {
                     foreach (var part in Cur.Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                     {
-                        schemas.Add(new Ident(Cur, part, _d.Normalize(part.Trim('"'), quoted: part.StartsWith('"')), false));
+                        schemas.Add(new Ident(Cur, part, _v.Normalize(part.Trim('"'), quoted: part.StartsWith('"')), false));
                     }
 
                     _p++;
@@ -825,7 +869,7 @@ public sealed partial class SqlParser
         {
             var t = At(1);
             _p += 2;
-            return new SetSchemaStmt([new Ident(t, t.Value, _d.Normalize(t.Value, quoted: false), false)], isUse: false);
+            return new SetSchemaStmt([new Ident(t, t.Value, _v.Normalize(t.Value, quoted: false), false)], isUse: false);
         }
 
         if (_d == SqlDialect.TSql && Cur.IsWord && !Cur.Is("TRANSACTION") && Cur.Kind != TokenKind.Variable && !At(1).IsOp("="))
@@ -862,8 +906,15 @@ public sealed partial class SqlParser
             return ParseTsqlDeclare();
         }
 
-        if (_d == SqlDialect.MySql)
+        if (Is("GLOBAL") && IsAt(1, "TEMPORARY") && IsAt(2, "TABLE"))
         {
+            _p += 2; // Db2 DECLARE GLOBAL TEMPORARY TABLE session.t (...)
+            return ParseCreateTable(temporary: true);
+        }
+
+        if (_d == SqlDialect.MySql || _v is SqlDialect.BigQuery or SqlDialect.Db2 or SqlDialect.Teradata or SqlDialect.Informix)
+        {
+            // MySQL-style: DECLARE a, b INT DEFAULT 0; DECLARE c CURSOR FOR ...; DECLARE CONTINUE HANDLER FOR ...
             return ParseMySqlDeclare();
         }
 
@@ -879,7 +930,7 @@ public sealed partial class SqlParser
             var start = _p;
             if (Cur.Kind == TokenKind.Variable)
             {
-                var v = new VarDecl(new Ident(Cur, Cur.Text, _d.Normalize(Cur.Text, quoted: false), false));
+                var v = new VarDecl(new Ident(Cur, Cur.Text, _v.Normalize(Cur.Text, quoted: false), false));
                 _p++;
                 Accept("AS");
                 if (Is("TABLE") && At(1).IsOp("("))
@@ -1000,6 +1051,11 @@ public sealed partial class SqlParser
         Expr? def = null;
         if (Accept("CURSOR"))
         {
+            while (!StmtEnd && !Is("FOR") && !Is("SELECT"))
+            {
+                _p++; // Db2 WITH HOLD / WITH RETURN TO CALLER
+            }
+
             Accept("FOR");
             cursor = IsQueryStart() ? ParseQuery() : null;
             typeText = "CURSOR";
@@ -1150,6 +1206,28 @@ public sealed partial class SqlParser
             _p++;
         }
 
+        if (_d != SqlDialect.Hana && Accept("AS"))
+        {
+            // Db2 SQL PL / Informix: FOR v AS [c CURSOR [WITH HOLD] FOR] SELECT ... DO
+            if (IsNameToken(Cur) && IsAt(1, "CURSOR"))
+            {
+                while (!StmtEnd && !Is("FOR"))
+                {
+                    _p++;
+                }
+
+                Accept("FOR");
+            }
+
+            if (IsQueryStart())
+            {
+                loop.Query = ParseQuery();
+            }
+
+            Accept("DO");
+            return loop;
+        }
+
         if (_d == SqlDialect.Hana && Accept("AS"))
         {
             // SQLScript cursor loop: FOR row AS cursor[(args)] DO
@@ -1183,7 +1261,7 @@ public sealed partial class SqlParser
         else
         {
             var items = new List<ExprItem>();
-            while (!StmtEnd && !Is("LOOP") && !(_d == SqlDialect.Hana && Is("DO")))
+            while (!StmtEnd && !Is("LOOP") && !Is("DO"))
             {
                 var before = _p;
                 items.AddRange(ParseExpr().Items);
@@ -1196,9 +1274,9 @@ public sealed partial class SqlParser
             loop.Range = new Expr(items);
         }
 
-        if (!Accept("LOOP") && _d == SqlDialect.Hana)
+        if (!Accept("LOOP"))
         {
-            Accept("DO");
+            Accept("DO"); // SQLScript, Snowflake Scripting, BigQuery: FOR ... IN ... DO
         }
 
         return loop;

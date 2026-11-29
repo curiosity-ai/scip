@@ -10,7 +10,7 @@ internal sealed partial class Binder
     private static readonly HashSet<string> CeRelationFunctions = ["CE_COLUMN_TABLE", "CE_JOIN_VIEW", "CE_OLAP_VIEW", "CE_CALC_VIEW"];
 
     /// <summary>The key of a variable token: <c>:x</c> (SQLScript, PL/SQL bind variables) is the variable <c>x</c>.</summary>
-    private string VarKey(Token t) => _d.Normalize(t.Text.StartsWith(':') ? t.Text[1..] : t.Text, quoted: false);
+    private string VarKey(Token t) => _v.Normalize(t.Text.StartsWith(':') ? t.Text[1..] : t.Text, quoted: false);
 
     // ------------------------------------------------------------ SQLScript
 
@@ -171,7 +171,7 @@ internal sealed partial class Binder
     {
         var (dbId, schemaId, nameId) = Split(s.Name);
         var db = dbId?.Key ?? _db;
-        var schema = schemaId?.Key ?? (s.Public ? _d.Normalize("public", quoted: false) : CurrentSchema);
+        var schema = schemaId?.Key ?? (s.Public ? _v.Normalize("public", quoted: false) : CurrentSchema);
         var descriptors = (SymbolDescriptor[])[.. SchemaDescriptors(db, schema), SymbolNames.Type(nameId.Key)];
         var symbol = Sym(descriptors);
         var targetParts = s.Target is { Parts.Count: > 0 } t ? Split(t) : default;

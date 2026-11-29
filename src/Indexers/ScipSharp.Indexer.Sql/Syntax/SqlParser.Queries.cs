@@ -11,8 +11,18 @@ public sealed partial class SqlParser
         "LEFT", "RIGHT", "FULL", "JOIN", "APPLY", "ON", "USING", "WHERE", "GROUP", "ORDER", "HAVING", "UNION", "EXCEPT",
         "INTERSECT", "MINUS", "INTO", "VALUES", "SET", "FROM", "WITH", "FOR", "LOOP", "THEN", "OVERRIDING", "DEFAULT",
         "EXCEPTION", "MODEL", "MATCH_RECOGNIZE", "HASH", "MERGE", "ASOF", "GLOBAL", "LATERAL", "OUTPUT", "LANGUAGE",
-        "RETURNS", "AS", "WHEN", "INCLUDE", "NOLOCK", "ONLY", "SEARCH", "CYCLE", "ASC", "DESC",
+        "RETURNS", "AS", "WHEN", "INCLUDE", "NOLOCK", "ONLY", "SEARCH", "CYCLE", "ASC", "DESC", "PREWHERE", "FINAL",
+        "MATCH_CONDITION",
     ];
+
+    /// <summary>A table alias here: not a clause that merely starts with a non-reserved word (<c>DISTRIBUTE BY</c>, <c>ARRAY JOIN</c>, ...).</summary>
+    private bool IsTableAliasHere() =>
+        IsAliasCandidate(Cur)
+        && !(Cur.Upper is "CLUSTER" or "DISTRIBUTE" or "SORT" && IsAt(1, "BY"))
+        && !(Cur.Upper is "ARRAY" && IsAt(1, "JOIN"))
+        && !(Cur.Upper is "VERSION" or "TIMESTAMP" && IsAt(1, "AS") && IsAt(2, "OF"))
+        && !(_v == SqlDialect.Snowflake && Cur.Upper is "BEFORE" or "CHANGES" && At(1).IsOp("("))
+        && !(Cur.Upper is "SETTINGS" or "FORMAT" && _v == SqlDialect.ClickHouse);
 
     private static bool IsAliasCandidate(Token t) =>
         t.Kind == TokenKind.QuotedIdent
@@ -90,6 +100,24 @@ public sealed partial class SqlParser
         var recursive = Accept("RECURSIVE");
         while (!AtEnd)
         {
+            if (_v == SqlDialect.ClickHouse && !(IsNameToken(Cur) && IsAt(1, "AS")))
+            {
+                // ClickHouse: WITH <expression> AS <identifier>
+                var value = ParseExpr();
+                if (!Accept("AS") || ParseIdent(allowReserved: true) is not { } valueName)
+                {
+                    break;
+                }
+
+                ctes.Add(ScalarCte(valueName, value));
+                if (!AcceptOp(","))
+                {
+                    break;
+                }
+
+                continue;
+            }
+
             var name = ParseIdent(allowReserved: false);
             if (name is null)
             {
@@ -102,6 +130,18 @@ public sealed partial class SqlParser
             Accept("MATERIALIZED");
             Query? q = null;
             Stmt? dml = null;
+            if (IsOp("(") && _v == SqlDialect.ClickHouse && !IsQueryStart(1))
+            {
+                // ClickHouse scalar CTE: WITH x AS (expr)
+                ctes.Add(ScalarCte(name, ParseExpr()));
+                if (!AcceptOp(","))
+                {
+                    break;
+                }
+
+                continue;
+            }
+
             if (IsOp("("))
             {
                 _p++;
@@ -139,6 +179,13 @@ public sealed partial class SqlParser
         }
 
         return recursive;
+    }
+
+    private static Cte ScalarCte(Ident name, Expr value)
+    {
+        var s = new SelectQuery();
+        s.Items.Add(new SelectItem(value, null, null));
+        return new Cte(name, null, s, null) { Scalar = true };
     }
 
     private Query ParseSetOps()
@@ -263,6 +310,33 @@ public sealed partial class SqlParser
                 {
                     q.Tail.Add(ParseExpr());
                 }
+
+                if (Accept("BY"))
+                {
+                    // ClickHouse LIMIT n BY expr, ...
+                    while (!AtEnd)
+                    {
+                        q.Tail.Add(ParseExpr());
+                        if (!AcceptOp(","))
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+            else if (Cur.Upper is "CLUSTER" or "DISTRIBUTE" or "SORT" && IsAt(1, "BY"))
+            {
+                // Spark / Hive: CLUSTER BY, DISTRIBUTE BY, SORT BY (like ORDER BY).
+                _p += 2;
+                ParseOrderItems(q.OrderBy);
+            }
+            else if (_v == SqlDialect.ClickHouse && Cur.Upper is "SETTINGS" or "FORMAT")
+            {
+                SkipToStatementEnd();
+            }
+            else if (AcceptSeq("USING", "SAMPLE"))
+            {
+                SkipSampleClause();
             }
             else if (Is("OFFSET"))
             {
@@ -342,6 +416,16 @@ public sealed partial class SqlParser
                 _p += 2;
             }
 
+            if (AcceptSeq("WITH", "FILL"))
+            {
+                // ClickHouse ORDER BY x WITH FILL FROM a TO b STEP c
+                while (Cur.IsWord && Cur.Upper is "FROM" or "TO" or "STEP" or "STALENESS")
+                {
+                    _p++;
+                    into.Add(ParseExpr());
+                }
+            }
+
             if (!AcceptOp(","))
             {
                 break;
@@ -353,6 +437,11 @@ public sealed partial class SqlParser
     {
         var s = new SelectQuery();
         _p++; // SELECT / PERFORM
+        if (Is("AS") && At(1).Upper is "STRUCT" or "VALUE")
+        {
+            _p += 2; // BigQuery SELECT AS STRUCT / AS VALUE
+        }
+
         while (Cur.IsWord)
         {
             if (Is("DISTINCT") && IsAt(1, "ON") && At(2).IsOp("("))
@@ -383,6 +472,13 @@ public sealed partial class SqlParser
                 continue;
             }
 
+            if (Is("NORMALIZE") && _v == SqlDialect.Teradata)
+            {
+                _p++; // SELECT NORMALIZE [ON MEETS OR OVERLAPS]
+                _ = AcceptSeq("ON", "MEETS", "OR", "OVERLAPS") || AcceptSeq("ON", "OVERLAPS", "OR", "MEETS") || AcceptSeq("ON", "MEETS") || AcceptSeq("ON", "OVERLAPS");
+                continue;
+            }
+
             if (Cur.Upper is "ALL" or "DISTINCT" or "DISTINCTROW" or "UNIQUE" or "HIGH_PRIORITY" or "STRAIGHT_JOIN" or "SQL_CALC_FOUND_ROWS"
                 or "SQL_NO_CACHE" or "SQL_CACHE" or "SQL_SMALL_RESULT" or "SQL_BIG_RESULT" or "SQL_BUFFER_RESULT")
             {
@@ -391,6 +487,33 @@ public sealed partial class SqlParser
             }
 
             break;
+        }
+
+        if (Is("INTO") && _d == SqlDialect.Postgres)
+        {
+            // PL/pgSQL SELECT INTO [STRICT] v1, v2 expr, ... FROM ...
+            _p++;
+            Accept("STRICT");
+            while (!AtEnd)
+            {
+                if (Cur.Kind == TokenKind.Variable)
+                {
+                    s.Into.Add(new Expr([ParseVarRef()]));
+                }
+                else if (IsNameToken(Cur) && ParseQName() is { } target)
+                {
+                    s.Into.Add(new Expr([new NameRef(target)]));
+                }
+                else
+                {
+                    break;
+                }
+
+                if (!AcceptOp(","))
+                {
+                    break;
+                }
+            }
         }
 
         while (!AtEnd)
@@ -411,6 +534,13 @@ public sealed partial class SqlParser
             }
         }
 
+        ParseSelectTail(s);
+        return s;
+    }
+
+    /// <summary>The clauses after the select list: INTO, FROM, WHERE, GROUP BY, HAVING, WINDOW, QUALIFY, ...</summary>
+    private void ParseSelectTail(SelectQuery s)
+    {
         while (!AtEnd)
         {
             if (Is("INTO") || AcceptSeq("BULK", "COLLECT") && Is("INTO"))
@@ -468,7 +598,7 @@ public sealed partial class SqlParser
                     }
                 }
 
-                if (Is("WITH") && At(1).Upper is "ROLLUP" or "CUBE")
+                if (Is("WITH") && At(1).Upper is "ROLLUP" or "CUBE" or "TOTALS")
                 {
                     _p += 2;
                 }
@@ -496,7 +626,7 @@ public sealed partial class SqlParser
                     }
                 }
             }
-            else if (Accept("QUALIFY"))
+            else if (Accept("QUALIFY") || Accept("PREWHERE"))
             {
                 s.Misc.Add(ParseExpr());
             }
@@ -511,8 +641,54 @@ public sealed partial class SqlParser
                 break;
             }
         }
+    }
 
-        return s;
+    /// <summary>
+    /// DuckDB / Hive FROM-first statements: <c>FROM t [WHERE ...]</c> (a <c>SELECT *</c>), <c>FROM t SELECT a</c>, and Hive's
+    /// multi-insert <c>FROM src INSERT OVERWRITE TABLE t1 SELECT a INSERT INTO t2 SELECT b</c>.
+    /// </summary>
+    private Stmt? ParseFromFirst()
+    {
+        _p++; // FROM
+        var from = ParseFromList();
+        if (Is("INSERT"))
+        {
+            var body = new List<Stmt>();
+            while (Is("INSERT"))
+            {
+                var start = _p;
+                var ins = ParseInsert();
+                if (ins.Source is SelectQuery sq)
+                {
+                    sq.From.InsertRange(0, from);
+                }
+
+                body.Add(Finish(ins, start));
+                if (_p == start)
+                {
+                    break;
+                }
+            }
+
+            return new AnonymousBlockStmt(body);
+        }
+
+        SelectQuery s;
+        if (Is("SELECT"))
+        {
+            s = ParseSelect();
+        }
+        else
+        {
+            s = new SelectQuery();
+            s.Items.Add(new SelectItem(Expr.Empty, null, new StarRef(null, Prev)));
+            ParseSelectTail(s);
+        }
+
+        s.From.InsertRange(0, from);
+        ParseOrderLimit(s);
+        ParsePipeStages(s);
+        return new QueryStmt(s);
     }
 
     private SelectItem? ParseSelectItem()
@@ -544,7 +720,7 @@ public sealed partial class SqlParser
         {
             if (Cur.Kind == TokenKind.String)
             {
-                alias = new Ident(Cur, Cur.Value, _d.Normalize(Cur.Value, quoted: true), true);
+                alias = new Ident(Cur, Cur.Value, _v.Normalize(Cur.Value, quoted: true), true);
                 _p++;
             }
             else
@@ -559,7 +735,7 @@ public sealed partial class SqlParser
         }
         else if (Cur.Kind == TokenKind.String && _d == SqlDialect.TSql)
         {
-            alias = new Ident(Cur, Cur.Value, _d.Normalize(Cur.Value, quoted: true), true);
+            alias = new Ident(Cur, Cur.Value, _v.Normalize(Cur.Value, quoted: true), true);
             _p++;
         }
 
@@ -574,10 +750,29 @@ public sealed partial class SqlParser
 
     private void SkipStarModifiers()
     {
-        while (Cur.IsWord && Cur.Upper is "EXCEPT" or "EXCLUDE" or "REPLACE" or "RENAME" && At(1).IsOp("("))
+        while (Cur.IsWord)
         {
-            _p++;
-            SkipBalanced();
+            if (Cur.Upper is "EXCEPT" or "EXCLUDE" or "REPLACE" or "RENAME" or "APPLY" && At(1).IsOp("("))
+            {
+                _p++;
+                SkipBalanced();
+            }
+            else if (Cur.Upper is "EXCLUDE" && IsNameToken(At(1)) && _v is SqlDialect.Snowflake or SqlDialect.DuckDb)
+            {
+                _p += 2; // Snowflake * EXCLUDE col
+            }
+            else if (Cur.Upper is "RENAME" && IsNameToken(At(1)) && IsAt(2, "AS") && _v == SqlDialect.Snowflake)
+            {
+                _p += 4; // * RENAME a AS b
+            }
+            else if (Cur.Upper is "ILIKE" or "LIKE" && At(1).Kind == TokenKind.String && _v is SqlDialect.Snowflake or SqlDialect.DuckDb)
+            {
+                _p += 2; // * ILIKE '%id'
+            }
+            else
+            {
+                break;
+            }
         }
     }
 
@@ -614,10 +809,24 @@ public sealed partial class SqlParser
         {
             var save = _p;
             var sawJoinWord = false;
-            while (Cur.IsWord && Cur.Upper is "NATURAL" or "INNER" or "LEFT" or "RIGHT" or "FULL" or "OUTER" or "CROSS" or "SEMI" or "ANTI" or "HASH" or "LOOP" or "MERGE" or "REMOTE" or "ASOF" or "GLOBAL" or "ANY" or "POSITIONAL" or "REDUCE")
+            if (Is("LATERAL") && IsAt(1, "VIEW"))
+            {
+                left = new JoinRef(left, ParseLateralView(), null, null);
+                continue;
+            }
+
+            while (Cur.IsWord && (Cur.Upper is "NATURAL" or "INNER" or "LEFT" or "RIGHT" or "FULL" or "OUTER" or "CROSS" or "SEMI" or "ANTI" or "HASH" or "LOOP" or "MERGE" or "REMOTE" or "ASOF" or "GLOBAL" or "ANY" or "POSITIONAL" or "REDUCE" or "DIRECTED"
+                || (Cur.Upper is "ALL" or "PASTE" && _v == SqlDialect.ClickHouse)))
             {
                 _p++;
                 sawJoinWord = true;
+            }
+
+            if (Is("ARRAY") && IsAt(1, "JOIN"))
+            {
+                _p += 2;
+                left = new JoinRef(left, ParseArrayJoin(), null, null);
+                continue;
             }
 
             if ((!sawJoinWord || !Accept("APPLY")) && !Accept("JOIN") && !Accept("STRAIGHT_JOIN"))
@@ -634,6 +843,15 @@ public sealed partial class SqlParser
 
             Expr? on = null;
             List<Ident>? usingCols = null;
+            if (Is("MATCH_CONDITION") && At(1).IsOp("("))
+            {
+                // Snowflake ASOF JOIN ... MATCH_CONDITION (a.t >= b.t)
+                _p++;
+                var items = new List<ExprItem>();
+                ParseParenGroup(items);
+                right.Misc.Add(new Expr(items));
+            }
+
             if (Accept("ON"))
             {
                 on = ParseExpr();
@@ -649,13 +867,43 @@ public sealed partial class SqlParser
         return left;
     }
 
+    private void SkipSampleClause()
+    {
+        while (!AtEnd && !Cur.IsTerminator && (Cur.Kind is TokenKind.Number || IsOp("%") || IsOp("(") || Cur.IsWord && Cur.Upper is "PERCENT" or "ROWS" or "REPEATABLE" or "RESERVOIR" or "BERNOULLI" or "SYSTEM"))
+        {
+            SkipBalanced();
+        }
+    }
+
+    private bool IsFilePathTable() =>
+        _v is SqlDialect.SparkSql or SqlDialect.Databricks or SqlDialect.Hive && Cur.IsWord && At(1).IsOp(".") && At(2).Kind == TokenKind.QuotedIdent && At(2).Value.Contains('/')
+        && Cur.Upper is "PARQUET" or "DELTA" or "JSON" or "CSV" or "ORC" or "AVRO" or "TEXT" or "BINARYFILE" or "ICEBERG" or "HUDI" or "JDBC";
+
     private TableRef? ParseTablePrimary()
     {
         EnsureStack();
         var lateral = Accept("LATERAL");
         Accept("ONLY");
+        if (Is("STREAM") && (IsNameToken(At(1)) && !At(1).IsOp(".") || At(1).IsOp("(")) && _v is SqlDialect.Databricks or SqlDialect.SparkSql)
+        {
+            _p++; // Databricks DLT: FROM STREAM raw_events, STREAM(live.x)
+            if (IsOp("("))
+            {
+                _p++;
+                var inner = ParseTablePrimary();
+                SkipToClose();
+                return inner;
+            }
+        }
+
         TableRef? r;
-        if (IsOp("("))
+        if (IsFilePathTable())
+        {
+            // Spark: FROM parquet.`/data/x`, DELTA.`/tmp/t`: a path, not a table.
+            _p += 3;
+            r = new DerivedTableRef(new SelectQuery(), false);
+        }
+        else if (IsOp("("))
         {
             if (IsQueryStart(1))
             {
@@ -696,6 +944,11 @@ public sealed partial class SqlParser
             r = new VariableTableRef(Cur);
             _p++;
         }
+        else if (Is("IDENTIFIER") && At(1).IsOp("(") && At(2).Kind == TokenKind.Variable && At(3).IsOp(")"))
+        {
+            r = new VariableTableRef(At(2)); // Snowflake IDENTIFIER($table)
+            _p += 4;
+        }
         else if (Is("TABLE") && At(1).IsOp("("))
         {
             var tableTok = Cur;
@@ -718,6 +971,21 @@ public sealed partial class SqlParser
             {
                 _p += 2; // Oracle database link
             }
+
+            while (IsOp("[") && _d is SqlDialect.Postgres or SqlDialect.Ansi)
+            {
+                // Redshift PartiQL navigation: FROM t AS a, a.topic[0].extension
+                while (!AtEnd && !IsOp("]") && !Cur.IsTerminator)
+                {
+                    _p++;
+                }
+
+                AcceptOp("]");
+                while (IsOp(".") && At(1).IsName)
+                {
+                    _p += 2;
+                }
+            }
         }
         else
         {
@@ -729,7 +997,7 @@ public sealed partial class SqlParser
         {
             r.Alias = ParseIdent(allowReserved: true);
         }
-        else if (IsAliasCandidate(Cur))
+        else if (IsTableAliasHere())
         {
             r.Alias = MakeIdent(Cur);
             _p++;
@@ -775,8 +1043,38 @@ public sealed partial class SqlParser
                 _p++;
                 SkipBalanced();
             }
-            else if (AcceptSeq("WITH", "ORDINALITY") || AcceptOp("*"))
+            else if (AcceptSeq("WITH", "ORDINALITY") || AcceptOp("*") || (_v == SqlDialect.ClickHouse && Accept("FINAL")))
             {
+            }
+            else if (AcceptSeq("USING", "SAMPLE"))
+            {
+                SkipSampleClause(); // DuckDB USING SAMPLE 10% (bernoulli)
+            }
+            else if (_v == SqlDialect.Redshift && Is("AT") && IsNameToken(At(1)))
+            {
+                _p += 2; // Redshift PartiQL: FROM t AS c, c.orders AS o AT idx
+            }
+            else if (AcceptSeq("WITH", "OFFSET"))
+            {
+                // BigQuery UNNEST(...) AS x WITH OFFSET [AS] pos
+                Accept("AS");
+                if (IsNameToken(Cur))
+                {
+                    _p++;
+                }
+            }
+            else if ((Cur.Upper is "VERSION" or "TIMESTAMP" && IsAt(1, "AS") && IsAt(2, "OF")) || (Is("FOR") && At(1).Upper is "TIMESTAMP" or "VERSION" && IsAt(2, "AS")))
+            {
+                // Databricks / Trino time travel: VERSION AS OF 3, FOR TIMESTAMP AS OF ...
+                Accept("FOR");
+                _p += 3;
+                r.Misc.Add(ParseExpr());
+            }
+            else if (_v == SqlDialect.Snowflake && Cur.Upper is "AT" or "BEFORE" or "CHANGES" or "END" && At(1).IsOp("("))
+            {
+                // Snowflake time travel / change tracking: AT (TIMESTAMP => ...), CHANGES (INFORMATION => DEFAULT): options only.
+                _p++;
+                SkipBalanced();
             }
             else if (Is("TABLESAMPLE") || Is("SAMPLE"))
             {

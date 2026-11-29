@@ -97,7 +97,7 @@ internal sealed partial class Binder
                 {
                     // dbt: the model's (first top-level) SELECT defines a relation named after the file.
                     _dbtModel = null;
-                    var key = _d.Normalize(model, quoted: false);
+                    var key = _v.Normalize(model, quoted: false);
                     var descriptors = (SymbolDescriptor[])[.. SchemaDescriptors(_db, CurrentSchema), SymbolNames.Type(key)];
                     var obj = new DbObject(ObjectKind.View, _db, CurrentSchema, key, model, descriptors, Sym(descriptors));
                     _cat.Add(obj);
@@ -228,8 +228,16 @@ internal sealed partial class Binder
     private void BindCreateSchema(CreateSchemaStmt cs)
     {
         var kind = cs.IsDatabase ? ObjectKind.Database : ObjectKind.Schema;
-        var descriptors = cs.IsDatabase ? [SymbolNames.Namespace(cs.Name.Key)] : SchemaDescriptors(_db, cs.Name.Key);
-        var obj = new DbObject(kind, cs.IsDatabase ? "" : _db, cs.IsDatabase ? "" : cs.Name.Key, cs.Name.Key, cs.Name.Text, descriptors, Sym(descriptors));
+        var db = _db;
+        if (cs.Database is { } database)
+        {
+            db = database.Key;
+            var dbObj = Lookup(ObjectKind.Database, null, null, database.Key);
+            Ref(database.Token, dbObj?.Symbol ?? Sym([SymbolNames.Namespace(database.Key)]), Kind.Namespace, database.Text);
+        }
+
+        var descriptors = cs.IsDatabase ? [SymbolNames.Namespace(cs.Name.Key)] : SchemaDescriptors(db, cs.Name.Key);
+        var obj = new DbObject(kind, cs.IsDatabase ? "" : db, cs.IsDatabase ? "" : cs.Name.Key, cs.Name.Key, cs.Name.Text, descriptors, Sym(descriptors));
         _cat.Add(obj);
         _ever.Add(obj);
         Def(cs.Name.Token, obj.Symbol, Kind.Namespace, cs.Name.Text, StmtDocs((cs.IsDatabase ? "DATABASE " : "SCHEMA ") + cs.Name.Text), Range(_stmt));
@@ -241,6 +249,19 @@ internal sealed partial class Binder
 
     private void BindSetSchema(SetSchemaStmt ss)
     {
+        if (ss.Database is { } database)
+        {
+            // USE DATABASE d / USE d.s / USE CATALOG c: names after it are qualified by the database.
+            _db = database.Key;
+            var dbObj = Lookup(ObjectKind.Database, null, null, database.Key);
+            Ref(database.Token, dbObj?.Symbol ?? Sym([SymbolNames.Namespace(database.Key)]), Kind.Namespace, database.Text);
+            if (ss.Schemas.Count == 0)
+            {
+                _searchPath = [_defaultSchema];
+                return;
+            }
+        }
+
         if (ss.IsUse && _d == SqlDialect.TSql && ss.Schemas.Count > 0)
         {
             var db = ss.Schemas[0];
@@ -535,6 +556,11 @@ internal sealed partial class Binder
 
     private void BindCreateView(CreateViewStmt cv)
     {
+        if (cv.Target is { } target)
+        {
+            ResolveRelationRef(target);
+        }
+
         var obj = CreateRelation(cv.Name, cv.Materialized ? ObjectKind.MaterializedView : ObjectKind.View, cv.Materialized ? "MATERIALIZED VIEW" : "VIEW");
         if (cv.Query is { } q)
         {
@@ -676,7 +702,8 @@ internal sealed partial class Binder
     {
         var (dbId, schemaId, nameId) = Split(r.Name);
         var inputs = r.Params.Where(p => p.Mode != "OUT").ToList();
-        var signature = Overloading ? string.Join(",", inputs.Select(p => NormalizeType(p.TypeText))) : "";
+        // Untyped parameters (DuckDB macros) give no signature.
+        var signature = Overloading && inputs.Any(p => p.TypeText.Length > 0) ? string.Join(",", inputs.Select(p => NormalizeType(p.TypeText))) : "";
         var isLocal = local && _package is null || local && RoutineCtx() is not null;
         var package = !isLocal && _package is not null && RoutineCtx() is null ? _package : null;
         string symbol;
@@ -916,7 +943,7 @@ internal sealed partial class Binder
         var routine = ResolveRoutineRef(call.Name, -1);
         foreach (var named in call.NamedArgs)
         {
-            var k = named.Kind == TokenKind.QuotedIdent ? _d.Normalize(named.Value, quoted: true) : _d.Normalize(named.Text, quoted: false);
+            var k = named.Kind == TokenKind.QuotedIdent ? _v.Normalize(named.Value, quoted: true) : _v.Normalize(named.Text, quoted: false);
             if (routine?.Params.FirstOrDefault(p => p.Key == k) is { } p)
             {
                 Ref(named, p.Symbol, Kind.Parameter);

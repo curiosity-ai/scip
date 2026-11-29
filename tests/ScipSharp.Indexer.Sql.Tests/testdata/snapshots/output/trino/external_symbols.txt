@@ -1,0 +1,7 @@
+scip-sql . trino . hive/
+scip-sql . trino . hive/web/
+scip-sql . trino . tpch/
+scip-sql . trino . tpch/tiny/
+scip-sql . trino . tpch/tiny/raw_views#
+scip-sql . trino . tpch/tiny/raw_views#ts.
+scip-sql . trino . tpch/tiny/raw_views#url.

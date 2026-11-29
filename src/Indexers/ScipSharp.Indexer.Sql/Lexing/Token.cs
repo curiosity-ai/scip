@@ -35,7 +35,7 @@ public enum TokenKind
 #pragma warning restore CA1720
 
 /// <summary>A lexical token. Offsets are UTF-16 indices into <see cref="SourceText.Text"/>.</summary>
-public sealed class Token(TokenKind kind, int start, int end, string text, string value)
+public sealed class Token(TokenKind kind, int start, int end, string text, string value, string? upper = null)
 {
     public TokenKind Kind { get; } = kind;
 
@@ -49,8 +49,8 @@ public sealed class Token(TokenKind kind, int start, int end, string text, strin
     /// <summary>Unquoted identifier, string content, or the raw text for other kinds.</summary>
     public string Value { get; } = value;
 
-    /// <summary>Upper-cased word (for keyword comparisons); empty for non-words.</summary>
-    public string Upper { get; } = kind == TokenKind.Word ? text.ToUpperInvariant() : "";
+    /// <summary>Upper-cased word (for keyword comparisons; Teradata's <c>SEL</c> reads as <c>SELECT</c>); empty for non-words.</summary>
+    public string Upper { get; } = kind == TokenKind.Word ? upper ?? text.ToUpperInvariant() : "";
 
     public bool IsWord => Kind == TokenKind.Word;
 

@@ -31,6 +31,7 @@ public class CorpusTests
         await Assert.That(TestSupport.Lint(index)).IsEmpty();
         var definitions = index.Documents.Sum(doc => doc.Occurrences.Count(o => (o.SymbolRoles & (int)SymbolRole.Definition) != 0));
         var references = index.Documents.Sum(doc => doc.Occurrences.Count(o => (o.SymbolRoles & (int)SymbolRole.Definition) == 0));
+        DialectCorpusTests.WriteStats($"{directory,-22} {dialect,-11} defs={definitions,5} refs={references,5} resolved={DialectCorpusTests.ResolvedShare(index),6:P1}");
         await Assert.That(definitions).IsGreaterThan(50);
         await Assert.That(references).IsGreaterThan(definitions);
         await Assert.That(sw.Elapsed).IsLessThan(TimeSpan.FromSeconds(60));

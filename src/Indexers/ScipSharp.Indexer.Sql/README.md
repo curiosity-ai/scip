@@ -1,8 +1,11 @@
 # ScipSharp.Indexer.Sql
 
-A native C# SCIP indexer for SQL: ANSI, PostgreSQL (incl. PL/pgSQL), T-SQL, MySQL/MariaDB, SQLite, Oracle (PL/SQL) and
-SAP HANA (SQLScript, plus the HDI design-time artefacts: `.hdbtable`, `.hdbprocedure`, calculation views, synonyms, ...).
-Run it with `scip index sql`. It needs no database server, `psql`, `sqlfluff` or any other external tool: lexing,
+A native C# SCIP indexer for SQL: ANSI, PostgreSQL (incl. PL/pgSQL), T-SQL, MySQL/MariaDB, SQLite, Oracle (PL/SQL),
+SAP HANA (SQLScript, plus the HDI design-time artefacts: `.hdbtable`, `.hdbprocedure`, calculation views, synonyms, ...),
+Snowflake (incl. Snowflake Scripting), BigQuery (incl. scripting), Redshift, Databricks / Spark SQL / Hive, Trino /
+Presto / Athena, DuckDB, ClickHouse, Db2 (SQL PL), Teradata (incl. BTEQ scripts and macros), and on a best-effort basis
+Greenplum, Vertica, Exasol, StarRocks/Doris, Materialize, Flink SQL, Firebird and Informix (see
+[Dialects and families](#dialects-and-families)). Run it with `scip index sql`. It needs no database server, `psql`, `sqlfluff` or any other external tool: lexing,
 statement splitting, parsing and name resolution are all implemented here. There is no upstream `scip-sql` project
 to port, so this is an original design.
 
@@ -10,6 +13,7 @@ to port, so this is an original design.
 scip index sql --project-root db/ --output index.scip
 scip index sql --dialect=tsql --default-schema=dbo --package-name=warehouse
 scip index sql --project-root db/   # an SAP HDI module (db/src/*.hdb*): HANA is detected from the artefacts
+scip index sql --dialect=snowflake --project-root models/
 scip lint index.scip
 ```
 
@@ -17,8 +21,8 @@ scip lint index.scip
 
 | Option | Meaning |
 |---|---|
-| `--dialect=<d>` | `ansi`, `postgres` (`pg`, `redshift`), `tsql` (`mssql`, `sqlserver`), `mysql` (`mariadb`), `sqlite`, `plsql` (`oracle`), `hana` (`sqlscript`, `hdi`). The default is to detect the dialect per file, falling back to a guess for the whole project when a file shows no clear signs. HDI artefacts (`.hdb*`) are always HANA, and a project that has any is a HANA project for files without clear signs. |
-| `--default-schema=<s>` | The schema that unqualified names resolve to. The default depends on the dialect: `public`, `dbo`, `main`, or `default` (also for HANA and HDI container objects). |
+| `--dialect=<d>` | `ansi`, `postgres` (`pg`), `tsql` (`mssql`, `sqlserver`), `mysql`, `sqlite`, `plsql` (`oracle`), `hana` (`sqlscript`, `hdi`), and the dialects in [Dialects and families](#dialects-and-families) (`snowflake`, `bigquery`, `redshift`, `databricks`, `sparksql`, `hive`, `trino`, `duckdb`, `clickhouse`, `db2`, `teradata`, `mariadb`, `greenplum`, `vertica`, `exasol`, `starrocks`, `materialize`, `flink`, `firebird`, `informix`, with aliases such as `presto`, `athena`, `impala`, `doris`). The default is to detect the dialect per file, falling back to a guess for the whole project when a file shows no clear signs. HDI artefacts (`.hdb*`) are always HANA, and a project that has any is a HANA project for files without clear signs. |
+| `--default-schema=<s>` | The schema that unqualified names resolve to. The default depends on the dialect: `public` (PostgreSQL family), `dbo`, `main` (SQLite, DuckDB), `PUBLIC` (Snowflake), or `default` (also for HANA and HDI container objects). |
 | `--package-name=<n>` | The package name in symbols. The default is the project directory's name. |
 | `--package-version=<v>` | The package version in symbols. The default is empty. |
 | `-h`, `--help` | Prints usage. |
@@ -26,7 +30,7 @@ scip lint index.scip
 ## How it works
 
 1. **Discovery.** The indexer reads every `.sql` file below the root (also `.ddl`, `.pks`, `.pkb`, `.pls`, `.prc`,
-   `.fnc`, `.trg`, `.pgsql`, …, and the SAP HDI artefacts listed under [SAP HANA](#sap-hana-sqlscript-and-hdi)). It skips hidden directories and `node_modules`, `target`, `dbt_packages` and
+   `.fnc`, `.trg`, `.pgsql`, …, `.hql`, `.bteq`, `.db2`, `.spl`, and the SAP HDI artefacts listed under [SAP HANA](#sap-hana-sqlscript-and-hdi)). It skips hidden directories and `node_modules`, `target`, `dbt_packages` and
    `bin`/`obj`. Files are taken in **natural sort order** (`V2__x.sql` before `V10__y.sql`) so that migration
    directories (Flyway, Liquibase SQL, Rails/Django dumps, `NNN_*.sql`) replay correctly.
 2. **Lexing** (`Lexing/SqlLexer.cs`) is dialect-aware:
@@ -38,6 +42,9 @@ scip lint index.scip
      SQL\*Plus commands are skipped.
    - Templates: dbt/Jinja `{{ ref() }}`/`{{ source() }}` become table references. `{% %}` control blocks and
      `{# #}` comments are skipped, so both branches of an `{% if %}` are indexed.
+   - The newer dialects' quirks (Snowflake `//` comments and stages, BigQuery backtick paths and triple-quoted strings,
+     ClickHouse query parameters, Db2 `@` terminators, Teradata BTEQ commands, ...) are listed under
+     [Dialects and families](#dialects-and-families).
 3. **Splitting** (`Lexing/StatementSplitter.cs`) cuts at `;` only outside parentheses and procedural blocks
    (`BEGIN..END`, `CASE..END`, PL/SQL `IS|AS … BEGIN … END` declaration sections). `GO`, `/` and custom delimiters
    always split. A PostgreSQL top-level `BEGIN;` is treated as a transaction. T-SQL scripts without semicolons are
@@ -95,8 +102,9 @@ scip-sql . <package> <version> [<database>/]<schema>/<object>#<member>.
 | synonym (Oracle, T-SQL, HANA `CREATE SYNONYM`, HDI `.hdbsynonym`) | type | `default/DUMMY#` (a `reference` relationship to its target) |
 
 - **Case folding.** Names are case-folded the way each dialect does it. PostgreSQL folds unquoted names to lower case
-  and keeps quoted names exact. Oracle and SAP HANA fold to upper case. The other dialects compare case-insensitively, so their
-  keys are lower case. The definition's spelling is kept as `display_name`.
+  and keeps quoted names exact (also Greenplum, Materialize, Informix). Oracle, SAP HANA, Snowflake, Db2, Exasol and
+  Firebird fold to upper case. ClickHouse and Flink compare exactly. The other dialects compare case-insensitively (also
+  quoted names), so their keys are lower case. The definition's spelling is kept as `display_name`.
 - **Renames.** Rename-in-place keeps column identities: after `ALTER TABLE users RENAME TO accounts`,
   `accounts.email` still resolves to `users#email.`. The new table symbol has a `reference` relationship to the old
   one. A renamed column gets a new symbol, with a relationship to the old one.
@@ -124,6 +132,122 @@ Each definition gets the following:
 
 Every document sets `position_encoding = UTF16CodeUnitOffsetFromLineStart`, and files are read as UTF-8, falling back
 to Latin-1.
+
+## Dialects and families
+
+Every dialect belongs to a **family**: one of the seven core dialects (ANSI, PostgreSQL, T-SQL, MySQL, SQLite,
+PL/SQL, SAP HANA) whose parser and binder behaviour it shares. Its own lexical and naming rules (case folding, quote
+characters, string syntaxes, comment styles, default schema, file extensions) come from a per-dialect rules table
+(`DialectRules` in `SqlDialect.cs`); syntax that only one dialect has is gated on the dialect itself. The rules follow
+the vendor documentation, cross-checked with sqlglot's dialect modules (`NORMALIZATION_STRATEGY`, `QUOTES`,
+`IDENTIFIERS`, `COMMENTS`, `STRING_ESCAPES`, `RAW_STRINGS`).
+
+| Dialect | `--dialect` names | Family | Unquoted / quoted names | Default schema | Depth |
+|---|---|---|---|---|---|
+| Snowflake | `snowflake`, `snowsql` | ANSI | UPPER / exact | `PUBLIC` | full |
+| BigQuery | `bigquery`, `bq`, `googlesql` | ANSI | case-insensitive (also quoted) | `default` | full |
+| Redshift | `redshift` | PostgreSQL | case-insensitive (also quoted) | `public` | full |
+| Databricks | `databricks`, `unity` | ANSI (Spark) | case-insensitive | `default` | full |
+| Spark SQL | `spark`, `sparksql` | ANSI (Spark) | case-insensitive | `default` | full |
+| Hive (Impala) | `hive`, `hiveql`, `impala` | ANSI (Spark) | case-insensitive | `default` | full (Impala: as Hive) |
+| Trino / Presto / Athena | `trino`, `presto`, `athena`, `starburst` | ANSI | case-insensitive | `default` | partial |
+| DuckDB | `duckdb`, `motherduck` | PostgreSQL | case-insensitive (also quoted) | `main` | partial |
+| ClickHouse | `clickhouse`, `ch` | ANSI | case-sensitive (also unquoted) | `default` | partial |
+| Db2 | `db2`, `db2luw`, `db2zos`, `db2i`, `sqlpl` | ANSI | UPPER / exact | `default` | partial |
+| Teradata | `teradata`, `td`, `bteq` | ANSI | case-insensitive | `default` | partial |
+| MariaDB | `mariadb` | MySQL | case-insensitive | `default` | as MySQL |
+| Greenplum | `greenplum`, `gpdb` | PostgreSQL | lower / exact | `public` | best effort |
+| Vertica | `vertica` | PostgreSQL | case-insensitive | `public` | best effort |
+| Exasol | `exasol` | ANSI | UPPER / exact | `default` | best effort |
+| StarRocks / Doris | `starrocks`, `doris` | MySQL | case-insensitive | `default` | best effort |
+| Materialize | `materialize` | PostgreSQL | lower / exact | `public` | best effort |
+| Flink SQL | `flink`, `flinksql` | ANSI | case-sensitive | `default` | best effort |
+| Firebird | `firebird`, `interbase` | ANSI | UPPER / exact | `default` | best effort |
+| Informix | `informix` | ANSI | lower / exact | `default` | best effort |
+
+T-SQL also accepts `synapse` and `fabric`. SOQL (Salesforce) is not supported: it is a query language over objects,
+not SQL DDL, and has no files to index in a typical repository.
+
+**Detection.** Without `--dialect`, each newer dialect has its own signals (for example Snowflake `CREATE STAGE`,
+`LATERAL FLATTEN`, `v:a.b::string`; BigQuery `` `project.dataset.table` ``, `INT64`, `SAFE_DIVIDE`; Redshift
+`DISTKEY`/`SORTKEY`/`ENCODE az64`, `UNLOAD (`; Databricks `USING DELTA`, `ZORDER`, notebook `-- COMMAND ---`;
+Spark `TBLPROPERTIES`, `LATERAL VIEW`; Hive `STORED AS`, `ROW FORMAT`; Trino `WITH (format = ...)`,
+`approx_distinct`; DuckDB `read_parquet(`, `CREATE MACRO m(a) AS`; ClickHouse `ENGINE = MergeTree`, `UInt64`;
+Db2 `--#SET TERMINATOR`, `SYSIBM.`; Teradata `CREATE MULTISET TABLE`, `PRIMARY INDEX (`, BTEQ `.LOGON`; ...). The
+signals are chosen so that the core dialects' corpora are detected exactly as before (a test checks every file).
+Syntax several dialects share (`$$` bodies, `::` casts, `` `x` ``, `@x`) counts for the core dialect only until a
+newer dialect shows a sign of its own, and a file whose only signs are such shared syntax takes the project's dialect.
+File extensions also decide: `.hql`/`.hive` are Hive, `.bteq`/`.btq`/`.tdsql` Teradata, `.db2` Db2, `.spl` Informix.
+
+**Lexical rules.**
+
+- Snowflake: `//` comments, `$$ … $$` (no tags), `$var` session variables, `&var` SnowSQL substitution, backslash
+  escapes, stage names `@db.s.stage/path/`, `@~`, `@%t` as one token, SnowSQL `!commands` skipped.
+- BigQuery: `#` comments, `"` strings, `'''…'''`/`"""…"""`, `r''`/`b""`/`rb''` prefixes, backslash escapes;
+  `` `my-project.dataset.table` `` is split into a three-part name (each part keeps its own range) and unquoted
+  dashed project names (`FROM my-project.ds.t`) are one identifier.
+- Spark / Databricks / Hive: `"` strings, backslash escapes, `r''` raw strings, `${var}` / `${hiveconf:x}`
+  substitutions; Databricks/Spark nested `/* */`.
+- ClickHouse: `#` comments, `"` and `` ` `` identifiers, backslash escapes, heredocs `$tag$`, query parameters
+  `{name:Type}`.
+- Db2: `--#SET TERMINATOR x` and a bare `@` end statements (CLP `-td@` scripts).
+- Teradata: BTEQ `.commands` are comments; `SEL`/`INS`/`UPD`/`DEL` read as `SELECT`/`INSERT`/`UPDATE`/`DELETE`.
+- Firebird: `SET TERM ^ ;` sets the terminator. Informix: `{ … }` comments.
+
+**Syntax.** Shared mechanisms first: lambdas (`x -> x + 1`, `(a, b) -> …`, DuckDB `lambda x: …`) whose parameters
+are locals that shadow columns; semi-structured paths after an operand (`v:a.b[0]::string`) whose elements are not
+columns; angle-bracket types (`ARRAY<STRUCT<a INT64>>`, `MAP<K, V>`); `CLONE`/`COPY`/`LIKE` table copies; window
+frames (`RANGE BETWEEN … CURRENT ROW`), `GROUPING SETS`, `INTERVAL <expr> DAY`, `QUALIFY`; `USE [DATABASE|CATALOG|SCHEMA]
+db.schema`; `CREATE SCHEMA db.schema`; `DESCRIBE`/`GRANT … ON <non-relation kind>` no longer produce bogus tables.
+Per dialect:
+
+- **Snowflake:** Snowflake Scripting in `$$` bodies and anonymous blocks (`DECLARE` sections, `LET x [type] := …`,
+  `LET c CURSOR FOR …`, `RESULTSET`, `FOR r IN c DO`, `RETURN`, `:var` binds), `EXECUTE IMMEDIATE $$…$$`;
+  JavaScript/Python/Java/Scala bodies are opaque; `EXECUTE AS CALLER`; `IDENTIFIER('db.s.t')` (as a name) and
+  `IDENTIFIER($t)`; `CREATE … CLONE`; `CREATE STREAM s ON TABLE t` (a relation with t's columns); `CREATE TASK`/`PIPE
+  … AS <stmt>` (the statement is indexed); `DYNAMIC TABLE … AS SELECT`; `COPY INTO t (cols) FROM (SELECT …)` / `FROM
+  @stage` (an insert into t); `LATERAL FLATTEN(input => …) f` (columns `VALUE`, `KEY`, `PATH`, `INDEX`, `SEQ`, `THIS`);
+  `* EXCLUDE`/`RENAME`/`ILIKE`; `AT(…)`/`BEFORE(…)`/`CHANGES(…)`; `ASOF JOIN … MATCH_CONDITION(…)`.
+- **BigQuery:** scripting (`DECLARE a, b INT64 DEFAULT …` — script variables live for the whole file — `SET`,
+  `BEGIN … END`, `LOOP`, `FOR x IN (query) DO`), procedures, `CREATE TEMP FUNCTION … LANGUAGE js AS r"""…"""` (opaque)
+  and SQL UDFs `AS (expr)`, `CREATE TABLE FUNCTION`, `UNNEST(a) AS x [WITH OFFSET AS o]` (the alias is the element),
+  `FROM t, t.arr AS x`, `SELECT AS STRUCT`, `* EXCEPT(…) REPLACE(…)`, date-part arguments (`DATE_DIFF(a, b, DAY)`,
+  `EXTRACT(WEEK(SUNDAY) FROM d)`), FROM-first pipe syntax (`FROM t |> WHERE … |> SELECT …`, best effort).
+- **Redshift:** `DISTKEY`/`SORTKEY`/`DISTSTYLE`/`ENCODE`, `ALTER … DISTSTYLE/SORTKEY`, external schemas and Spectrum
+  tables, `COPY`, `UNLOAD ('query')` (the query in the string is indexed in place), `SUPER` with PartiQL navigation
+  (`FROM t AS s, s.items AS i [AT idx]`, `a.b[0].c`), stored procedures in `LANGUAGE plpgsql` (PL/pgSQL, including
+  `SELECT INTO v expr`), `ANALYZE COMPRESSION`.
+- **Databricks / Spark / Hive:** `USING delta`, `PARTITIONED BY (col TYPE)` (Hive partition columns are columns),
+  `CLUSTER BY`, `TBLPROPERTIES`, `LATERAL VIEW [OUTER] explode(x) t AS a, b` (columns are locals bound to the
+  sources before them), `INSERT OVERWRITE [TABLE]`, `INSERT OVERWRITE DIRECTORY`, Hive multi-insert `FROM src INSERT …
+  SELECT …`, `MERGE`, Unity Catalog `CREATE CATALOG`, `USE CATALOG`, `SHALLOW|DEEP CLONE`, `VERSION|TIMESTAMP AS OF`,
+  `col:path` JSON access, `parquet.`/path`` file sources, DLT `STREAM t`, `CLUSTER|DISTRIBUTE|SORT BY`,
+  SQL UDFs `RETURN expr` (class-name UDFs `AS 'com.x.Udf'` are opaque), `CREATE TEMPORARY MACRO`, `DATE_ADD(unit, …)`.
+- **Trino / Presto / Athena:** `catalog.schema.table`, `ROW(…)`/`ARRAY(…)` types, lambdas, `UNNEST … WITH
+  ORDINALITY AS r (a, n)`, `CREATE TABLE … WITH (…)`, `FOR VERSION|TIMESTAMP AS OF`. Athena DDL (Hive style) is
+  read by the same parser.
+- **DuckDB:** FROM-first queries (`FROM t [SELECT …] [WHERE …]`), `CREATE MACRO m(a, b := 1) AS expr | AS TABLE
+  query` (parameters are locals), `* EXCLUDE/REPLACE`, `COLUMNS(…)`, table functions over files, `USING SAMPLE`,
+  statement `PIVOT t ON c USING agg`, `ATTACH`/`INSTALL`/`LOAD` (no symbols), `ASOF`/`POSITIONAL` joins.
+- **ClickHouse:** case-sensitive names; `ENGINE = …`, `ON CLUSTER`, `ORDER BY`/`PARTITION BY`/`TTL`/`SETTINGS`,
+  column `CODEC`/`MATERIALIZED`/`ALIAS`, `CREATE TABLE t AS other`, materialized views `TO target`, dictionaries
+  (`CREATE DICTIONARY` defines a relation), `ARRAY JOIN e.tags AS tag` (columns are locals), `FINAL`, `PREWHERE`,
+  `LIMIT n BY`, `WITH TOTALS`, `WITH FILL`, scalar CTEs (`WITH 1 AS x`, `WITH x AS (expr)`), `GLOBAL`/`ANY`/`ALL`/
+  `ASOF`/`PASTE` joins, `SETTINGS`/`FORMAT` tails, parametric aggregates `f(10)(x)`.
+- **Db2:** SQL PL (`BEGIN [ATOMIC]`, MySQL-style `DECLARE v, w INT DEFAULT …`, `DECLARE c CURSOR WITH HOLD FOR`,
+  `DECLARE CONTINUE HANDLER`, `FOR v AS [c CURSOR FOR] SELECT … DO`), `@` terminators, `CREATE ALIAS a FOR [TABLE] t`
+  (a synonym), `DECLARE GLOBAL TEMPORARY TABLE session.t`, special registers (`CURRENT TIMESTAMP`, `CURRENT SCHEMA`),
+  `FETCH FIRST`, `WITH UR`, temporal tables (`PERIOD SYSTEM_TIME`).
+- **Teradata:** `CREATE [MULTISET|SET] [VOLATILE] TABLE t, NO FALLBACK, … (…)`, `PRIMARY INDEX`, `AS (query) WITH
+  [NO] DATA`, data attributes (`FORMAT '…'`, `(DATE FORMAT '…')`, `[NOT] CASESPECIFIC`), macros (`CREATE|REPLACE MACRO
+  m (p INT) AS (stmt; …)` — a procedure whose statements are indexed, `:p` resolves to the parameter — run with
+  `EXEC m(1)`), `LOCKING ROW FOR ACCESS <stmt>`, `SELECT NORMALIZE`, `QUALIFY`, `SAMPLE`, BTEQ scripts.
+- **Best effort** (dialect selection, folding/quoting, detection and the key DDL so that their sqlfluff fixtures
+  index lint-clean): MariaDB (MySQL rules; system-versioned tables), Greenplum (`DISTRIBUTED BY`, external tables),
+  Vertica (projections as materialized views, `ENCODING`, `SEGMENTED BY`), Exasol (`DISTRIBUTE BY` inside the column
+  list), StarRocks/Doris (`DUPLICATE KEY`, `DISTRIBUTED BY HASH`), Materialize (`IN CLUSTER`, sources and sinks are
+  skipped), Flink (`WATERMARK`, `WITH ('connector' = …)`), Firebird (`SET TERM`, `RECREATE`, generators as
+  sequences), Informix (SPL `CREATE PROCEDURE … END PROCEDURE` as one statement, `FOREACH`, `{}` comments).
 
 ## dbt
 
@@ -210,6 +334,21 @@ include their quotes, as for the other dialects. Documents get the language `SQL
     variable operators (`:lt.INSERT(…)`, `lt.col[i]`) resolve only the variable.
   - Overloads are not disambiguated (HANA has no overloading) and `"lib":"member"` calls inside expressions are not
     resolved (only `CALL`).
+- **Newer dialects.**
+  - BigQuery compares table names case-insensitively, like columns (BigQuery itself is case-sensitive for table and
+    dataset names). Objects created as `dataset.t` are not placed under the project of a schema created earlier as
+    `` `project.dataset` `` (references still resolve to it).
+  - Semi-structured paths (`v:a.b`, `s.attrs.tags`), `STRUCT` fields and `MAP` keys are not resolved below the column.
+  - Snowflake stages, file formats, warehouses, tasks, pipes, alerts, policies and tags, Databricks widgets and
+    volumes, ClickHouse settings profiles, and Materialize sources, sinks and connections get no symbols; `CREATE
+    TASK`/`PIPE` index only their statement. JavaScript/Python/Java/Scala bodies are opaque.
+  - BigQuery pipe syntax stages are bound against the `FROM` sources only (aliases introduced by `|> SELECT`/`EXTEND`
+    are not tracked). Hive/Spark `TRANSFORM … USING 'script'`, `MATCH_RECOGNIZE` pattern variables and Trino
+    table functions with descriptors are not analysed.
+  - `USE DATABASE d` and `USE d.s` qualify names created after it in the same file (as T-SQL `USE` does).
+  - Teradata macros are routines without a type check of `EXEC` arguments; BTEQ `.IF`/`.GOTO` flow is ignored.
+    Informix SPL and Firebird PSQL bodies are parsed with the generic procedural parser (best effort). SOQL is not
+    supported.
 - **No per-object dialect switching.** A dialect is chosen per file, so a project that mixes dialects with different
   case folding may resolve inconsistently across files. Use `--dialect` in that case.
 
@@ -229,13 +368,21 @@ The tests are in `tests/ScipSharp.Indexer.Sql.Tests`:
   tests (PostgreSQL Licence), plus about 165 HDI artefacts from SAP samples (`hana-opensap-cloud-2020` and a subset
   of `hana-shine-xsa`, both Apache-2.0). The test requires no errors and a lint-clean index. Origins are in
   `testdata/SOURCES.md`.
+- **Newer dialects** (`DialectTests`, `DialectCorpusTests`): lexing, folding, detection and resolution per dialect,
+  snapshot fixtures for Snowflake, BigQuery, Redshift, Databricks, Trino, DuckDB, ClickHouse, Db2 and Teradata, and
+  about 1,680 sqlfluff fixtures of 21 dialects (athena, bigquery, clickhouse, databricks, db2, doris, duckdb, exasol,
+  flink, greenplum, hive, impala, mariadb, materialize, redshift, snowflake, sparksql, starrocks, teradata, trino,
+  vertica): no errors, lint-clean, a minimum share of resolved references per corpus, and project-level detection.
+  A detection test checks that every file of the core dialects' corpora and snapshots is detected exactly as with
+  the core dialects alone. Set `SCIP_SQL_CORPUS_STATS=<file>` to write per-corpus statistics.
 - **Optional `sqlite3` cross-check:** compares the tables and columns that `sqlite3` creates with the definitions the
   indexer emits. It is skipped when `sqlite3` is not installed.
 
 ## Research references
 
 - **[sqlglot](https://github.com/tobymao/sqlglot) (MIT):** the main design reference for column resolution (the
-  `optimizer/scope.py` and `qualify_columns.py` modules). Ideas taken from it include scope trees with
+  `optimizer/scope.py` and `qualify_columns.py` modules), and its `dialects/*.py` modules for the newer dialects'
+  identifier normalization, quote characters, string and comment syntaxes (read for the rules only; no code copied). Ideas taken from it include scope trees with
   sources and selected sources, attributing unqualified columns to the sole source, star expansion from a schema,
   and lineage from select-list aliases to source columns.
 - **[sqlfluff](https://github.com/sqlfluff/sqlfluff) (MIT):** its per-dialect parser fixtures were the main corpus for

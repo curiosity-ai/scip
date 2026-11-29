@@ -269,7 +269,7 @@ public sealed partial class SqlParser
             {
                 var t = Cur;
                 var text = t.Text.TrimStart(':');
-                anchor = new QName([new Ident(t, text, _d.Normalize(text, quoted: false), false)]);
+                anchor = new QName([new Ident(t, text, _v.Normalize(text, quoted: false), false)]);
                 _p++;
             }
             else
@@ -382,6 +382,11 @@ public sealed partial class SqlParser
         QName? target = null;
         if (Accept("FOR"))
         {
+            if (Cur.IsWord && Cur.Upper is "TABLE" or "SEQUENCE" or "MODULE" && IsNameToken(At(1)))
+            {
+                _p++; // Db2 CREATE ALIAS a FOR TABLE t
+            }
+
             target = ParseQName(allowReserved: true);
         }
 

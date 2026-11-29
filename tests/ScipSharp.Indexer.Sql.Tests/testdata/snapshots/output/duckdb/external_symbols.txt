@@ -1,0 +1,2 @@
+scip-sql . duckdb . main/trips#fare.
+scip-sql . duckdb . main/trips#pickup_zone.

@@ -123,7 +123,9 @@ internal sealed partial class Binder
 
     private DocumentBuilder? _doc;
     private ParsedScript _script = null!;
+    /// <summary>The dialect family of the current file (binder behaviour); <see cref="_v"/> is the dialect itself (case folding).</summary>
     private SqlDialect _d;
+    private SqlDialect _v;
     private List<string> _searchPath = [];
     private string _defaultSchema = "";
     private string _db = "";
@@ -153,7 +155,8 @@ internal sealed partial class Binder
     {
         _dbtModel = dbtModel;
         _script = script;
-        _d = dialect;
+        _v = dialect;
+        _d = dialect.Family();
         _doc = doc;
         _defaultSchema = _defaultSchemaOption is { Length: > 0 } ds ? dialect.Normalize(ds, quoted: false) : dialect.DefaultSchema();
         _searchPath = [_defaultSchema];
@@ -164,7 +167,8 @@ internal sealed partial class Binder
         _package = null;
         foreach (var s in script.Statements)
         {
-            var reset = _d == SqlDialect.TSql ? s.Batch != _lastBatch : s.Span != _lastSpan;
+            // T-SQL variables live for a batch, BigQuery script variables for the whole script, others per statement/block.
+            var reset = _d == SqlDialect.TSql || _v == SqlDialect.BigQuery ? s.Batch != _lastBatch : s.Span != _lastSpan;
             if (reset)
             {
                 _scriptVars = new RoutineContext(_session);
@@ -760,9 +764,28 @@ internal sealed partial class Binder
             case ObjectRef o:
                 ResolveRelationRef(o.Name, Kind.Object);
                 return null;
+            case LambdaExpr l:
+                BindLambda(l, scope);
+                return null;
             default:
                 return null;
         }
+    }
+
+    /// <summary>A lambda's parameters are locals that shadow the columns in scope while its body is bound.</summary>
+    private void BindLambda(LambdaExpr l, Scope scope)
+    {
+        var inner = new Scope(scope);
+        var cols = new List<OutCol>();
+        foreach (var p in l.Parameters)
+        {
+            var local = NewLocal();
+            Def(p.Token, local, Kind.Parameter, p.Text, [Code("lambda parameter " + p.Text)]);
+            cols.Add(new OutCol(p.Key, p.Text, local));
+        }
+
+        inner.Sources.Add(new Source { Columns = cols, Pseudo = true });
+        BindExpr(l.Body, inner);
     }
 
     private DbObject? BindCall(FuncCall f, Scope scope, bool returnRoutine)
@@ -813,7 +836,7 @@ internal sealed partial class Binder
             }
 
             var tok = new Token(TokenKind.Word, offset, offset + piece.Length, piece, text);
-            parts.Add(new Ident(tok, text, _d.Normalize(text, quoted), quoted));
+            parts.Add(new Ident(tok, text, _v.Normalize(text, quoted), quoted));
             offset += piece.Length + 1;
         }
 
@@ -854,7 +877,7 @@ internal sealed partial class Binder
 
         if (text.StartsWith(':'))
         {
-            var key = _d.Normalize(text[1..], quoted: false);
+            var key = _v.Normalize(text[1..], quoted: false);
             if (IsTriggerAlias(key) && TriggerTable() is { } table)
             {
                 if (v.Field is { } f && ColumnSymbol(table, f, synthesize: !table.Opaque || table.Unresolved) is { } cs)
@@ -889,7 +912,7 @@ internal sealed partial class Binder
             return null;
         }
 
-        var vk = _d.Normalize(text, quoted: false);
+        var vk = _v.Normalize(text, quoted: false);
         var info = FindVar(vk);
         if (info is null && _d is SqlDialect.MySql or SqlDialect.Ansi && text.StartsWith('@'))
         {
