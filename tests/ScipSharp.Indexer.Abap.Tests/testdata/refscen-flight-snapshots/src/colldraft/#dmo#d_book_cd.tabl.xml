@@ -1,0 +1,157 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
+  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+   <asx:values>
+    <DD02V>
+     <TABNAME>/DMO/D_BOOK_CD</TABNAME>
+*             ^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#
+*                            kind Struct
+*                            display_name /DMO/D_BOOK_CD
+*                            documentation
+*                            > ```abap
+*                            > TABL /DMO/D_BOOK_CD
+*                            > ```
+*                            documentation
+*                            > Draft table for entity /DMO/R_BOOKINGTP_CD
+     <DDLANGUAGE>E</DDLANGUAGE>
+     <TABCLASS>TRANSP</TABCLASS>
+     <CLIDEP>X</CLIDEP>
+     <LANGDEP>X</LANGDEP>
+     <DDTEXT>Draft table for entity /DMO/R_BOOKINGTP_CD</DDTEXT>
+     <CONTFLAG>A</CONTFLAG>
+     <EXCLASS>4</EXCLASS>
+    </DD02V>
+    <DD09L>
+     <TABNAME>/DMO/D_BOOK_CD</TABNAME>
+     <AS4LOCAL>A</AS4LOCAL>
+     <TABKAT>4</TABKAT>
+     <TABART>APPL1</TABART>
+     <BUFALLOW>N</BUFALLOW>
+    </DD09L>
+    <DD03P_TABLE>
+     <DD03P>
+      <FIELDNAME>MANDT</FIELDNAME>
+*                ^^^^^ definition scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#MANDT.
+*                      kind Field
+*                      display_name MANDT
+*                      documentation
+*                      > ```abap
+*                      > /DMO/D_BOOK_CD-MANDT TYPE mandt
+*                      > ```
+      <KEYFLAG>X</KEYFLAG>
+      <ROLLNAME>MANDT</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <NOTNULL>X</NOTNULL>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>BOOKINGUUID</FIELDNAME>
+*                ^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#BOOKINGUUID.
+*                            kind Field
+*                            display_name BOOKINGUUID
+*                            documentation
+*                            > ```abap
+*                            > /DMO/D_BOOK_CD-BOOKINGUUID TYPE sysuuid_x16
+*                            > ```
+      <KEYFLAG>X</KEYFLAG>
+      <ROLLNAME>SYSUUID_X16</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <NOTNULL>X</NOTNULL>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>TRAVELUUID</FIELDNAME>
+*                ^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#TRAVELUUID.
+*                           kind Field
+*                           display_name TRAVELUUID
+*                           documentation
+*                           > ```abap
+*                           > /DMO/D_BOOK_CD-TRAVELUUID TYPE sysuuid_x16
+*                           > ```
+      <ROLLNAME>SYSUUID_X16</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>BOOKINGID</FIELDNAME>
+*                ^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#BOOKINGID.
+*                          kind Field
+*                          display_name BOOKINGID
+*                          documentation
+*                          > ```abap
+*                          > /DMO/D_BOOK_CD-BOOKINGID TYPE /dmo/booking_id
+*                          > ```
+      <ROLLNAME>/DMO/BOOKING_ID</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>BOOKINGDATE</FIELDNAME>
+*                ^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#BOOKINGDATE.
+*                            kind Field
+*                            display_name BOOKINGDATE
+*                            documentation
+*                            > ```abap
+*                            > /DMO/D_BOOK_CD-BOOKINGDATE TYPE /dmo/booking_date
+*                            > ```
+      <ROLLNAME>/DMO/BOOKING_DATE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <SHLPORIGIN>T</SHLPORIGIN>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>FLIGHTDATE</FIELDNAME>
+*                ^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#FLIGHTDATE.
+*                           kind Field
+*                           display_name FLIGHTDATE
+*                           documentation
+*                           > ```abap
+*                           > /DMO/D_BOOK_CD-FLIGHTDATE TYPE /dmo/flight_date
+*                           > ```
+      <ROLLNAME>/DMO/FLIGHT_DATE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <SHLPORIGIN>T</SHLPORIGIN>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>FLIGHTPRICE</FIELDNAME>
+*                ^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#FLIGHTPRICE.
+*                            kind Field
+*                            display_name FLIGHTPRICE
+*                            documentation
+*                            > ```abap
+*                            > /DMO/D_BOOK_CD-FLIGHTPRICE TYPE /dmo/flight_price
+*                            > ```
+      <ROLLNAME>/DMO/FLIGHT_PRICE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <REFTABLE>/DMO/D_BOOK_CD</REFTABLE>
+      <REFFIELD>CURRENCYCODE</REFFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>CURRENCYCODE</FIELDNAME>
+*                ^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#CURRENCYCODE.
+*                             kind Field
+*                             display_name CURRENCYCODE
+*                             documentation
+*                             > ```abap
+*                             > /DMO/D_BOOK_CD-CURRENCYCODE TYPE /dmo/currency_code
+*                             > ```
+      <ROLLNAME>/DMO/CURRENCY_CODE</ROLLNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <COMPTYPE>E</COMPTYPE>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>.INCLUDE</FIELDNAME>
+      <ADMINFIELD>0</ADMINFIELD>
+      <PRECFIELD>SYCH_BDL_DRAFT_ADMIN_INC</PRECFIELD>
+      <MASK>      S</MASK>
+      <DDTEXT>Standard Include for Draft Administration (BDL Syntax Check)</DDTEXT>
+      <COMPTYPE>S</COMPTYPE>
+      <GROUPNAME>%ADMIN</GROUPNAME>
+     </DD03P>
+    </DD03P_TABLE>
+   </asx:values>
+  </asx:abap>
+ </abapGit>
+ 

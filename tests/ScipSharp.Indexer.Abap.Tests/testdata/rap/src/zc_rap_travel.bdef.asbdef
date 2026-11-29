@@ -1,0 +1,17 @@
+projection;
+strict ( 2 );
+
+define behavior for ZC_RAP_Travel alias Travel
+{
+  use create;
+  use update;
+  use delete;
+  use action acceptTravel;
+  use association _Booking { create; }
+}
+
+define behavior for ZC_RAP_Booking alias Booking
+{
+  use update;
+  use association _Travel;
+}

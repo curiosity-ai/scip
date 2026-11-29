@@ -1,0 +1,97 @@
+[
+ {
+  "name": "minimal managed",
+  "bdef": "managed implementation in class zbp_travel unique;\ndefine behavior for ZI_Travel\n{\n}",
+  "valid": true
+ },
+ {
+  "name": "unmanaged with comments",
+  "bdef": "unmanaged implementation in class /cc4a/bp_test unique;\nstrict ( 2 );\n\ndefine behavior for /CC4A/TEST_RAP_UNAMANAGED //alias <alias_name>\n//late numbering\nlock master\nauthorization master ( instance )\n//etag master <field_name>\n{\n  create;\n  update;\n  delete;\n}",
+  "valid": true
+ },
+ {
+  "name": "managed with draft",
+  "bdef": "managed implementation in class /dmo/fsa_bp_r_roottp unique;\nstrict ( 2 );\nwith draft;\n\ndefine behavior for /DMO/FSA_R_RootTP alias Root\npersistent table /dmo/fsa_root_a\ndraft table /dmo/fsa_root_d\nlock master\ntotal etag LastChangedAt\nauthorization master ( instance )\netag master LocalLastChangedAt\n{\n  create { default function GetDefaultsForCreate; }\n  update (features : instance);\n  delete (features : instance);\n\n  draft determine action Prepare { validation validateTimezone; validation Child ~ validatePercentage; }\n  draft action Edit;\n  draft action Activate optimized;\n  draft action Discard;\n  draft action Resume;\n\n  field ( readonly, numbering : managed ) ID;\n  field ( mandatory : create, readonly : update ) StringProperty;\n\n  internal action calcTotalPieces;\n  action ( features : instance ) overwriteTimezone deep parameter /DMO/FSA_D_OverwriteTimezoneP;\n  factory action (features : instance) copyInstance [1];\n  action ( features : instance ) changeProgress parameter /DMO/FSA_D_ChangeProgressP result [1] $self;\n\n  determination setTime on modify { field SAPTimezone, Timestamp; }\n  validation validateValidTo on save { create; update; field ValidTo; }\n  determine action updateTimes { determination ( always ) updateTimesChildCreated; }\n\n  association _Child { create { default function GetDefaultsForChild external 'GetDefaultsForCreateByAssociation'; } with draft; }\n\n  side effects {\n    field IntegerValue affects field ProgressIntegerValue, field RadialIntegerValue;\n    field ChildPieces affects field _Root.TotalPieces;\n    action resetTimesChildCreated affects field TimesChildCreated, permissions ( action resetTimesChildCreated );\n    determine action validateDate executed on field ValidTo affects messages;\n    $self affects permissions ( update _Child );\n  }\n\n  mapping for /dmo/fsa_root_a corresponding {\n    ContactID = contact_id;\n    CreatedAt = created_at;\n  }\n}\n\ndefine behavior for /DMO/FSA_R_ChildTP alias Child\npersistent table /dmo/fsa_child_a\ndraft table /dmo/fsa_child_d\nlock dependent by _Root\nauthorization dependent by _Root\n{\n  update;\n  delete;\n  association _Root { with draft; }\n}",
+  "valid": true
+ },
+ {
+  "name": "projection",
+  "bdef": "projection implementation in class ZBP_ACB_C_LABEL_S unique;\nstrict;\nuse draft;\nuse side effects;\n\ndefine behavior for ZACB_C_Label_S alias LabelAll\nuse etag\n{\n  use create;\n  use update( augment );\n  use action Edit;\n  use action Activate as ActivateIt external 'activate';\n  use association _Label { create ( augment ); with draft; }\n}",
+  "valid": true
+ },
+ {
+  "name": "abstract with hierarchy",
+  "bdef": "abstract;\nstrict ( 2 );\nwith hierarchy;\n\ndefine behavior for ZD_ORDER alias Order with control\n{\n  association _Items with hierarchy;\n}\n\ndefine behavior for ZD_ITEM alias Item with control\n{\n}",
+  "valid": true
+ },
+ {
+  "name": "interface",
+  "bdef": "interface;\nuse draft;\n\ndefine behavior for ZI_TRAVEL_INT alias Travel\n{\n  use create;\n  use action accept;\n  use function getStatus result entity ZI_STATUS;\n  use event orderCreated deep parameter ZD_EVENT;\n  use association _Booking { create; with draft; }\n}",
+  "valid": true
+ },
+ {
+  "name": "extension",
+  "bdef": "extension using interface zi_travel_int implementation in class zbp_x_travel unique;\n\nextend behavior for Travel\n{\n  extend draft determine action Prepare { validation zz_validateField; }\n  validation zz_validateField on save { field zz_field; }\n}",
+  "valid": true
+ },
+ {
+  "name": "authorization contexts",
+  "bdef": "managed implementation in class zbp_travel unique;\nstrict ( 2 );\nwith privileged mode disabling NoCheckWhenPrivileged;\n\ndefine authorization context NoCheckWhenPrivileged\n{\n  'S_TABU_NAM';\n}\n\ndefine own authorization context by privileged mode;\n\ndefine behavior for ZI_Travel alias Travel\nlock master\nauthorization master ( global, instance )\n{\n}",
+  "valid": true
+ },
+ {
+  "name": "events and changedocuments",
+  "bdef": "managed with additional save implementation in class zbp_travel unique;\nstrict ( 2 );\nauxiliary class zcl_travel_aux;\n\ndefine behavior for ZI_Travel alias Travel\npersistent table ztravel\nlock master\nauthorization master ( global )\nchangedocuments master utc ( ZTRAVEL_CD )\n{\n  event StatusUpdated for side effects;\n  event TravelCreated parameter ZD_TRAVEL_EVENT;\n  changedocuments ( create : data, update : data, delete : key );\n  define pure key AlternativeKey { id; }\n  key ( AlternativeKey ) function GetByAltKey;\n  save ( finalize ) action save_finalize;\n  side effects {\n    event StatusUpdated affects field ( Status, Notes ), permissions ( action Edit, update, delete );\n    field Description affects field *, field _Item.*;\n  }\n}",
+  "valid": true
+ },
+ {
+  "name": "pragmas",
+  "bdef": "managed implementation in class zbp_travel unique;\ndefine behavior for ZI_Travel alias Travel ##UNMAPPED_FIELD[SingletonID]\nlock master\n{\n  validation validateUser on save ##NOT_ASSIGNED_TO_DETACT { field UserId; create; }\n}",
+  "valid": true
+ },
+ {
+  "name": "old syntax",
+  "bdef": "implementation unmanaged;\ndefine behavior for /DMO/I_Travel_U alias travel\nimplementation in class /dmo/bp_travel_u unique\netag LastChangedAt\nlock master\n{\n  field ( read only ) TravelID;\n  create;\n}",
+  "valid": true
+ },
+ {
+  "name": "cross BO association and hierarchy",
+  "bdef": "managed implementation in class zbp_agency unique;\nstrict ( 2 );\nwith draft;\nwith cross associations;\n\ndefine behavior for ZR_Agency alias Agency\npersistent table zagency\ndraft table zagency_d\nlock master\ntotal etag LastChangedAt\nauthorization master ( instance )\n{\n  association _Travel using ZR_TRAVEL \\_Agency { create; with draft; }\n  association _Manager { with draft; link action linkManager; unlink action unlinkManager; }\n\n  instance hierarchy ZI_EmployeeHN\n  {\n    managed reorder action changeNextSibling;\n    field ( hierarchy-index ) SiblingOrderNumber;\n    ascending association _Manager;\n    descending association _Employee { with cascading delete; }\n  }\n}",
+  "valid": true
+ },
+ {
+  "name": "not a behavior definition",
+  "bdef": "THIS IS NOT A BEHAVIOR DEFINITION ??? {{{",
+  "valid": false
+ },
+ {
+  "name": "empty",
+  "bdef": "",
+  "valid": false
+ },
+ {
+  "name": "missing semicolon after implementation type",
+  "bdef": "managed implementation in class zbp_travel unique\ndefine behavior for ZI_Travel\n{\n}",
+  "valid": false
+ },
+ {
+  "name": "missing body",
+  "bdef": "managed implementation in class zbp_travel unique;\ndefine behavior for ZI_Travel\nlock master",
+  "valid": false
+ },
+ {
+  "name": "unbalanced braces",
+  "bdef": "managed implementation in class zbp_travel unique;\ndefine behavior for ZI_Travel\n{\n  create;\n",
+  "valid": false
+ },
+ {
+  "name": "missing semicolon in body",
+  "bdef": "managed implementation in class zbp_travel unique;\ndefine behavior for ZI_Travel\n{\n  create\n  update;\n}",
+  "valid": false
+ },
+ {
+  "name": "unknown body statement",
+  "bdef": "managed implementation in class zbp_travel unique;\ndefine behavior for ZI_Travel\n{\n  foo bar;\n}",
+  "valid": false
+ }
+]

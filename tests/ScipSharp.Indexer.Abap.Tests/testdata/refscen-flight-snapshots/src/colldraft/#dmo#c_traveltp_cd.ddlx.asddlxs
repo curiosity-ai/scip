@@ -1,0 +1,67 @@
+ @Metadata.layer: #CORE
+ 
+ @UI.headerInfo: { typeName: 'Travel',
+                   typeNamePlural: 'Travels',
+                   title: { type: #STANDARD, value: 'TravelId' } }
+*                                                    ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#TRAVELID.
+ 
+ @UI.presentationVariant: [ { sortOrder: [ { by: 'TravelId', direction: #DESC } ],
+                              visualizations: [ { type: #AS_LINEITEM } ] } ]
+ 
+ annotate entity /DMO/C_TravelTP_CD
+*                ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#
+   with
+ 
+ {
+   @UI.facet: [ { id: 'Travel',
+                  purpose: #STANDARD,
+                  type: #IDENTIFICATION_REFERENCE,
+                  label: 'Travel',
+                  position: 10 },
+                { id: 'Booking',
+                  purpose: #STANDARD,
+                  type: #LINEITEM_REFERENCE,
+                  label: 'Booking',
+                  position: 20,
+                  targetElement: '_Booking' } ]
+*                                 ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#_BOOKING.
+   @UI.hidden: true
+   TravelUuid;
+*  ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#TRAVELUUID.
+ 
+   @UI.identification: [ { position: 10, label: 'Travel ID' } ]
+   @UI.lineItem: [ { position: 10, importance: #HIGH } ]
+   @UI.selectionField: [ { position: 10 } ]
+   TravelId;
+*  ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#TRAVELID.
+ 
+   @UI.identification: [ { position: 20 } ]
+   @UI.lineItem: [ { position: 20, importance: #MEDIUM } ]
+   BeginDate;
+*  ^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#BEGINDATE.
+ 
+   @UI.identification: [ { position: 30 } ]
+   @UI.lineItem: [ { position: 30, importance: #MEDIUM } ]
+   EndDate;
+*  ^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#ENDDATE.
+ 
+   @UI.identification: [ { position: 40 } ]
+   @UI.lineItem: [ { position: 40, importance: #MEDIUM } ]
+   BookingFee;
+*  ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#BOOKINGFEE.
+ 
+   @UI.identification: [ { position: 50 } ]
+   @UI.lineItem: [ { position: 50, importance: #MEDIUM } ]
+   Description;
+*  ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#DESCRIPTION.
+ 
+   @UI.identification: [ { position: 60 } ]
+   @UI.lineItem: [ { position: 60, importance: #HIGH } ]
+   @UI.textArrangement: #TEXT_ONLY
+   OverallStatus;
+*  ^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#OVERALLSTATUS.
+ 
+   @UI.hidden: true
+   LocalLastChangedAt;
+*  ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#LOCALLASTCHANGEDAT.
+ }

@@ -1,0 +1,21 @@
+ @EndUserText.label: 'Mapping role for /DMO/R_BookingTP_CD'
+ @MappingRole: true
+ define role /DMO/R_BookingTP_CD {
+*            ^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . DCLS/`/DMO/R_BOOKINGTP_CD`#
+*                                kind Object
+*                                display_name /DMO/R_BookingTP_CD
+*                                documentation
+*                                > ```cds
+*                                > define role /DMO/R_BookingTP_CD
+*                                > ```
+*                                documentation
+*                                > Mapping role for /DMO/R_BookingTP_CD
+   grant
+     select
+       on
+         /DMO/R_BookingTP_CD
+*        ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#
+           where
+             true;
+             
+ }

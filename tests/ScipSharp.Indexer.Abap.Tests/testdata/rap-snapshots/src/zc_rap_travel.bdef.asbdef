@@ -1,0 +1,32 @@
+ projection;
+ strict ( 2 );
+ 
+ define behavior for ZC_RAP_Travel alias Travel
+*                    ^^^^^^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#
+*                                        ^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#
+ {
+   use create;
+   use update;
+   use delete;
+   use action acceptTravel;
+*             ^^^^^^^^^^^^ definition scip-abap abap rap . ZC_RAP_TRAVEL#ACCEPTTRAVEL().
+*                          kind Method
+*                          display_name acceptTravel
+*                          documentation
+*                          > ```bdef
+*                          > use action acceptTravel;
+*                          > ```
+*                          relationship scip-abap abap rap . ZI_RAP_TRAVEL#ACCEPTTRAVEL(). implementation reference
+   use association _Booking { create; }
+*                  ^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#_BOOKING.
+ }
+ 
+ define behavior for ZC_RAP_Booking alias Booking
+*                    ^^^^^^^^^^^^^^ reference scip-abap abap rap . ZC_RAP_BOOKING#
+*                                         ^^^^^^^ reference scip-abap abap rap . ZC_RAP_BOOKING#
+ {
+   use update;
+   use association _Travel;
+*                  ^^^^^^^ reference scip-abap abap rap . ZC_RAP_BOOKING#_TRAVEL.
+ }
+ 

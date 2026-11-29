@@ -1,0 +1,103 @@
+ @Metadata.layer: #CUSTOMER
+ @UI: {
+   headerInfo: {
+     typeName: 'Travel',
+     typeNamePlural: 'Travels',
+     imageUrl: 'Attachment',  //case-sensitive 
+     description: { type: #STANDARD, value: 'TravelID' } //case-sensitive
+*                                            ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#TRAVELID.
+   }
+ }
+ annotate view ZRAP100_C_TRAVELTP_SOL with
+*              ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#
+ {
+   @UI.facet: [ {
+     id: 'idIdentification',
+     type: #IDENTIFICATION_REFERENCE,
+     label: 'Travel',
+     position: 10
+   } ]
+   
+   @UI: {
+         lineItem:       [ { position: 10, importance: #HIGH } ],
+         identification: [ { position: 10 } ],
+         selectionField: [ { position: 10 } ]
+   }       
+   TravelID;
+*  ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#TRAVELID.
+ 
+   @UI: {
+         lineItem:       [ { position: 20, importance: #HIGH } ],
+         identification: [ { position: 20 } ],
+         selectionField: [ { position: 20 } ]
+   }       
+   AgencyID;
+*  ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#AGENCYID.
+ 
+   @UI: {
+         lineItem:       [ { position: 30, importance: #HIGH } ],
+         identification: [ { position: 30 } ],
+         selectionField: [ { position: 30 } ]
+   }      
+   CustomerID;
+*  ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#CUSTOMERID.
+ 
+   @UI: {
+         lineItem:       [ { position: 40, importance: #MEDIUM } ],
+         identification: [ { position: 40 } ]
+   }      
+   BeginDate;
+*  ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#BEGINDATE.
+ 
+   @UI: {
+         lineItem:       [ { position: 50, importance: #MEDIUM } ],
+         identification: [ { position: 50 } ]
+   }    
+   EndDate;
+*  ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ENDDATE.
+ 
+   @UI.identification: [ { position: 60 } ]
+   BookingFee;
+*  ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#BOOKINGFEE.
+ 
+   @UI.identification: [ { position: 70 } ]
+   TotalPrice;
+*  ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#TOTALPRICE.
+ 
+   @UI.identification: [ { position: 90 } ]
+   Description;
+*  ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#DESCRIPTION.
+ 
+   @UI: {
+   lineItem:       [ { position: 100, importance: #HIGH }                          
+                     ,{ type: #FOR_ACTION, dataAction: 'copyTravel', label: 'Copy Travel' } 
+                     ,{ type: #FOR_ACTION, dataAction: 'acceptTravel', label: 'Accept Travel' }
+                     ,{ type: #FOR_ACTION, dataAction: 'rejectTravel', label: 'Reject Travel' }
+        ],
+   identification: [ { position: 100 }                          
+                    ,{ type: #FOR_ACTION, dataAction: 'deductDiscount', label: 'Deduct Discount' } 
+                    ,{ type: #FOR_ACTION, dataAction: 'acceptTravel', label: 'Accept Travel' }
+                    ,{ type: #FOR_ACTION, dataAction: 'rejectTravel', label: 'Reject Travel' }
+        ],
+     textArrangement: #TEXT_ONLY
+   }
+ 
+   OverallStatus;
+*  ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#OVERALLSTATUS.
+ 
+   @UI.identification: [ { position: 110 } ]
+   Attachment;
+*  ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ATTACHMENT.
+ 
+   @UI.hidden: true
+   MimeType;
+*  ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#MIMETYPE.
+ 
+   @UI.hidden: true
+   FileName;
+*  ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#FILENAME.
+ 
+   @UI.hidden: true
+   LocalLastChangedAt;
+*  ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#LOCALLASTCHANGEDAT.
+ }

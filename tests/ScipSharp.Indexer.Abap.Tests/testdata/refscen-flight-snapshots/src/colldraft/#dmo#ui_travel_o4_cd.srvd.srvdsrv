@@ -1,0 +1,34 @@
+ @EndUserText.label: 'Travel Entity'
+ @ObjectModel.leadingEntity.name: '/DMO/C_TravelTP_CD'
+*                                  ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#
+ define service /DMO/UI_Travel_O4_CD {
+*               ^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . SRVD/`/DMO/UI_TRAVEL_O4_CD`#
+*                                    kind Interface
+*                                    display_name /DMO/UI_Travel_O4_CD
+*                                    documentation
+*                                    > ```cds
+*                                    > define service /DMO/UI_Travel_O4_CD
+*                                    > ```
+*                                    documentation
+*                                    > Travel Entity
+   expose /DMO/C_TravelTP_CD  as Travel;
+*         ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#
+*                                ^^^^^^ definition scip-abap abap refscen-flight . SRVD/`/DMO/UI_TRAVEL_O4_CD`#TRAVEL.
+*                                       kind Property
+*                                       display_name Travel
+*                                       documentation
+*                                       > ```cds
+*                                       > expose /DMO/C_TravelTP_CD as Travel
+*                                       > ```
+*                                       relationship scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`# type_definition
+   expose /DMO/C_BookingTP_CD as Booking;
+*         ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_BOOKINGTP_CD`#
+*                                ^^^^^^^ definition scip-abap abap refscen-flight . SRVD/`/DMO/UI_TRAVEL_O4_CD`#BOOKING.
+*                                        kind Property
+*                                        display_name Booking
+*                                        documentation
+*                                        > ```cds
+*                                        > expose /DMO/C_BookingTP_CD as Booking
+*                                        > ```
+*                                        relationship scip-abap abap refscen-flight . `/DMO/C_BOOKINGTP_CD`# type_definition
+ }

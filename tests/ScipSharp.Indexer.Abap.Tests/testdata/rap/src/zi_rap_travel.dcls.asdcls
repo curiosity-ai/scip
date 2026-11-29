@@ -1,0 +1,8 @@
+@EndUserText.label: 'Access to travels'
+@MappingRole: true
+define role ZI_RAP_TRAVEL_ROLE {
+  grant select on ZI_RAP_Travel
+    where ( AgencyID ) = aspect pfcg_auth( ZRAP_AGNCY, ZAGENCY, ACTVT = '03' )
+      and _Agency.Name is not initial
+      and OverallStatus <> 'X';
+}

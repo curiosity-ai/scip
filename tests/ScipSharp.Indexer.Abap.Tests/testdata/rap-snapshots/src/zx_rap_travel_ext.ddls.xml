@@ -1,0 +1,23 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <abapGit version="v1.0.0" serializer="LCL_OBJECT_DDLS" serializer_version="v1.0.0">
+  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+   <asx:values>
+    <DDLS>
+     <DDLNAME>ZX_RAP_TRAVEL_EXT</DDLNAME>
+*             ^^^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZX_RAP_TRAVEL_EXT#
+*                               kind Extension
+*                               display_name ZX_RAP_TRAVEL_EXT
+*                               documentation
+*                               > ```cds
+*                               > DDLS ZX_RAP_TRAVEL_EXT
+*                               > ```
+*                               documentation
+*                               > Travel extension
+     <DDLANGUAGE>E</DDLANGUAGE>
+     <DDTEXT>Travel extension</DDTEXT>
+     <SOURCE_TYPE>E</SOURCE_TYPE>
+    </DDLS>
+   </asx:values>
+  </asx:abap>
+ </abapGit>
+ 

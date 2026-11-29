@@ -1,0 +1,95 @@
+ projection;
+ strict ( 2 );
+ use draft;
+ define behavior for ZRAP100_C_TRAVELTP_SOL alias Travel
+*                    ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#
+*                                                 ^^^^^^ reference scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#
+ use etag
+ 
+ {
+   use create;
+   use update;
+   use delete;
+ 
+   use action Edit;
+*             ^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#EDIT().
+*                  kind Method
+*                  display_name Edit
+*                  documentation
+*                  > ```bdef
+*                  > use action Edit;
+*                  > ```
+*                  relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#EDIT(). implementation reference
+   use action Activate;
+*             ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ACTIVATE().
+*                      kind Method
+*                      display_name Activate
+*                      documentation
+*                      > ```bdef
+*                      > use action Activate;
+*                      > ```
+*                      relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACTIVATE(). implementation reference
+   use action Discard;
+*             ^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#DISCARD().
+*                     kind Method
+*                     display_name Discard
+*                     documentation
+*                     > ```bdef
+*                     > use action Discard;
+*                     > ```
+*                     relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DISCARD(). implementation reference
+   use action Resume;
+*             ^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#RESUME().
+*                    kind Method
+*                    display_name Resume
+*                    documentation
+*                    > ```bdef
+*                    > use action Resume;
+*                    > ```
+*                    relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#RESUME(). implementation reference
+   use action Prepare;
+*             ^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#PREPARE().
+*                     kind Method
+*                     display_name Prepare
+*                     documentation
+*                     > ```bdef
+*                     > use action Prepare;
+*                     > ```
+*                     relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#PREPARE(). implementation reference
+   use action deductDiscount;
+*             ^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#DEDUCTDISCOUNT().
+*                            kind Method
+*                            display_name deductDiscount
+*                            documentation
+*                            > ```bdef
+*                            > use action deductDiscount;
+*                            > ```
+*                            relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DEDUCTDISCOUNT(). implementation reference
+   use action copyTravel;
+*             ^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#COPYTRAVEL().
+*                        kind Method
+*                        display_name copyTravel
+*                        documentation
+*                        > ```bdef
+*                        > use action copyTravel;
+*                        > ```
+*                        relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#COPYTRAVEL(). implementation reference
+   use action acceptTravel;
+*             ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ACCEPTTRAVEL().
+*                          kind Method
+*                          display_name acceptTravel
+*                          documentation
+*                          > ```bdef
+*                          > use action acceptTravel;
+*                          > ```
+*                          relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACCEPTTRAVEL(). implementation reference
+   use action rejectTravel;
+*             ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#REJECTTRAVEL().
+*                          kind Method
+*                          display_name rejectTravel
+*                          documentation
+*                          > ```bdef
+*                          > use action rejectTravel;
+*                          > ```
+*                          relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#REJECTTRAVEL(). implementation reference
+  }

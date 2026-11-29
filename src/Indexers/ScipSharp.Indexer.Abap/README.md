@@ -8,7 +8,10 @@ scip index abap --project-root <dir> --output index.scip [--release=v740sp08] [-
 ```
 
 The folder holds abapGit files: `zcl_foo.clas.abap`, `zcl_foo.clas.locals_imp.abap`, `zif_bar.intf.abap`,
-`zprog.prog.abap`, `zfg.fugr.*.abap` and their `.xml` files, plus dictionary objects (`ztable.tabl.xml`, `zdtel.dtel.xml`, …).
+`zprog.prog.abap`, `zfg.fugr.*.abap` and their `.xml` files, plus dictionary objects (`ztable.tabl.xml`, `zdtel.dtel.xml`, …)
+and the CDS and RAP sources: data definitions (`zi_travel.ddls.asddls`), metadata extensions (`.ddlx.asddlxs`), access
+controls (`.dcls.asdcls`), behavior definitions (`.bdef.asbdef`), service definitions (`.srvd.srvdsrv`) and bindings
+(`.srvb.xml`).
 If the root has an `abaplint.json`, its syntax settings (release, error namespace, …) are used.
 
 ## How it works
@@ -18,7 +21,10 @@ If the root has an `abaplint.json`, its syntax settings (release, error namespac
 | Lexer, statement parser (all 317 statements, macros), structures, file information | `Language/Lexer`, `Language/Statements`, `Language/Structures`, `Language/FileInformation` |
 | Objects and their abapGit XML readers (CLAS, INTF, PROG, FUGR, TYPE, TABL, DTEL, DOMA, TTYP, VIEW, …), registry, DDIC | `Language/Objects`, `Language/Registry.cs`, `Language/DDIC.cs` |
 | Syntax check: types, scopes, declarations and resolved references | `Language/Syntax`, `Language/Types` |
+| CDS lexer and parser (view entities, views, projections, abstract/custom/external/table entities, table functions, hierarchies, extensions, annotations), CDS types | `Language/Cds`, `Language/Objects/DataDefinition.cs`, `CDSMetadataExtension.cs` |
+| BDEF parser | `Language/Bdef`, `Language/Objects/BehaviorDefinition.cs` |
 | SCIP emission | `AbapProjectIndexer.cs`, `AbapSymbols.cs`, `AbapIndexer.cs` |
+| CDS and RAP: what the sources declare and reference, readers for DCLS, SRVD and SRVB (no abaplint counterpart) | `Rap/` |
 
 The `Language/` folder is a C# port of the abaplint core (`packages/core` of https://github.com/abaplint/abaplint, MIT;
 see `THIRD-PARTY-NOTICES.md`). It was verified to match `@abaplint/core` 2.120.80 in tokens, statements, structures and
@@ -36,11 +42,45 @@ The indexer:
 4. adds what the syntax check resolves without recording a reference: `CALL FUNCTION 'NAME'`, `INCLUDE`, `SUBMIT`,
    `CLASS … IMPLEMENTATION`, and dictionary types and tables (`TYPE ztable`, `FROM ztable`);
 5. adds hover text (the declaring statement and its ABAP Doc `"!` comment) and relationships (super class,
-   implemented interfaces, redefined methods).
+   implemented interfaces, redefined methods);
+6. indexes the CDS and RAP sources and the ABAP that uses them, see below.
+
+## CDS and RAP
+
+The CDS parser is the one of abaplint (ported from @abaplint/core 2.120.126, its 347 parser and 19 BDEF parser test cases
+pass), so a data definition parses exactly when abaplint parses it. Its elements give the entity a structure type for the
+syntax check (`DATA ls TYPE zi_travel`, `zi_travel-travelid`, `SELECT FROM zi_travel`), with the types of the selected
+table fields, data elements, parameters and session variables, as abaplint does. Not in abaplint: the elements of a
+projection take the types of the entity projected (abaplint leaves them void), an entity that selects from itself is void
+instead of recursing, and the RAP framework super classes of behavior pools (`cl_abap_behavior_handler`,
+`cl_abap_behavior_saver`) do not stop the syntax check of the handler classes.
+
+| Source | Definitions | References |
+|---|---|---|
+| DDLS `define [root] view entity`, `define view` (SQL view name), projections, abstract/custom/external/table entities, table functions, hierarchies | the entity, its elements (keys, aliases, virtual and typed elements), parameters, associations and compositions | data sources and join partners (tables, views, entities), association targets, `redirected to`, the names in element paths (`Travel.travel_id`, `_Agency.Name`, `$projection.x`, `$parameters.p`), ON/WHERE/GROUP BY conditions, data element types, `implemented by method`, annotation values naming an element or an entity (`@Semantics.amount.currencyCode: 'CurrencyCode'`, `@ObjectModel.text.element`, `@Consumption.valueHelpDefinition: [{ entity: { name: 'X', element: 'Y' } }]`, …) |
+| DDLS `extend view [entity]`, `extend custom/abstract entity` | the added elements, as elements of the extended entity | the extended entity, as above |
+| DDLX `annotate entity X with { … }` | — | the entity, its elements, annotation values |
+| DCLS `define role R { grant select on X where …; }` | the role | the entity, the element paths in the conditions, `inheriting conditions from entity` |
+| BDEF `managed`/`unmanaged`/`projection`/`interface`/`abstract` | actions, functions, determinations, validations, determine actions and events of each entity (also `use action` of a projection) | `implementation in class`, the entities and their aliases, `persistent`/`draft table`, `lock`/`etag`/`authorization` fields and associations, `field ( … )` lists, triggers, `mapping for table { Element = field; }`, associations, action parameters and results, `validation x;` in determine actions, side effects |
+| SRVD `define service S { expose X as Y; }` | the service and its exposed names | the entities, `@ObjectModel.leadingEntity.name` |
+| SRVB (`.srvb.xml`) | the binding (hover: binding type, version, service definition) | the service definitions |
+| TABL (`.tabl.xml`) | the fields (`<FIELDNAME>`) | — |
+| ABAP | — | `READ`/`MODIFY ENTITIES OF X`, `ENTITY alias`, `EXECUTE action`, `BY \_assoc`, `FIELDS ( … )`, `COMMIT ENTITIES RESPONSE OF`, `SET LOCKS`, `GET PERMISSIONS`; derived types (`TYPE TABLE FOR CREATE x\_assoc`, `TYPE STRUCTURE FOR …`, aliases of the behavior definition), `FOR BEHAVIOR OF x`, handler methods (`FOR ACTION Travel~accept`, `FOR DETERMINE … FOR Travel~set`, `FOR CREATE Travel\_Booking`, …); the field names of ABAP SQL on tables and entities in the sources (`SELECT travelid FROM zi_travel`, `t~field`) |
+
+Relationships: an element that passes on an element of its source (a projection element, `travel_id as TravelID`)
+references it (`is_reference`); a handler method implements its action, determination or validation (`is_implementation`
+and `is_reference`); `use action` of a projection implements the base's action; an exposed name of a service has the
+entity as its type definition; a binding references its service definition.
+
+Hover text: the definition as written (```` ```cds ````/```` ```bdef ````), `@EndUserText.label`, and for elements the type the
+syntax check determines (`Type: c LENGTH 10`, with the data element when it is in the sources).
 
 ## Symbols
 
 `scip-abap abap <project-name> <project-version> <descriptors>`; names are upper-case because ABAP is case-insensitive.
+CDS and BDEF names are case-insensitive too, but written in mixed case: the symbols are upper-case (so that `zi_travel-travelid`
+in ABAP and `TravelID` in CDS meet), the display name keeps the spelling of the definition. Access controls, service
+definitions and bindings are qualified by their object type, as they are often named like the entity they are for.
 
 | ABAP | Descriptors |
 |---|---|
@@ -53,6 +93,13 @@ The indexer:
 | function group (its main program) | `SAPLZFG/`; global data `SAPLZFG/GT_X.` |
 | function module and its parameters | `Z_FM().`, `Z_FM().(IV_X)` (FM names are unique in a system) |
 | dictionary object | `ZTABLE#`, `ZDTEL#` |
+| table field | `ZTABLE#FIELD.` |
+| CDS entity (DDLS, also found by its SQL view name) | `ZI_TRAVEL#` |
+| element, association or composition of an entity | `ZI_TRAVEL#TRAVELID.`, `ZI_TRAVEL#_BOOKING.` |
+| parameter of an entity | `ZI_TRAVEL#(P_DATE)` |
+| action, function, determination, validation of a behavior definition | `ZI_TRAVEL#ACCEPTTRAVEL().` (on the entity it is defined for) |
+| event of a behavior definition | `ZI_TRAVEL#TRAVELCREATED.` |
+| access control role, service definition and its exposed names, service binding | `DCLS/ZI_TRAVEL_ROLE#`, `SRVD/ZUI_TRAVEL#`, `SRVD/ZUI_TRAVEL#TRAVEL.`, `SRVB/ZUI_TRAVEL_O4#` |
 | locals of methods, forms, function modules | `local N` |
 
 Names that are not declared in the sources (SAP standard classes, tables, types, function modules) are emitted as
@@ -61,7 +108,15 @@ external symbols in the empty package: `scip-abap abap . . CL_SALV_TABLE#`, `sci
 ## Known gaps
 
 - Components of structures (`ls_row-field`) are not linked: the syntax check records only the first name of a chain.
-- CDS views (DDLS) are not parsed (abaplint's CDS parser is not part of the port).
+- CDS: names in path filters (`_Assoc[ field = 'x' ]`) and in the parameters passed to a source are not linked; an
+  element selected from several sources without a prefix is linked only if a source in the sources has it, or the
+  view has a single source; annotation values are linked only for the keys listed above; elements of entities outside
+  the sources are external symbols (`scip-abap abap . . I_CURRENCY#CURRENCY.`).
+- RAP: the components of derived types and EML structures (`%tky`, `ls_travel-TravelID`, `VALUE #( TravelID = … )`)
+  are not linked (see the first gap); `FIELDS ( … )` after `BY \_assoc` uses the association's target only when it is in
+  the sources; actions added by `extend behavior for X` become members of `X`.
+- DCLS conditions and SRVD sources are read by hand-written readers (abaplint has no parser for them): unusual syntax
+  (`aspect` other than `pfcg_auth`/`user`, `replacing { … }`) is skipped.
 - Dynpros, GUI statuses, messages (`MESSAGE e001(zmsg)`) and text symbols are not linked.
 - Function-module parameters have no definition occurrence (they are declared in the XML).
 - Where the syntax check meets an error (an unknown `Z` object, say), it skips the rest of the enclosing block, as

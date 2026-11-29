@@ -1,0 +1,211 @@
+ managed implementation in class /dmo/bp_r_traveltp_cd unique;
+*                                ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`#
+ strict ( 2 );
+ with collaborative draft;
+ extensible;
+ 
+ define own authorization context
+ {
+   '/DMO/TR_CD';
+ }
+ 
+ define behavior for /DMO/R_TravelTP_CD alias Travel
+*                    ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#
+*                                             ^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#
+ persistent table /dmo/a_travel_cd
+*                 ^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#
+ extensible
+ draft table /dmo/d_travel_cd query /DMO/R_TravelDraft_CD
+*            ^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/D_TRAVEL_CD`#
+*                                   ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELDRAFT_CD`#
+ etag master LocalLastChangedAt
+*            ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LOCALLASTCHANGEDAT.
+ lock master total etag LastChangedAt
+*                       ^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LASTCHANGEDAT.
+ authorization master ( instance, global )
+ {
+   field ( readonly )
+   TravelUuid,
+*  ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#TRAVELUUID.
+   LocalCreatedBy,
+*  ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LOCALCREATEDBY.
+   LocalCreatedAt,
+*  ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LOCALCREATEDAT.
+   LocalLastChangedBy,
+*  ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LOCALLASTCHANGEDBY.
+   LocalLastChangedAt,
+*  ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LOCALLASTCHANGEDAT.
+   LastChangedAt;
+*  ^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LASTCHANGEDAT.
+ 
+   field ( numbering : managed )
+   TravelUuid;
+*  ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#TRAVELUUID.
+ 
+   field ( readonly : update, mandatory : create )
+   TravelId;
+*  ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#TRAVELID.
+ 
+   create;
+   update;
+   delete;
+ 
+   draft action Activate optimized;
+*               ^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#ACTIVATE().
+*                        kind Method
+*                        display_name Activate
+*                        documentation
+*                        > ```bdef
+*                        > draft action Activate optimized;
+*                        > ```
+   draft action Discard;
+*               ^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#DISCARD().
+*                       kind Method
+*                       display_name Discard
+*                       documentation
+*                       > ```bdef
+*                       > draft action Discard;
+*                       > ```
+   draft action Edit;
+*               ^^^^ definition scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#EDIT().
+*                    kind Method
+*                    display_name Edit
+*                    documentation
+*                    > ```bdef
+*                    > draft action Edit;
+*                    > ```
+   draft action Resume;
+*               ^^^^^^ definition scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#RESUME().
+*                      kind Method
+*                      display_name Resume
+*                      documentation
+*                      > ```bdef
+*                      > draft action Resume;
+*                      > ```
+   draft determine action Prepare;
+*                         ^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#PREPARE().
+*                                 kind Method
+*                                 display_name Prepare
+*                                 documentation
+*                                 > ```bdef
+*                                 > draft determine action Prepare;
+*                                 > ```
+   draft action Share;
+*               ^^^^^ definition scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#SHARE().
+*                     kind Method
+*                     display_name Share
+*                     documentation
+*                     > ```bdef
+*                     > draft action Share;
+*                     > ```
+ 
+   association _Booking { create; with draft; }
+*              ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#_BOOKING.
+ 
+   mapping for /dmo/a_travel_cd corresponding extensible
+*              ^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#
+     {
+       BeginDate          = begin_date;
+*      ^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#BEGINDATE.
+*                           ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#BEGIN_DATE.
+       BookingFee         = booking_fee;
+*      ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#BOOKINGFEE.
+*                           ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#BOOKING_FEE.
+       CurrencyCode       = currency_code;
+*      ^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#CURRENCYCODE.
+*                           ^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#CURRENCY_CODE.
+       Description        = description;
+*      ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#DESCRIPTION.
+*                           ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#DESCRIPTION.
+       EndDate            = end_date;
+*      ^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#ENDDATE.
+*                           ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#END_DATE.
+       LastChangedAt      = last_changed_at;
+*      ^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LASTCHANGEDAT.
+*                           ^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#LAST_CHANGED_AT.
+       LocalCreatedAt     = local_created_at;
+*      ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LOCALCREATEDAT.
+*                           ^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#LOCAL_CREATED_AT.
+       LocalCreatedBy     = local_created_by;
+*      ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LOCALCREATEDBY.
+*                           ^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#LOCAL_CREATED_BY.
+       LocalLastChangedAt = local_last_changed_at;
+*      ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LOCALLASTCHANGEDAT.
+*                           ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#LOCAL_LAST_CHANGED_AT.
+       LocalLastChangedBy = local_last_changed_by;
+*      ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#LOCALLASTCHANGEDBY.
+*                           ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#LOCAL_LAST_CHANGED_BY.
+       OverallStatus      = overall_status;
+*      ^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#OVERALLSTATUS.
+*                           ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#OVERALL_STATUS.
+       TravelId           = travel_id;
+*      ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#TRAVELID.
+*                           ^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#TRAVEL_ID.
+       TravelUUID         = travel_uuid;
+*      ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#TRAVELUUID.
+*                           ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#TRAVEL_UUID.
+     }
+ 
+ }
+ 
+ define behavior for /DMO/R_BookingTP_CD alias Booking
+*                    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#
+*                                              ^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#
+ persistent table /dmo/a_book_cd
+*                 ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#
+ extensible
+ draft table /dmo/d_book_cd
+*            ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/D_BOOK_CD`#
+ etag dependent by _Travel
+*                  ^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#_TRAVEL.
+ lock dependent by _Travel
+*                  ^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#_TRAVEL.
+ authorization dependent by _Travel
+*                           ^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#_TRAVEL.
+ {
+   field ( readonly )
+   BookingUuid,
+*  ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#BOOKINGUUID.
+   TravelUuid;
+*  ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#TRAVELUUID.
+ 
+   field ( numbering : managed )
+   BookingUuid;
+*  ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#BOOKINGUUID.
+ 
+   field ( readonly : update, mandatory : create )
+   BookingId;
+*  ^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#BOOKINGID.
+ 
+   update;
+   delete;
+ 
+   association _Travel { with draft; }
+*              ^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#_TRAVEL.
+ 
+   mapping for /dmo/a_book_cd corresponding extensible
+*              ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#
+     {
+       BookingDate  = booking_date;
+*      ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#BOOKINGDATE.
+*                     ^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#BOOKING_DATE.
+       BookingId    = booking_id;
+*      ^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#BOOKINGID.
+*                     ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#BOOKING_ID.
+       BookingUUID  = booking_uuid;
+*      ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#BOOKINGUUID.
+*                     ^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#BOOKING_UUID.
+       CurrencyCode = currency_code;
+*      ^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#CURRENCYCODE.
+*                     ^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#CURRENCY_CODE.
+       FlightDate   = flight_date;
+*      ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#FLIGHTDATE.
+*                     ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#FLIGHT_DATE.
+       FlightPrice  = flight_price;
+*      ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#FLIGHTPRICE.
+*                     ^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#FLIGHT_PRICE.
+       TravelUUID   = parent_uuid;
+*      ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_BOOKINGTP_CD`#TRAVELUUID.
+*                     ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#PARENT_UUID.
+     }
+ }
