@@ -105,6 +105,9 @@ public sealed class Cte(Ident name, List<Ident>? columns, Query? query, Stmt? dm
 
     /// <summary>A data-modifying CTE (PostgreSQL <c>WITH x AS (INSERT ... RETURNING ...)</c>).</summary>
     public Stmt? Dml { get; } = dml;
+
+    /// <summary>A ClickHouse scalar CTE (<c>WITH x AS (expr)</c>, <c>WITH expr AS x</c>): <see cref="Query"/> selects the value as <c>x</c>.</summary>
+    public bool Scalar { get; init; }
 }
 
 public abstract class Query
@@ -277,6 +280,9 @@ public sealed class CreateSchemaStmt(Ident name, bool isDatabase) : Stmt
     public bool IsDatabase { get; } = isDatabase;
 
     public List<Stmt> Elements { get; } = [];
+
+    /// <summary>The database of a qualified schema name: Snowflake <c>CREATE SCHEMA db.s</c>, BigQuery <c>`project.dataset`</c>.</summary>
+    public Ident? Database { get; init; }
 }
 
 /// <summary><c>USE db</c>, <c>SET search_path</c>, <c>ALTER SESSION SET CURRENT_SCHEMA</c>.</summary>
@@ -285,6 +291,9 @@ public sealed class SetSchemaStmt(List<Ident> schemas, bool isUse) : Stmt
     public List<Ident> Schemas { get; } = schemas;
 
     public bool IsUse { get; } = isUse;
+
+    /// <summary>The database (catalog) set together with the schema: <c>USE DATABASE d</c>, <c>USE d.s</c>, <c>USE CATALOG c</c>.</summary>
+    public Ident? Database { get; init; }
 }
 
 public enum ConstraintKind
@@ -368,6 +377,9 @@ public sealed class CreateViewStmt(QName name, bool materialized) : Stmt
     public List<Ident>? Columns { get; set; }
 
     public Query? Query { get; set; }
+
+    /// <summary>ClickHouse <c>CREATE MATERIALIZED VIEW mv TO target AS ...</c>: the table the view writes into.</summary>
+    public QName? Target { get; set; }
 }
 
 public sealed class CreateIndexStmt(Ident? name, QName? table) : Stmt

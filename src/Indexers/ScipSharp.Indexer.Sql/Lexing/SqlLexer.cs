@@ -17,6 +17,10 @@ public sealed class SqlLexer
     private readonly string _s;
     private readonly int _end;
     private readonly SqlDialect _d;
+
+    /// <summary>The family of <see cref="_d"/>: its client syntax (GO, /, DELIMITER, psql commands) applies.</summary>
+    private readonly SqlDialect _f;
+    private readonly DialectRules _r;
     private readonly List<Token> _tokens = [];
     private readonly List<Comment> _comments = [];
     private int _i;
@@ -29,6 +33,8 @@ public sealed class SqlLexer
         _i = start;
         _end = end;
         _d = dialect;
+        _f = dialect.Family();
+        _r = dialect.Rules();
         _atLineStart = start == 0 || text[start - 1] == '\n';
     }
 
@@ -84,21 +90,21 @@ public sealed class SqlLexer
         }
 
         var line = _s.AsSpan(_i, lineEnd - _i).TrimEnd();
-        if (_d == SqlDialect.TSql && IsGoLine(line))
+        if (_f == SqlDialect.TSql && IsGoLine(line))
         {
             Add(TokenKind.BatchSeparator, _i, _i + line.Length);
             _i = lineEnd;
             return true;
         }
 
-        if (_d == SqlDialect.PlSql && line is "/")
+        if (_f == SqlDialect.PlSql && line is "/")
         {
             Add(TokenKind.BatchSeparator, _i, _i + 1);
             _i = lineEnd;
             return true;
         }
 
-        if (_d is SqlDialect.MySql or SqlDialect.Ansi or SqlDialect.Sqlite && StartsWithWord(line, "DELIMITER"))
+        if (_f is SqlDialect.MySql or SqlDialect.Ansi or SqlDialect.Sqlite && StartsWithWord(line, "DELIMITER"))
         {
             var rest = line["DELIMITER".Length..].Trim();
             if (rest.Length > 0)
@@ -110,9 +116,21 @@ public sealed class SqlLexer
             }
         }
 
-        if ((_d == SqlDialect.Postgres && line.Length > 1 && line[0] == '\\' && char.IsLetter(line[1]))
-            || (_d == SqlDialect.PlSql && IsSqlPlusCommand(line)))
+        if ((_f == SqlDialect.Postgres && line.Length > 1 && line[0] == '\\' && char.IsLetter(line[1]))
+            || (_f == SqlDialect.PlSql && IsSqlPlusCommand(line))
+            || (_d == SqlDialect.Teradata && line.Length > 1 && line[0] == '.' && char.IsLetter(line[1]))
+            || (_d == SqlDialect.Snowflake && line.Length > 1 && line[0] == '!' && char.IsLetter(line[1])))
         {
+            // psql meta-commands, SQL*Plus commands, BTEQ .commands and SnowSQL !commands are client directives.
+            _comments.Add(new Comment(_i, lineEnd, line.ToString(), true));
+            _i = lineEnd;
+            return true;
+        }
+
+        if (_f == SqlDialect.Ansi && TerminatorDirective(line) is { } terminator)
+        {
+            // Db2 CLP "--#SET TERMINATOR @", Firebird/isql "SET TERM ^ ;": a custom statement terminator.
+            _delimiter = terminator == ";" ? null : terminator;
             _comments.Add(new Comment(_i, lineEnd, line.ToString(), true));
             _i = lineEnd;
             return true;
@@ -143,6 +161,39 @@ public sealed class SqlLexer
         }
 
         return true;
+    }
+
+    /// <summary>The terminator set by <c>--#SET TERMINATOR x</c> (Db2) or <c>SET TERM x ;</c> (Firebird).</summary>
+    private string? TerminatorDirective(ReadOnlySpan<char> line)
+    {
+        if (line.StartsWith("--#SET", StringComparison.OrdinalIgnoreCase))
+        {
+            var rest = line[6..].TrimStart();
+            if (rest.StartsWith("TERMINATOR", StringComparison.OrdinalIgnoreCase))
+            {
+                var t = rest[10..].Trim();
+                return t.Length is > 0 and <= 3 ? t.ToString() : null;
+            }
+
+            return null;
+        }
+
+        if (StartsWithWord(line, "SET") && line[3..].TrimStart() is var r && StartsWithWord(r, "TERM"))
+        {
+            var t = r[4..].Trim();
+            if (_delimiter is { } current && t.EndsWith(current, StringComparison.Ordinal))
+            {
+                t = t[..^current.Length].TrimEnd();
+            }
+            else if (t.EndsWith(';'))
+            {
+                t = t[..^1].TrimEnd();
+            }
+
+            return t.Length is > 0 and <= 3 ? t.ToString() : null;
+        }
+
+        return null;
     }
 
     private static bool StartsWithWord(ReadOnlySpan<char> line, string word) =>
@@ -188,10 +239,10 @@ public sealed class SqlLexer
         return word.Length > 0 && SqlPlusCommands.Contains(word) && (word is not ("DESC" or "PRINT" or "SHOW" or "COLUMN" or "BREAK") || line.Length > word.Length);
     }
 
-    private void Add(TokenKind kind, int start, int end, string? value = null)
+    private void Add(TokenKind kind, int start, int end, string? value = null, string? upper = null)
     {
         var text = _s[start..end];
-        _tokens.Add(new Token(kind, start, end, text, value ?? text));
+        _tokens.Add(new Token(kind, start, end, text, value ?? text, upper));
     }
 
     private void LexOne(char c)
@@ -213,9 +264,29 @@ public sealed class SqlLexer
             return;
         }
 
-        if (c == '#' && _d.HashComments())
+        if (c == '#' && _r.HashComments)
         {
             LineComment();
+            return;
+        }
+
+        if (c == '/' && Peek(1) == '/' && _r.SlashComments)
+        {
+            LineComment();
+            return;
+        }
+
+        if (c == '{' && _d == SqlDialect.Informix && Peek(1) is not ('{' or '%' or '#'))
+        {
+            // Informix { block comment }
+            var close = _s.IndexOf('}', _i, _end - _i);
+            _i = close < 0 ? _end : close + 1;
+            _comments.Add(new Comment(start, _i, _s[start.._i], false));
+            return;
+        }
+
+        if (c == '{' && _d == SqlDialect.ClickHouse && QueryParameter())
+        {
             return;
         }
 
@@ -232,15 +303,27 @@ public sealed class SqlLexer
             return;
         }
 
+        // BigQuery triple-quoted and raw/bytes strings (r'..', b"..", rb'''..''').
+        if (_r.TripleQuotedStrings && c is '\'' or '"' && Peek(1) == c && Peek(2) == c)
+        {
+            TripleQuotedString(start, raw: false);
+            return;
+        }
+
+        if (_r.RawStringPrefixes && c is 'r' or 'R' or 'b' or 'B' && TryPrefixedString(start))
+        {
+            return;
+        }
+
         // Strings with prefixes.
         if ((c is 'N' or 'n' or 'X' or 'x' or 'B' or 'b') && Peek(1) == '\'')
         {
             _i++;
-            QuotedString(start, '\'', c is 'X' or 'x' or 'B' or 'b' ? false : _d.BackslashEscapes());
+            QuotedString(start, '\'', c is 'X' or 'x' or 'B' or 'b' ? false : _r.BackslashEscapes);
             return;
         }
 
-        if ((c is 'E' or 'e') && Peek(1) == '\'' && _d is SqlDialect.Postgres or SqlDialect.Ansi)
+        if ((c is 'E' or 'e') && Peek(1) == '\'' && _f is SqlDialect.Postgres or SqlDialect.Ansi)
         {
             _i++;
             QuotedString(start, '\'', backslash: true);
@@ -262,13 +345,13 @@ public sealed class SqlLexer
             return;
         }
 
-        if ((c is 'Q' or 'q') && Peek(1) == '\'' && _d == SqlDialect.PlSql && Peek(2) != '\0')
+        if ((c is 'Q' or 'q') && Peek(1) == '\'' && _f == SqlDialect.PlSql && Peek(2) != '\0')
         {
             OracleQString(start);
             return;
         }
 
-        if ((c is 'N' or 'n') && (Peek(1) is 'Q' or 'q') && Peek(2) == '\'' && _d == SqlDialect.PlSql)
+        if ((c is 'N' or 'n') && (Peek(1) is 'Q' or 'q') && Peek(2) == '\'' && _f == SqlDialect.PlSql)
         {
             _i++;
             OracleQString(start);
@@ -277,13 +360,13 @@ public sealed class SqlLexer
 
         if (c == '\'')
         {
-            QuotedString(start, '\'', _d.BackslashEscapes());
+            QuotedString(start, '\'', _r.BackslashEscapes);
             return;
         }
 
         if (c == '"')
         {
-            if (_d.DoubleQuotedStrings())
+            if (_r.DoubleQuotedStrings)
             {
                 QuotedString(start, '"', backslash: true);
             }
@@ -298,17 +381,64 @@ public sealed class SqlLexer
         if (c == '`')
         {
             QuotedIdentifier(start, '`', '`');
+            if (_r.DottedBacktickNames)
+            {
+                SplitDottedBacktick();
+            }
+
             return;
         }
 
-        if (c == '[' && _d.BracketIdentifiers())
+        if (c == '[' && _r.BracketIdentifiers)
         {
             QuotedIdentifier(start, '[', ']');
             return;
         }
 
-        if (c == '$' && _d.DollarQuotes() && TryDollarQuote())
+        if (c == '$' && _r.DollarQuotes && TryDollarQuote())
         {
+            return;
+        }
+
+        if (c == '$' && Peek(1) == '{' && ClosingBrace(_i + 2) is var brace and > 0)
+        {
+            // ${var} / ${hiveconf:var} substitution (Hive, Spark, Impala, shell-templated scripts).
+            _i = brace + 1;
+            Add(TokenKind.Variable, start, _i);
+            return;
+        }
+
+        if (c == '$' && _r.DollarVariables && IsIdentStart(Peek(1)))
+        {
+            // Snowflake session variable: SET x = 1; SELECT $x;
+            _i++;
+            while (_i < _end && IsIdentPart(_s[_i]) && _s[_i] != '$')
+            {
+                _i++;
+            }
+
+            Add(TokenKind.Variable, start, _i);
+            return;
+        }
+
+        if (c == '&' && _d == SqlDialect.Snowflake && (IsIdentStart(Peek(1)) || Peek(1) == '{') && !PrevIsNameLike())
+        {
+            // SnowSQL variable substitution: &var, &{var}
+            _i++;
+            if (Peek() == '{')
+            {
+                var close = ClosingBrace(_i + 1);
+                _i = close < 0 ? _i + 1 : close + 1;
+            }
+            else
+            {
+                while (_i < _end && IsIdentPart(_s[_i]))
+                {
+                    _i++;
+                }
+            }
+
+            Add(TokenKind.Variable, start, _i);
             return;
         }
 
@@ -324,8 +454,29 @@ public sealed class SqlLexer
             return;
         }
 
+        if (c == '@' && _d == SqlDialect.Db2 && !IsIdentStart(Peek(1)))
+        {
+            // Db2 CLP scripts run with "-td@": a bare @ ends the statement.
+            _i++;
+            Add(TokenKind.Delimiter, start, _i);
+            return;
+        }
+
+        if (c == '@' && _d == SqlDialect.Snowflake && (IsIdentStart(Peek(1)) || Peek(1) is '~' or '%' or '"'))
+        {
+            // Stage reference: @stage, @db.schema.stage/path/, @~/x, @%table
+            _i++;
+            while (_i < _end && (IsIdentPart(_s[_i]) || _s[_i] is '.' or '/' or '~' or '%' or '-' or '=' || (_s[_i] == '"' && QuotedRun())))
+            {
+                _i++;
+            }
+
+            Add(TokenKind.Variable, start, _i);
+            return;
+        }
+
         // Variables.
-        if (c == '@' && _d != SqlDialect.Postgres)
+        if (c == '@' && _f != SqlDialect.Postgres)
         {
             _i++;
             if (Peek() == '@')
@@ -361,7 +512,7 @@ public sealed class SqlLexer
             return;
         }
 
-        if (c == ':' && IsIdentStart(Peek(1)) && (_d is SqlDialect.PlSql or SqlDialect.Ansi or SqlDialect.Postgres or SqlDialect.Sqlite or SqlDialect.Hana)
+        if (c == ':' && IsIdentStart(Peek(1)) && (_f is SqlDialect.PlSql or SqlDialect.Ansi or SqlDialect.Postgres or SqlDialect.Sqlite or SqlDialect.Hana)
             && !(_tokens.Count > 0 && _tokens[^1].End == start && _tokens[^1].Kind is TokenKind.Op && _tokens[^1].Text == ":"))
         {
             // Bind variable (:new, :1 not handled). Not after an identifier/']' when it is a slice/label colon.
@@ -386,7 +537,7 @@ public sealed class SqlLexer
             return;
         }
 
-        if (c == '#' && _d is SqlDialect.TSql or SqlDialect.Hana && (IsIdentStart(Peek(1)) || Peek(1) == '#'))
+        if (c == '#' && _f is SqlDialect.TSql or SqlDialect.Hana && (IsIdentStart(Peek(1)) || Peek(1) == '#'))
         {
             // Temporary table name.
             _i++;
@@ -408,7 +559,7 @@ public sealed class SqlLexer
         if (IsIdentStart(c))
         {
             _i++;
-            while (_i < _end && (IsIdentPart(_s[_i]) || (_s[_i] == '#' && _d is SqlDialect.PlSql or SqlDialect.TSql)))
+            while (_i < _end && (IsIdentPart(_s[_i]) || (_s[_i] == '#' && _f is SqlDialect.PlSql or SqlDialect.TSql)))
             {
                 if (_delimiter is not null && string.CompareOrdinal(_s, _i, _delimiter, 0, _delimiter.Length) == 0)
                 {
@@ -418,7 +569,7 @@ public sealed class SqlLexer
                 _i++;
             }
 
-            Add(TokenKind.Word, start, _i);
+            Add(TokenKind.Word, start, _i, upper: _d == SqlDialect.Teradata ? TeradataAbbreviation(start, _i) : null);
             return;
         }
 
@@ -430,6 +581,165 @@ public sealed class SqlLexer
         }
 
         Operator();
+    }
+
+    /// <summary>The <c>}</c> closing a substitution whose content starts at <paramref name="from"/>, on the same line and close by; or -1.</summary>
+    private int ClosingBrace(int from)
+    {
+        var limit = Math.Min(_end, from + 256);
+        for (var j = from; j < limit; j++)
+        {
+            if (_s[j] == '}')
+            {
+                return j;
+            }
+
+            if (_s[j] is '\n' or '{' or ';')
+            {
+                return -1;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Teradata's statement abbreviations: <c>SEL</c>, <c>INS</c>, <c>UPD</c>, <c>DEL</c>.</summary>
+    private string? TeradataAbbreviation(int start, int end) =>
+        (end - start) == 3 ? _s.AsSpan(start, 3).ToString().ToUpperInvariant() switch
+        {
+            "SEL" => "SELECT",
+            "INS" => "INSERT",
+            "UPD" => "UPDATE",
+            "DEL" => "DELETE",
+            _ => null,
+        } : null;
+
+    /// <summary>Inside a Snowflake stage reference: skips a quoted part (<c>@"My Stage"</c>); true when one was skipped.</summary>
+    private bool QuotedRun()
+    {
+        var close = _i + 1 < _end ? _s.IndexOf('"', _i + 1, Math.Min(_end - _i - 1, 256)) : -1;
+        if (close < 0)
+        {
+            return false;
+        }
+
+        _i = close; // the caller steps over the closing quote
+        return true;
+    }
+
+    /// <summary>ClickHouse query parameter <c>{name:Type}</c>.</summary>
+    private bool QueryParameter()
+    {
+        var j = _i + 1;
+        while (j < _end && IsIdentPart(_s[j]))
+        {
+            j++;
+        }
+
+        if (j == _i + 1 || j >= _end || _s[j] != ':')
+        {
+            return false;
+        }
+
+        var close = _s.IndexOf('}', j, Math.Min(_end - j, 200));
+        if (close < 0 || _s.AsSpan(j, close - j).Contains('\n'))
+        {
+            return false;
+        }
+
+        var start = _i;
+        _i = close + 1;
+        Add(TokenKind.Variable, start, _i);
+        return true;
+    }
+
+    /// <summary>BigQuery string literals: <c>'''..'''</c>, <c>""".."""</c>.</summary>
+    private void TripleQuotedString(int start, bool raw)
+    {
+        var q = _s[_i];
+        var delim = new string(q, 3);
+        _i += 3;
+        var b = new StringBuilder();
+        while (_i < _end)
+        {
+            if (!raw && _s[_i] == '\\' && _i + 1 < _end)
+            {
+                b.Append(_s[_i + 1]);
+                _i += 2;
+                continue;
+            }
+
+            if (_i + 3 <= _end && string.CompareOrdinal(_s, _i, delim, 0, 3) == 0)
+            {
+                _i += 3;
+                Add(TokenKind.String, start, _i, b.ToString());
+                return;
+            }
+
+            b.Append(_s[_i]);
+            _i++;
+        }
+
+        Add(TokenKind.String, start, _i, b.ToString());
+    }
+
+    /// <summary>BigQuery/Spark <c>r'..'</c>, <c>R"..."</c>, <c>b'..'</c>, <c>rb"..."</c>, <c>br'''..'''</c>.</summary>
+    private bool TryPrefixedString(int start)
+    {
+        var j = _i;
+        var raw = false;
+        for (var k = 0; k < 2 && j < _end && _s[j] is 'r' or 'R' or 'b' or 'B'; k++)
+        {
+            raw |= _s[j] is 'r' or 'R';
+            j++;
+        }
+
+        if (j >= _end || _s[j] is not ('\'' or '"') || PrevIsNameLike())
+        {
+            return false;
+        }
+
+        var q = _s[j];
+        if (q == '"' && !_r.DoubleQuotedStrings)
+        {
+            return false;
+        }
+
+        _i = j;
+        if (_r.TripleQuotedStrings && Peek(1) == q && Peek(2) == q)
+        {
+            TripleQuotedString(start, raw);
+            return true;
+        }
+
+        QuotedString(start, q, backslash: !raw && _r.BackslashEscapes);
+        return true;
+    }
+
+    /// <summary>BigQuery: turns the backtick identifier just lexed, <c>`project.dataset.table`</c>, into a qualified name.</summary>
+    private void SplitDottedBacktick()
+    {
+        var t = _tokens[^1];
+        if (t.Kind != TokenKind.QuotedIdent || !t.Value.Contains('.') || t.Text.Length != t.Value.Length + 2)
+        {
+            return; // no dots, or escaped backticks inside: keep it whole
+        }
+
+        _tokens.RemoveAt(_tokens.Count - 1);
+        var parts = t.Value.Split('.');
+        var pos = t.Start + 1;
+        for (var k = 0; k < parts.Length; k++)
+        {
+            var from = k == 0 ? t.Start : pos;
+            var to = pos + parts[k].Length + (k == parts.Length - 1 ? 1 : 0);
+            _tokens.Add(new Token(TokenKind.QuotedIdent, from, to, _s[from..to], parts[k]));
+            pos += parts[k].Length;
+            if (k < parts.Length - 1)
+            {
+                _tokens.Add(new Token(TokenKind.Op, pos, pos + 1, ".", "."));
+                pos++;
+            }
+        }
     }
 
     private bool PrevIsNameLike() =>
@@ -524,7 +834,7 @@ public sealed class SqlLexer
         var start = _i;
         _i += 2;
         var depth = 1;
-        var nested = _d.NestedBlockComments();
+        var nested = _r.NestedBlockComments;
         while (_i < _end && depth > 0)
         {
             if (_s[_i] == '*' && Peek(1) == '/')
@@ -705,7 +1015,7 @@ public sealed class SqlLexer
             j++;
         }
 
-        if (j >= _end || _s[j] != '$' || (j > _i + 1 && char.IsDigit(_s[_i + 1])))
+        if (j >= _end || _s[j] != '$' || (j > _i + 1 && char.IsDigit(_s[_i + 1])) || (j > _i + 1 && !_r.DollarTags))
         {
             return false;
         }

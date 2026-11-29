@@ -106,6 +106,18 @@ public sealed partial class SqlParser
             {
                 _p++;
             }
+            else if (u == "SET" && At(1).Upper is "TABLE" or "VOLATILE" or "GLOBAL" && _v == SqlDialect.Teradata)
+            {
+                _p++; // CREATE SET TABLE (Teradata)
+            }
+            else if (u is "OR" && IsAt(1, "REFRESH"))
+            {
+                _p += 2; // Databricks CREATE OR REFRESH STREAMING TABLE
+            }
+            else if (u is "STREAMING" or "LIVE" or "WRITABLE" or "READABLE" or "WEB" or "FLEX" or "FLEXIBLE" or "MULTISET" && At(1).IsWord)
+            {
+                _p++;
+            }
             else if (CreateModifiers.Contains(u) && !(u == "SQL" && !IsAt(1, "SECURITY")))
             {
                 _p++;
@@ -118,8 +130,34 @@ public sealed partial class SqlParser
 
         switch (Cur.Upper)
         {
+            case "TABLE" when IsAt(1, "FUNCTION"):
+                _p++; // BigQuery CREATE TABLE FUNCTION
+                return ParseCreateRoutine(ObjectKind.Function);
             case "TABLE":
                 return ParseCreateTable(temporary);
+            case "DICTIONARY" when _v == SqlDialect.ClickHouse:
+                {
+                    var dict = ParseCreateTable(false);
+                    if (dict is not null)
+                    {
+                        dict.What = "DICTIONARY";
+                    }
+
+                    return dict;
+                }
+
+            case "STREAM" when _v == SqlDialect.Snowflake:
+                return ParseCreateStream();
+            case "TASK" or "PIPE" when _v == SqlDialect.Snowflake:
+                return ParseCreateWithBody();
+            case "MACRO" when _v is SqlDialect.Teradata or SqlDialect.DuckDb or SqlDialect.Hive or SqlDialect.SparkSql or SqlDialect.Databricks:
+                return ParseCreateMacro();
+            case "PROJECTION" when _v == SqlDialect.Vertica:
+                return ParseCreateView(materialized: true);
+            case "ALIAS" when _v is SqlDialect.Db2 or SqlDialect.Informix:
+                return ParseCreateSynonym(isPublic: false);
+            case "GENERATOR" when _v == SqlDialect.Firebird:
+                return ParseCreateSequence();
             case "VIEW":
                 return ParseCreateView(materialized);
             case "INDEX":
@@ -142,6 +180,8 @@ public sealed partial class SqlParser
             case "PACKAGE":
                 return ParseCreatePackage();
             case "SCHEMA" or "DATABASE":
+                return ParseCreateSchema();
+            case "CATALOG" when _v is SqlDialect.Databricks or SqlDialect.SparkSql or SqlDialect.Trino or SqlDialect.Flink:
                 return ParseCreateSchema();
             case "SYNONYM":
                 return ParseCreateSynonym(isPublic);
@@ -171,6 +211,21 @@ public sealed partial class SqlParser
             ct.Parents.Add(parent);
         }
 
+        if (AcceptSeq("ON", "CLUSTER"))
+        {
+            SkipBalanced(); // ClickHouse ON CLUSTER name
+        }
+
+        while (_v == SqlDialect.Teradata && IsOp(","))
+        {
+            // Teradata table options before the columns: CREATE TABLE t, NO FALLBACK, CHECKSUM = DEFAULT (...)
+            _p++;
+            while (!StmtEnd && !IsOp(",") && !IsOp("("))
+            {
+                _p++;
+            }
+        }
+
         if (IsOp("(") && !IsQueryStart(1))
         {
             ParseTableElements(ct.Columns, ct.Constraints, ct.Parents);
@@ -178,6 +233,12 @@ public sealed partial class SqlParser
 
         while (!StmtEnd && !AtTsqlStatementStart())
         {
+            if (Is("WITH") && (IsAt(1, "DATA") || (IsAt(1, "NO") && IsAt(2, "DATA"))))
+            {
+                _p += IsAt(1, "NO") ? 3 : 2; // CREATE TABLE ... AS (query) WITH [NO] DATA
+                continue;
+            }
+
             if (IsQueryStart() || (Is("AS") && IsQueryStart(1)))
             {
                 Accept("AS");
@@ -208,6 +269,37 @@ public sealed partial class SqlParser
                     ct.Parents.Add(like);
                 }
 
+                continue;
+            }
+
+            if ((Cur.Upper is "CLONE" or "COPY" && IsNameToken(At(1)) && !IsAt(1, "GRANTS")) || (Cur.Upper is "SHALLOW" or "DEEP" && IsAt(1, "CLONE")))
+            {
+                // Snowflake / Databricks / BigQuery CLONE src, BigQuery COPY src: the columns of the source.
+                _p += Cur.Upper is "SHALLOW" or "DEEP" ? 2 : 1;
+                if (ParseQName(allowReserved: true) is { } cloned)
+                {
+                    ct.Parents.Add(cloned);
+                }
+
+                continue;
+            }
+
+            if (Is("AS") && IsNameToken(At(1)) && !IsQueryStart(1) && _v is SqlDialect.ClickHouse or SqlDialect.Teradata && ct.Columns.Count == 0)
+            {
+                // ClickHouse CREATE TABLE t AS other ENGINE = ..., Teradata CREATE TABLE t AS other WITH NO DATA
+                _p++;
+                if (ParseQName(allowReserved: true) is { } copied && !IsOp("("))
+                {
+                    ct.Parents.Add(copied);
+                }
+
+                continue;
+            }
+
+            if (AcceptSeq("PARTITIONED", "BY") && IsOp("(") && IsNameToken(At(1)) && At(2).IsName && !At(2).IsOp(","))
+            {
+                // Hive: PARTITIONED BY (dt STRING, ...) declares the partition columns.
+                ParseTableElements(ct.Columns, ct.Constraints, null);
                 continue;
             }
 
@@ -283,6 +375,11 @@ public sealed partial class SqlParser
                 {
                     parents?.Add(like);
                 }
+            }
+            else if (Cur.Upper is "DISTRIBUTE" or "PARTITION" or "PERIOD" or "INDEX" or "PROJECTION" && (IsAt(1, "BY") || IsAt(1, "FOR") || (Cur.Upper is "INDEX" or "PROJECTION" && At(1).IsName && !IsColumnConstraintStart(At(1)))) && _d == SqlDialect.Ansi)
+            {
+                // Exasol DISTRIBUTE BY / PARTITION BY, Db2 PERIOD FOR, ClickHouse INDEX i expr TYPE ..., PROJECTION p (...)
+                SkipClause();
             }
             else if (Cur.IsName)
             {
@@ -599,6 +696,11 @@ public sealed partial class SqlParser
         }
 
         var v = new CreateViewStmt(name, materialized);
+        if (AcceptSeq("ON", "CLUSTER"))
+        {
+            SkipBalanced();
+        }
+
         if (IsOp("(") && !IsQueryStart(1))
         {
             v.Columns = ParseIdentList();
@@ -606,6 +708,13 @@ public sealed partial class SqlParser
 
         while (!StmtEnd && !(Is("AS") && (IsQueryStart(1) || At(1).IsOp("("))) && !IsQueryStart())
         {
+            if (Is("TO") && IsNameToken(At(1)) && _v == SqlDialect.ClickHouse)
+            {
+                _p++;
+                v.Target = ParseQName(allowReserved: true);
+                continue;
+            }
+
             SkipBalanced();
         }
 
@@ -852,7 +961,7 @@ public sealed partial class SqlParser
 
     private CreateSchemaStmt? ParseCreateSchema()
     {
-        var isDatabase = Is("DATABASE");
+        var isDatabase = Is("DATABASE") || Is("CATALOG");
         _p++;
         AcceptSeq("IF", "NOT", "EXISTS");
         Ident? name;
@@ -875,7 +984,15 @@ public sealed partial class SqlParser
             return null;
         }
 
-        var s = new CreateSchemaStmt(name, isDatabase && _d != SqlDialect.MySql);
+        Ident? database = null;
+        if (!isDatabase && IsOp(".") && IsNameToken(At(1)) && _d != SqlDialect.MySql)
+        {
+            database = name;
+            name = MakeIdent(At(1));
+            _p += 2;
+        }
+
+        var s = new CreateSchemaStmt(name, isDatabase && _d != SqlDialect.MySql) { Database = database };
         while (!StmtEnd)
         {
             if (Is("CREATE") || Is("GRANT"))
@@ -978,6 +1095,15 @@ public sealed partial class SqlParser
                 continue;
             }
 
+            if (u is "EXECUTE" or "EXEC" && IsAt(1, "AS") && _d != SqlDialect.TSql)
+            {
+                // Snowflake EXECUTE AS CALLER | OWNER | RESTRICTED CALLER
+                _p += 2;
+                Accept("RESTRICTED");
+                _p++;
+                continue;
+            }
+
             if (u is "AS" or "IS")
             {
                 _p++;
@@ -1038,6 +1164,11 @@ public sealed partial class SqlParser
             SkipBalanced();
         }
 
+        if (bodyString is not null && r.Language.Length == 0 && _v is SqlDialect.SparkSql or SqlDialect.Databricks or SqlDialect.Hive)
+        {
+            r.Language = "java"; // Spark/Hive CREATE FUNCTION f AS 'com.acme.Udf': a class name, not SQL
+        }
+
         if (bodyString is not null && r.Language is "" or "plpgsql" or "sql" or "edbspl" or "spl")
         {
             r.Body = ParseEmbedded(bodyString);
@@ -1050,7 +1181,7 @@ public sealed partial class SqlParser
     {
         if (Cur.Kind == TokenKind.Variable && IsAt(1, "TABLE"))
         {
-            r.ReturnsTableVariable = new Ident(Cur, Cur.Text, _d.Normalize(Cur.Text, quoted: false), false);
+            r.ReturnsTableVariable = new Ident(Cur, Cur.Text, _v.Normalize(Cur.Text, quoted: false), false);
             _p += 2;
             if (IsOp("("))
             {
@@ -1135,7 +1266,7 @@ public sealed partial class SqlParser
         Ident? name = null;
         if (Cur.Kind == TokenKind.Variable)
         {
-            name = new Ident(Cur, Cur.Text, _d.Normalize(Cur.Text, quoted: false), false);
+            name = new Ident(Cur, Cur.Text, _v.Normalize(Cur.Text, quoted: false), false);
             _p++;
         }
         else if (Cur.IsName)
@@ -1907,6 +2038,13 @@ public sealed partial class SqlParser
                         return [];
                     }
 
+                    if (Cur.IsWord && Cur.Upper is "ALL" or "CLUSTERING" or "UNIQUE" or "SEARCH" or "AGGREGATION" or "PROJECTION" or "JOIN" or "TAG"
+                        or "MASKING" or "FEATURE" or "TTL" or "DATA" or "DETACHED" or "STATISTICS" or "SETTINGS" or "SORTKEY" or "DISTKEY" or "PARTITIONS"
+                        && (At(1).IsWord || At(1).IsOp("(") || At(1).IsTerminator) && _d == SqlDialect.Ansi)
+                    {
+                        return []; // Snowflake DROP ALL ROW ACCESS POLICIES, DROP CLUSTERING KEY, ClickHouse DROP PROJECTION p, ...
+                    }
+
                     Accept("COLUMN");
                     AcceptSeq("IF", "EXISTS");
                     if (IsOp("("))
@@ -1966,7 +2104,14 @@ public sealed partial class SqlParser
                         return [];
                     }
 
+                    if (Cur.IsWord && Cur.Upper is "DISTSTYLE" or "DISTKEY" or "SORTKEY" or "COMPOUND" or "INTERLEAVED" or "ENCODE" or "SEGMENTATION" or "PARTITION"
+                        && _d is SqlDialect.Postgres or SqlDialect.Ansi)
+                    {
+                        return []; // Redshift ALTER DISTSTYLE / SORTKEY, Vertica ALTER SEGMENTATION
+                    }
+
                     Accept("COLUMN");
+                    AcceptSeq("IF", "EXISTS");
                     if (u == "MODIFY" && IsOp("("))
                     {
                         var cols = new List<ColumnDef>();

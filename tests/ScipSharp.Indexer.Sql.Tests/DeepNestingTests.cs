@@ -6,7 +6,7 @@ namespace ScipSharp.Indexer.Sql.Tests;
 /// </summary>
 public class DeepNestingTests
 {
-    private static Index IndexOnSmallStack(string sql)
+    private static Index IndexOnSmallStack(string sql, SqlDialect dialect = SqlDialect.Postgres)
     {
         Index? index = null;
         Exception? error = null;
@@ -15,7 +15,7 @@ public class DeepNestingTests
             {
                 try
                 {
-                    index = TestSupport.IndexSql(sql, SqlDialect.Postgres);
+                    index = TestSupport.IndexSql(sql, dialect);
                 }
                 catch (Exception e)
                 {
@@ -63,5 +63,28 @@ public class DeepNestingTests
             + "SELECT a FROM t AS last_one;";
         var index = IndexOnSmallStack(sql);
         await Assert.That(TestSupport.SymbolsAt(index, sql, "last_one", definitions: true)).IsEquivalentTo(new[] { "local" });
+    }
+
+
+    /// <summary>The newer dialects' constructs (lambdas, angle-bracket types, semi-structured paths, stage names) nest and repeat safely too.</summary>
+    [Test]
+    public async Task DialectConstructsNestAndRepeatSafely()
+    {
+        const int n = 20_000;
+        var sql = "CREATE TABLE t (a INT);\n"
+            + "SELECT " + string.Concat(Enumerable.Repeat("x -> ", n)) + "a FROM t;\n"
+            + "SELECT CAST(a AS " + string.Concat(Enumerable.Repeat("ARRAY<", n)) + "INT" + new string('>', n) + ") FROM t;\n"
+            + "SELECT a" + string.Concat(Enumerable.Repeat(":p.q[0]", n)) + " FROM t;\n"
+            + string.Concat(Enumerable.Repeat("@\"", n)) + ";\n"
+            + string.Concat(Enumerable.Repeat("${", n)) + ";\n"
+            + string.Concat(Enumerable.Repeat("(a, b) -> ", 2_000)) + "1;\n"
+            + "SELECT a FROM t AS last_one;";
+        foreach (var d in new[] { SqlDialect.Snowflake, SqlDialect.Databricks, SqlDialect.BigQuery, SqlDialect.ClickHouse })
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var index = IndexOnSmallStack(sql, d);
+            await Assert.That(sw.Elapsed).IsLessThan(TimeSpan.FromSeconds(20));
+            await Assert.That(TestSupport.SymbolsAt(index, sql, "last_one", definitions: true)).IsEquivalentTo(new[] { "local" });
+        }
     }
 }

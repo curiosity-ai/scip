@@ -42,7 +42,7 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
     public const string ToolVersion = "0.1.0";
 
     private static readonly HashSet<string> Extensions = new(
-        [".sql", ".ddl", ".dml", ".pks", ".pkb", ".pls", ".plb", ".pck", ".prc", ".fnc", ".trg", ".tps", ".tpb", ".pgsql", ".psql", ".plpgsql", ".mysql", ".tsql", ".sqlite", .. HdiArtifacts.Extensions],
+        [".sql", ".ddl", ".dml", ".pks", ".pkb", ".pls", ".plb", ".pck", ".prc", ".fnc", ".trg", ".tps", ".tpb", ".pgsql", ".psql", ".plpgsql", ".mysql", ".tsql", ".sqlite", .. Dialects.DialectExtensions, .. HdiArtifacts.Extensions],
         StringComparer.OrdinalIgnoreCase);
 
     private const string NamespaceFile = ".hdinamespace";
@@ -153,7 +153,7 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
         foreach (var (path, text) in texts)
         {
             var kind = HdiArtifacts.KindOf(path);
-            var dialect = options.Dialect ?? (kind != HdiKind.None ? SqlDialect.Hana : FileDialect(text, projectDialect));
+            var dialect = options.Dialect ?? (kind != HdiKind.None ? SqlDialect.Hana : Dialects.FromExtension(Path.GetExtension(path)) ?? FileDialect(text, projectDialect));
             ParsedScript script;
             try
             {
@@ -267,10 +267,20 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
         }
     }
 
+    /// <summary>
+    /// The dialect of a file: its own clear signs, else the project's. A file whose signs point to the family of the
+    /// project dialect (PostgreSQL syntax in a Redshift project), or only to syntax that the project dialect shares
+    /// (<c>$$</c> bodies in a Snowflake project), stays in the project dialect.
+    /// </summary>
     private static SqlDialect FileDialect(string text, SqlDialect projectDialect)
     {
         var d = Dialects.Detect([text]);
-        return d == SqlDialect.Ansi ? projectDialect : d;
+        if (d == SqlDialect.Ansi || (d.IsCore() && projectDialect.Family() == d))
+        {
+            return projectDialect;
+        }
+
+        return d.IsCore() && !projectDialect.IsCore() && !Dialects.HasOwnSigns(text) ? projectDialect : d;
     }
 
     private static string DecodeText(byte[] bytes)

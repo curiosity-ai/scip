@@ -13,7 +13,12 @@ public sealed record ParsedScript(SourceText Source, LexResult Lex, List<Stateme
 public sealed partial class SqlParser
 {
     private readonly List<Token> _t;
+    /// <summary>The dialect family: parser behaviour is shared by the members of a family.</summary>
     private readonly SqlDialect _d;
+
+    /// <summary>The dialect itself (case folding, lexing of embedded bodies, member-specific syntax).</summary>
+    private readonly SqlDialect _v;
+    private readonly DialectRules _r;
     private readonly string _text;
     private readonly bool _procedural;
     private readonly Token _eof;
@@ -28,12 +33,14 @@ public sealed partial class SqlParser
     {
         _text = text;
         _t = tokens;
-        _d = dialect;
+        _v = dialect;
+        _d = dialect.Family();
+        _r = dialect.Rules();
         _procedural = procedural;
         _eof = tokens[^1];
     }
 
-    public SqlDialect Dialect => _d;
+    public SqlDialect Dialect => _v;
 
     /// <summary>
     /// Lexes, splits and parses a whole file. <paramref name="impliedCreate"/> is for HDI design-time artefacts
@@ -101,9 +108,9 @@ public sealed partial class SqlParser
             return [];
         }
 
-        var lex = SqlLexer.Lex(_text, start, end, _d);
-        var spans = StatementSplitter.Split(lex.Tokens, _d, procedural: true);
-        var parser = new SqlParser(_text, lex.Tokens, _d, procedural: true) { _depth = _depth + 1 };
+        var lex = SqlLexer.Lex(_text, start, end, _v);
+        var spans = StatementSplitter.Split(lex.Tokens, _v, procedural: true);
+        var parser = new SqlParser(_text, lex.Tokens, _v, procedural: true) { _depth = _depth + 1 };
         var result = new List<Stmt>();
         foreach (var span in spans)
         {
@@ -186,9 +193,9 @@ public sealed partial class SqlParser
 
     private Ident MakeIdent(Token t) => t.Kind switch
     {
-        TokenKind.QuotedIdent => new Ident(t, t.Value, _d.Normalize(t.Value, quoted: true), true),
-        TokenKind.Template => new Ident(t, TemplateName(t.Value), _d.Normalize(TemplateName(t.Value), quoted: false), false),
-        _ => new Ident(t, t.Text, _d.Normalize(t.Text, quoted: false), false),
+        TokenKind.QuotedIdent => new Ident(t, t.Value, _v.Normalize(t.Value, quoted: true), true),
+        TokenKind.Template => new Ident(t, TemplateName(t.Value), _v.Normalize(TemplateName(t.Value), quoted: false), false),
+        _ => new Ident(t, t.Text, _v.Normalize(t.Text, quoted: false), false),
     };
 
     private static string TemplateName(string value)
@@ -225,16 +232,26 @@ public sealed partial class SqlParser
             if (tt.Value.StartsWith("source:", StringComparison.Ordinal) && tt.Value.IndexOf('.') is var dot and > 0)
             {
                 var schema = tt.Value["source:".Length..dot];
-                return new QName([new Ident(tt, schema, _d.Normalize(schema, quoted: false), false), MakeIdent(tt)]);
+                return new QName([new Ident(tt, schema, _v.Normalize(schema, quoted: false), false), MakeIdent(tt)]);
             }
 
             return new QName([MakeIdent(tt)]);
+        }
+
+        if (_v is SqlDialect.Snowflake or SqlDialect.Databricks or SqlDialect.SparkSql && TryParseIdentifierFunction(out var consumed) is var fromString && consumed)
+        {
+            return fromString;
         }
 
         var first = ParseIdent(allowReserved);
         if (first is null)
         {
             return null;
+        }
+
+        if (_v == SqlDialect.BigQuery && IsOp("-") && Prev.End == Cur.Start)
+        {
+            first = HyphenatedProject(first);
         }
 
         var parts = new List<Ident> { first };
@@ -469,8 +486,20 @@ public sealed partial class SqlParser
                 return ParseQueryStatement();
             case "WITH":
                 return ParseWithStatement();
+            case "INSERT" when IsAt(1, "OVERWRITE") && (IsAt(2, "DIRECTORY") || IsAt(2, "LOCAL")):
+                // Spark/Hive INSERT OVERWRITE [LOCAL] DIRECTORY 'path' ... SELECT: only the query.
+                while (!StmtEnd && !IsQueryStart())
+                {
+                    SkipBalanced();
+                }
+
+                return StmtEnd ? null : ParseQueryStatement();
             case "INSERT" or "UPSERT":
                 return ParseInsert();
+            case "REPLACE" when _v == SqlDialect.Teradata && At(1).Upper is "MACRO" or "VIEW" or "PROCEDURE" or "FUNCTION" or "TRIGGER":
+                return ParseCreate(); // Teradata REPLACE MACRO = CREATE OR REPLACE
+            case "PIVOT" or "UNPIVOT" when _v == SqlDialect.DuckDb && IsNameToken(At(1)):
+                return ParsePivotStatement();
             case "REPLACE" when IsAt(1, "INTO") || _d is SqlDialect.MySql or SqlDialect.Hana:
                 return ParseInsert();
             case "UPDATE" when !IsAt(1, "STATISTICS"):
@@ -479,17 +508,48 @@ public sealed partial class SqlParser
                 return ParseDelete();
             case "MERGE":
                 return ParseMerge();
+            case "COPY" when IsAt(1, "INTO"):
+                return ParseCopyInto();
+            case "UNLOAD" when At(1).IsOp("(") && At(2).Kind == TokenKind.String:
+                {
+                    var str = At(2);
+                    SkipToStatementEnd();
+                    return ParseQueryInString(str);
+                }
+
+            case "LOCKING" or "LOCK" when _v == SqlDialect.Teradata && At(1).Upper is "ROW" or "ROWS" or "TABLE" or "DATABASE" or "VIEW" or "TBL":
+                {
+                    // Teradata LOCKING ROW FOR ACCESS <statement>: a modifier of the statement that follows.
+                    while (!StmtEnd && !(Cur.IsWord && Cur.Upper is "ACCESS" or "READ" or "WRITE" or "EXCLUSIVE" or "SHARE" or "CHECKSUM" or "LOAD"))
+                    {
+                        _p++;
+                    }
+
+                    _p++;
+                    Accept("MODE");
+                    Accept("NOWAIT");
+                    return StmtEnd ? null : ParseStatement();
+                }
+
+            case "LET" when _v == SqlDialect.Snowflake && IsNameToken(At(1)):
+                return ParseLet();
+            case "EXECUTE" when _v == SqlDialect.Snowflake && IsAt(1, "IMMEDIATE") && At(2).Kind == TokenKind.String && At(2).Text.StartsWith('$'):
+                {
+                    var body = At(2);
+                    _p += 3;
+                    SkipToStatementEnd();
+                    return new AnonymousBlockStmt(ParseEmbedded(body));
+                }
+
+            case "FROM" when _v is SqlDialect.DuckDb or SqlDialect.Hive or SqlDialect.SparkSql or SqlDialect.Databricks or SqlDialect.BigQuery:
+                return ParseFromFirst();
             case "TRUNCATE" or "LOCK" or "ANALYZE" or "ANALYSE" or "VACUUM" or "REINDEX" or "CLUSTER" or "OPTIMIZE" or "REFRESH"
                 or "DESCRIBE" or "DESC" or "CHECKSUM" or "REPAIR" or "UPDATE" or "COPY" or "UNLOCK":
                 return ParseTableRefs();
             case "GRANT" or "REVOKE" or "DENY":
                 return ParseGrant();
             case "USE":
-                {
-                    _p++;
-                    var db = ParseIdent(allowReserved: true);
-                    return db is null ? null : new SetSchemaStmt([db], isUse: true);
-                }
+                return ParseUse();
 
             case "SET":
                 return ParseSet();

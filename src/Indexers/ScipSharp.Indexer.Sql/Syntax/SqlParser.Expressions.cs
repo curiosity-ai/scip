@@ -7,6 +7,19 @@ public sealed partial class SqlParser
     private static readonly HashSet<string> DatePartFunctions =
         ["EXTRACT", "DATEADD", "DATEDIFF", "DATEDIFF_BIG", "DATEPART", "DATENAME", "DATETRUNC", "DATE_BUCKET", "TIMESTAMPADD", "TIMESTAMPDIFF", "DATE_PART"];
 
+    /// <summary>Functions whose last argument is a date part (BigQuery <c>DATE_DIFF(a, b, DAY)</c>, <c>DATE_TRUNC(d, MONTH)</c>).</summary>
+    private static readonly HashSet<string> TrailingDatePartFunctions =
+        ["DATE_DIFF", "DATETIME_DIFF", "TIMESTAMP_DIFF", "TIME_DIFF", "DATE_TRUNC", "DATETIME_TRUNC", "TIMESTAMP_TRUNC", "TIME_TRUNC", "LAST_DAY", "DATE_ADD", "DATE_SUB"];
+
+    private static readonly HashSet<string> DateParts =
+    [
+        "YEAR", "YEARS", "QUARTER", "QUARTERS", "MONTH", "MONTHS", "WEEK", "WEEKS", "DAY", "DAYS", "HOUR", "HOURS", "MINUTE", "MINUTES", "SECOND",
+        "SECONDS", "MILLISECOND", "MILLISECONDS", "MICROSECOND", "MICROSECONDS", "NANOSECOND", "DAYOFWEEK", "DAYOFYEAR", "ISOWEEK", "ISOYEAR",
+        "YEAR_MONTH", "DAY_HOUR", "DAY_MINUTE", "DAY_SECOND", "HOUR_MINUTE", "HOUR_SECOND", "MINUTE_SECOND", "SECOND_MICROSECOND",
+        "MINUTE_MICROSECOND", "HOUR_MICROSECOND", "DAY_MICROSECOND", "EPOCH", "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY",
+        "FRIDAY", "SATURDAY",
+    ];
+
     /// <summary>
     /// Parses an expression. In clause position (<paramref name="paren"/> false) it ends at a clause keyword, a comma,
     /// a closing parenthesis or an implicit alias; inside parentheses only <c>,</c> and <c>)</c> end it.
@@ -17,9 +30,23 @@ public sealed partial class SqlParser
         var items = new List<ExprItem>();
         var caseDepth = 0;
         var operand = false;
+        var pendingInterval = false;
         while (!AtEnd)
         {
             var t = Cur;
+            if (pendingInterval && operand && t.IsWord && DateParts.Contains(t.Upper))
+            {
+                // INTERVAL <expr> DAY [TO SECOND]: the unit is not a column.
+                _p++;
+                if (Is("TO") && DateParts.Contains(At(1).Upper))
+                {
+                    _p += 2;
+                }
+
+                pendingInterval = false;
+                continue;
+            }
+
             if (t.IsTerminator || (!paren && caseDepth == 0 && _stop is not null && _stop(t)))
             {
                 break;
@@ -32,9 +59,18 @@ public sealed partial class SqlParser
                     {
                         case "," or ")" or "]":
                             return new Expr(items);
+                        case "(" when !operand && ParenLambdaLength() > 0:
+                            items.Add(ParseLambda(paren));
+                            operand = true;
+                            continue;
+                        case "(" when operand && _v == SqlDialect.Teradata:
+                            SkipBalanced(); // Teradata data attributes: '2021-01-01' (DATE FORMAT 'YYYY-MM-DD'), x (CASESPECIFIC)
+                            continue;
                         case "(":
                             ParseParenGroup(items);
                             operand = true;
+                            continue;
+                        case ":" when operand && TrySkipColonPath(items):
                             continue;
                         case "[":
                             _p++;
@@ -128,9 +164,48 @@ public sealed partial class SqlParser
                     continue;
                 }
 
+                if (IsAngleTypeName(t) && At(1).IsOp("<"))
+                {
+                    // BigQuery / Spark typed constructors: ARRAY<INT64>[1, 2], STRUCT<a INT64>(1), MAP<STRING, INT>(...)
+                    _p++;
+                    SkipAngleArguments();
+                    operand = false;
+                    continue;
+                }
+
+                if (!operand && AtPythonLambda())
+                {
+                    items.Add(ParseLambda(paren));
+                    operand = true;
+                    continue;
+                }
+
                 if ((u == "ARRAY" && At(1).IsOp("[")) || (u is "FIRST" or "LAST" && Prev.Is("DENSE_RANK")))
                 {
                     _p++;
+                    operand = false;
+                    continue;
+                }
+
+                if (u == "CURRENT" && At(1).Upper is "TIMESTAMP" or "DATE" or "TIME" or "SCHEMA" or "SQLID" or "PATH" or "SERVER" or "USER" or "TIMEZONE"
+                    or "ISOLATION" or "DEGREE" or "MEMBER" or "CLIENT_APPLNAME" or "CLIENT_USERID")
+                {
+                    _p += 2; // Db2 special registers: CURRENT TIMESTAMP, CURRENT SCHEMA, ...
+                    operand = true;
+                    continue;
+                }
+
+                if (u is "RANGE" or "GROUPS" && IsAt(1, "BETWEEN") || u == "CURRENT" && IsAt(1, "ROW") || u == "EXCLUDE" && At(1).Upper is "CURRENT" or "TIES" or "NO" or "GROUP")
+                {
+                    // Window frames: RANGE BETWEEN ... AND CURRENT ROW [EXCLUDE CURRENT ROW]
+                    _p += u == "EXCLUDE" && At(1).Upper is "CURRENT" or "NO" ? 3 : u == "RANGE" || u == "GROUPS" || u == "EXCLUDE" ? 1 : 2;
+                    operand = u == "CURRENT";
+                    continue;
+                }
+
+                if (u == "GROUPING" && IsAt(1, "SETS"))
+                {
+                    _p += 2; // GROUP BY GROUPING SETS ((a), (b))
                     operand = false;
                     continue;
                 }
@@ -197,6 +272,14 @@ public sealed partial class SqlParser
                         continue;
                     }
 
+                    if (u == "INTERVAL" && At(1).Kind is not (TokenKind.String or TokenKind.Number))
+                    {
+                        _p++;
+                        pendingInterval = true;
+                        operand = false;
+                        continue;
+                    }
+
                     if (u == "INTERVAL" && At(1).Kind is TokenKind.String or TokenKind.Number)
                     {
                         _p += 2;
@@ -235,6 +318,13 @@ public sealed partial class SqlParser
             if (operand && !paren)
             {
                 return new Expr(items); // implicit alias
+            }
+
+            if (AtLambda())
+            {
+                items.Add(ParseLambda(paren));
+                operand = true;
+                continue;
             }
 
             var name = ParseNameChain(out var star);
@@ -355,6 +445,15 @@ public sealed partial class SqlParser
             AcceptOp(",");
             Accept("FROM");
         }
+        else if (upper is "DATE_ADD" or "DATE_DIFF" or "TIMESTAMP_ADD" or "TIMESTAMP_DIFF" or "DATE_SUB" or "TIMEADD" or "TIMEDIFF" or "TIMESTAMPADD" or "TIMESTAMPDIFF"
+                 && _v is SqlDialect.SparkSql or SqlDialect.Databricks or SqlDialect.Snowflake && Cur.IsWord && DateParts.Contains(Cur.Upper) && At(1).IsOp(","))
+        {
+            _p += 2; // Databricks DATE_ADD(MICROSECOND, 5, d), Snowflake TIMEADD(hour, 1, t)
+        }
+        else if (upper == "EXTRACT" && Cur.IsWord && At(1).IsOp("(") && At(2).IsWord && At(3).IsOp(")") && At(4).Is("FROM"))
+        {
+            _p += 5; // BigQuery EXTRACT(WEEK(SUNDAY) FROM d)
+        }
 
         if (upper is "CONVERT" or "TRY_CONVERT" && _d == SqlDialect.TSql && Cur.IsName && (At(1).IsOp(",") || At(1).IsOp("(")))
         {
@@ -398,6 +497,11 @@ public sealed partial class SqlParser
         }
 
         AcceptOp(")");
+        if (TrailingDatePartFunctions.Contains(upper) && call.Args.Count > 1 && call.Args[^1].Items is [NameRef { Name.Parts.Count: 1 } or FuncCall { Name.Parts.Count: 1 } ] last
+            && (last[0] is NameRef nr ? nr.Name.Last : ((FuncCall)last[0]).Name.Last) is { Quoted: false } part && DateParts.Contains(part.Text.ToUpperInvariant()))
+        {
+            call.Args.RemoveAt(call.Args.Count - 1);
+        }
 
         // Trailing clauses: WITHIN GROUP (...), FILTER (...), OVER (...) | OVER w, IGNORE/RESPECT NULLS, KEEP (...)
         while (true)
@@ -504,6 +608,12 @@ public sealed partial class SqlParser
                 continue;
             }
 
+            if (IsOp("<") && IsAngleTypeName(Prev))
+            {
+                SkipAngleArguments(); // ARRAY<STRUCT<a INT64>>, MAP<STRING, INT>
+                continue;
+            }
+
             if (IsOp("["))
             {
                 while (!AtEnd && !IsOp("]"))
@@ -519,6 +629,22 @@ public sealed partial class SqlParser
             {
                 _p++;
                 continue;
+            }
+
+            if (_v == SqlDialect.Teradata && Cur.IsWord)
+            {
+                // Teradata type attributes: FORMAT 'X(10)', TITLE 'x', [NOT] CASESPECIFIC, UPPERCASE, CHARACTER SET LATIN
+                if (Cur.Upper is "FORMAT" or "TITLE" or "NAMED" && At(1).Kind == TokenKind.String)
+                {
+                    _p += 2;
+                    continue;
+                }
+
+                if (Cur.Upper is "CASESPECIFIC" or "UPPERCASE" or "CS" or "CASE_N" || (Is("NOT") && At(1).Upper is "CASESPECIFIC" or "CS"))
+                {
+                    _p += Is("NOT") ? 2 : 1;
+                    continue;
+                }
             }
 
             break;
