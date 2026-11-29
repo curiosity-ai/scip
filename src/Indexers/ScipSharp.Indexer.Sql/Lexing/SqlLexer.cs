@@ -361,7 +361,7 @@ public sealed class SqlLexer
             return;
         }
 
-        if (c == ':' && IsIdentStart(Peek(1)) && (_d is SqlDialect.PlSql or SqlDialect.Ansi or SqlDialect.Postgres or SqlDialect.Sqlite)
+        if (c == ':' && IsIdentStart(Peek(1)) && (_d is SqlDialect.PlSql or SqlDialect.Ansi or SqlDialect.Postgres or SqlDialect.Sqlite or SqlDialect.Hana)
             && !(_tokens.Count > 0 && _tokens[^1].End == start && _tokens[^1].Kind is TokenKind.Op && _tokens[^1].Text == ":"))
         {
             // Bind variable (:new, :1 not handled). Not after an identifier/']' when it is a slice/label colon.
@@ -386,7 +386,7 @@ public sealed class SqlLexer
             return;
         }
 
-        if (c == '#' && _d == SqlDialect.TSql && (IsIdentStart(Peek(1)) || Peek(1) == '#'))
+        if (c == '#' && _d is SqlDialect.TSql or SqlDialect.Hana && (IsIdentStart(Peek(1)) || Peek(1) == '#'))
         {
             // Temporary table name.
             _i++;

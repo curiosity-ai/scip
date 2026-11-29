@@ -11,6 +11,9 @@ public enum SqlDialect
     MySql,
     Sqlite,
     PlSql,
+
+    /// <summary>SAP HANA SQL and SQLScript (also the dialect of HDI design-time artefacts).</summary>
+    Hana,
 }
 
 /// <summary>Per-dialect lexical and naming rules.</summary>
@@ -39,6 +42,9 @@ public static partial class Dialects
             case "plsql" or "pl/sql" or "oracle":
                 dialect = SqlDialect.PlSql;
                 return true;
+            case "hana" or "saphana" or "sap_hana" or "sap-hana" or "sqlscript" or "hdi":
+                dialect = SqlDialect.Hana;
+                return true;
             default:
                 dialect = SqlDialect.Ansi;
                 return false;
@@ -52,6 +58,7 @@ public static partial class Dialects
         SqlDialect.MySql => "mysql",
         SqlDialect.Sqlite => "sqlite",
         SqlDialect.PlSql => "plsql",
+        SqlDialect.Hana => "hana",
         _ => "ansi",
     };
 
@@ -71,7 +78,7 @@ public static partial class Dialects
     public static string Normalize(this SqlDialect d, string name, bool quoted) => d switch
     {
         SqlDialect.Postgres => quoted ? name : name.ToLowerInvariant(),
-        SqlDialect.PlSql => quoted ? name : name.ToUpperInvariant(),
+        SqlDialect.PlSql or SqlDialect.Hana => quoted ? name : name.ToUpperInvariant(),
         _ => name.ToLowerInvariant(),
     };
 
@@ -127,6 +134,9 @@ public static partial class Dialects
         (OracleWords(), SqlDialect.PlSql, 3),
         (SlashLine(), SqlDialect.PlSql, 2),
         (SqliteWords(), SqlDialect.Sqlite, 4),
+        (HanaWords(), SqlDialect.Hana, 6),
+        (HanaNamespaced(), SqlDialect.Hana, 3),
+        (HanaTypes(), SqlDialect.Hana, 2),
     ];
 
     [GeneratedRegex(@"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
@@ -164,4 +174,14 @@ public static partial class Dialects
 
     [GeneratedRegex(@"\b(AUTOINCREMENT|PRAGMA|WITHOUT\s+ROWID)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SqliteWords();
+
+    [GeneratedRegex(@"\b(LANGUAGE\s+SQLSCRIPT|COLUMN\s+TABLE|ROW\s+TABLE|SEQUENTIAL\s+EXECUTION|AUTONOMOUS\s+TRANSACTION|CE_(COLUMN_TABLE|JOIN_VIEW|OLAP_VIEW|CALC_VIEW|PROJECTION|JOIN|UNION_ALL|AGGREGATION|CALC)\s*\(|SQL_ERROR_CODE|UNLOAD\s+PRIORITY|FROM\s+DUMMY|REFERENCING\s+NEW\s+ROW)", RegexOptions.IgnoreCase)]
+    private static partial Regex HanaWords();
+
+    /// <summary>HDI object names: <c>"com.acme.app::Orders"</c>.</summary>
+    [GeneratedRegex(@"""[A-Za-z_][\w.]*::[\w.]+""")]
+    private static partial Regex HanaNamespaced();
+
+    [GeneratedRegex(@"\b(SECONDDATE|ALPHANUM|SHORTTEXT|SMALLDECIMAL|BINTEXT|ST_POINT|ST_GEOMETRY|UPSERT)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex HanaTypes();
 }

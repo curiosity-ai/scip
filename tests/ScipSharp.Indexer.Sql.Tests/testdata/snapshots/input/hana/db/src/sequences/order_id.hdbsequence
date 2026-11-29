@@ -1,0 +1,2 @@
+SEQUENCE "acme.shop::order_id" START WITH 1000
+  RESET BY SELECT IFNULL(MAX("ID"), 0) + 1 FROM "acme.shop::Orders"

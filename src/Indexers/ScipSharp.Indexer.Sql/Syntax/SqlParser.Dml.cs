@@ -1099,14 +1099,36 @@ public sealed partial class SqlParser
         }
 
         var args = new List<Expr>();
+        var named = new List<Token>();
         if (IsOp("("))
         {
+            // Named arguments: CALL p(a => 1, b => ?)
+            var depth = 0;
+            for (var k = _p; k < _end && !_t[k].IsTerminator; k++)
+            {
+                var tk = _t[k];
+                if (tk.IsOp("("))
+                {
+                    depth++;
+                }
+                else if (tk.IsOp(")") && --depth == 0)
+                {
+                    break;
+                }
+                else if (depth == 1 && tk.IsName && k + 1 < _end && _t[k + 1].IsOp("=>") && (_t[k - 1].IsOp("(") || _t[k - 1].IsOp(",")))
+                {
+                    named.Add(tk);
+                }
+            }
+
             var fc = ParseFunctionCall(name);
             args.AddRange(fc.Args);
         }
 
         SkipToStatementEnd();
-        return new CallStmt(name, args);
+        var call = new CallStmt(name, args);
+        call.NamedArgs.AddRange(named);
+        return call;
     }
 
     private Stmt? ParseFor()
@@ -1128,6 +1150,25 @@ public sealed partial class SqlParser
             _p++;
         }
 
+        if (_d == SqlDialect.Hana && Accept("AS"))
+        {
+            // SQLScript cursor loop: FOR row AS cursor[(args)] DO
+            var cursorItems = new List<ExprItem>();
+            while (!StmtEnd && !Is("DO"))
+            {
+                var before = _p;
+                cursorItems.AddRange(ParseExpr().Items);
+                if (_p == before)
+                {
+                    _p++;
+                }
+            }
+
+            Accept("DO");
+            loop.Range = new Expr(cursorItems);
+            return loop;
+        }
+
         if (!Accept("IN"))
         {
             return ParseGeneric();
@@ -1142,7 +1183,7 @@ public sealed partial class SqlParser
         else
         {
             var items = new List<ExprItem>();
-            while (!StmtEnd && !Is("LOOP"))
+            while (!StmtEnd && !Is("LOOP") && !(_d == SqlDialect.Hana && Is("DO")))
             {
                 var before = _p;
                 items.AddRange(ParseExpr().Items);
@@ -1155,7 +1196,11 @@ public sealed partial class SqlParser
             loop.Range = new Expr(items);
         }
 
-        Accept("LOOP");
+        if (!Accept("LOOP") && _d == SqlDialect.Hana)
+        {
+            Accept("DO");
+        }
+
         return loop;
     }
 }

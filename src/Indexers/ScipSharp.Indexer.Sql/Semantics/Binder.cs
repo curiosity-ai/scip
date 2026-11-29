@@ -541,6 +541,7 @@ internal sealed partial class Binder
         ObjectKind.Package => Kind.Package,
         ObjectKind.Schema or ObjectKind.Database => Kind.Namespace,
         ObjectKind.Index or ObjectKind.Constraint => Kind.Key,
+        ObjectKind.Synonym => Kind.TypeAlias,
         _ => Kind.Class,
     };
 
@@ -599,6 +600,11 @@ internal sealed partial class Binder
 
     private List<OutCol> ColumnsOf(DbObject o)
     {
+        if (o.Kind == ObjectKind.Synonym)
+        {
+            return SynonymTarget(o) is { } target ? ColumnsOf(target) : [];
+        }
+
         var cols = o.Columns;
         if (cols.Count == 0 && LookupBySymbol(o.Symbol) is { } latest && latest != o)
         {
@@ -616,6 +622,11 @@ internal sealed partial class Binder
     /// <summary>Column of a table source; unknown columns of tables get a symbol under the table (external when never defined).</summary>
     private string? ColumnSymbol(DbObject o, Ident col, bool synthesize)
     {
+        if (o.Kind == ObjectKind.Synonym && SynonymTarget(o) is { } target)
+        {
+            return ColumnSymbol(target, col, synthesize);
+        }
+
         if (FindColumn(o, col.Key) is { } c)
         {
             return c.Symbol;
@@ -756,6 +767,11 @@ internal sealed partial class Binder
 
     private DbObject? BindCall(FuncCall f, Scope scope, bool returnRoutine)
     {
+        if (BindCeCall(f, scope))
+        {
+            return null;
+        }
+
         var routine = ResolveRoutineRef(f.Name, f.ArgCount);
         var upper = f.Name.Parts.Count == 1 ? f.Name.Last.Text.ToUpperInvariant() : "";
         if (routine is null && upper is "NEXTVAL" or "CURRVAL" or "SETVAL" && f.FirstStringArg is { } str)
@@ -853,6 +869,15 @@ internal sealed partial class Binder
             if (FindVar(key) is { } bind)
             {
                 Ref(v.Token, bind.Symbol, Kind.Variable);
+                if (v.Field is { } bf)
+                {
+                    var fsym = bind.Fields?.FirstOrDefault(c => c.Key == bf.Key)?.Symbol ?? (bind.Row is { } row ? ColumnSymbol(row, bf, synthesize: false) : null);
+                    if (fsym is not null)
+                    {
+                        Ref(bf.Token, fsym, Kind.Field, bf.Text);
+                    }
+                }
+
                 return bind.Symbol;
             }
 

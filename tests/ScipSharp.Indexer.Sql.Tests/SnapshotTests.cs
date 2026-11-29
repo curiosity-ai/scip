@@ -56,7 +56,7 @@ public class SnapshotTests
         foreach (var doc in index.Documents)
         {
             await Assert.That(doc.PositionEncoding).IsEqualTo(PositionEncoding.Utf16CodeUnitOffsetFromLineStart);
-            await Assert.That(doc.Language).IsEqualTo("SQL");
+            await Assert.That(doc.Language).IsEqualTo(Hdi.HdiArtifacts.Language(Hdi.HdiArtifacts.KindOf(doc.RelativePath)));
         }
     }
 }

@@ -1,0 +1,42 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::tt_order_summary`#
+  TYPE "acme.shop::tt_order_summary" AS TABLE (
+--     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::tt_order_summary`#
+--                                   kind Type
+--                                   display_name acme.shop::tt_order_summary
+--                                   documentation
+--                                   > ```sql
+--                                   > TYPE default.acme.shop::tt_order_summary
+--                                   > ```
+--  ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::tt_order_summary`#CUSTOMER_ID.
+    "CUSTOMER_ID" INTEGER,
+--  ^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::tt_order_summary`#CUSTOMER_ID.
+--                kind Field
+--                display_name CUSTOMER_ID
+--                documentation
+--                > ```sql
+--                > "CUSTOMER_ID" INTEGER
+--                > ```
+--                      ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::tt_order_summary`#CUSTOMER_ID.
+--  ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::tt_order_summary`#ORDERS.
+    "ORDERS" INTEGER,
+--  ^^^^^^^^ definition scip-sql . hana . default/`acme.shop::tt_order_summary`#ORDERS.
+--           kind Field
+--           display_name ORDERS
+--           documentation
+--           > ```sql
+--           > "ORDERS" INTEGER
+--           > ```
+--                 ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::tt_order_summary`#ORDERS.
+--  ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::tt_order_summary`#TOTAL.
+    "TOTAL" DECIMAL(15, 2)
+--  ^^^^^^^ definition scip-sql . hana . default/`acme.shop::tt_order_summary`#TOTAL.
+--          kind Field
+--          display_name TOTAL
+--          documentation
+--          > ```sql
+--          > "TOTAL" DECIMAL(15, 2)
+--          > ```
+--                       ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::tt_order_summary`#TOTAL.
+  )
+--⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::tt_order_summary`#
+  

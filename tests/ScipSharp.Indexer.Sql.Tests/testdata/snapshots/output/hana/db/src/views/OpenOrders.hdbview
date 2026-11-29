@@ -1,0 +1,67 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::OpenOrders`#
+  VIEW "acme.shop::OpenOrders" AS
+--     ^^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::OpenOrders`#
+--                             kind Class
+--                             display_name acme.shop::OpenOrders
+--                             documentation
+--                             > ```sql
+--                             > VIEW default.acme.shop::OpenOrders
+--                             > ```
+    SELECT o."ID", o."AMOUNT", c."NAME" AS "CUSTOMER"
+--         ^ reference local 0
+--           ^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#ID.
+--           ^^^^ definition scip-sql . hana . default/`acme.shop::OpenOrders`#ID.
+--                kind Field
+--                display_name ID
+--                documentation
+--                > ```sql
+--                > ID (column of default.acme.shop::OpenOrders)
+--                > ```
+--                relationship scip-sql . hana . default/`acme.shop::Orders`#ID. reference
+--                 ^ reference local 0
+--                   ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#AMOUNT.
+--                   ^^^^^^^^ definition scip-sql . hana . default/`acme.shop::OpenOrders`#AMOUNT.
+--                            kind Field
+--                            display_name AMOUNT
+--                            documentation
+--                            > ```sql
+--                            > AMOUNT (column of default.acme.shop::OpenOrders)
+--                            > ```
+--                            relationship scip-sql . hana . default/`acme.shop::Orders`#AMOUNT. reference
+--                             ^ reference local 1
+--                               ^^^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#NAME.
+--                                         ^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::OpenOrders`#CUSTOMER.
+--                                                    kind Field
+--                                                    display_name CUSTOMER
+--                                                    documentation
+--                                                    > ```sql
+--                                                    > CUSTOMER (column of default.acme.shop::OpenOrders)
+--                                                    > ```
+--                                                    relationship scip-sql . hana . default/`acme.shop::Customers`#NAME. reference
+      FROM "acme.shop::Orders" AS o
+--         ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+--                                ^ definition local 0
+--                                  kind Variable
+--                                  display_name o
+--                                  documentation
+--                                  > ```sql
+--                                  > o: acme.shop::Orders
+--                                  > ```
+      JOIN "acme.shop::Customers" AS c ON c."ID" = o."CUSTOMER_ID"
+--         ^^^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#
+--                                   ^ definition local 1
+--                                     kind Variable
+--                                     display_name c
+--                                     documentation
+--                                     > ```sql
+--                                     > c: acme.shop::Customers
+--                                     > ```
+--                                        ^ reference local 1
+--                                          ^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#ID.
+--                                                 ^ reference local 0
+--                                                   ^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID.
+     WHERE o."STATUS" = 'N'
+--         ^ reference local 0
+--           ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#STATUS.
+--                        ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::OpenOrders`#
+  

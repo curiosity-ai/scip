@@ -1,0 +1,12 @@
+  {
+    "role": {
+      "name": "acme.shop::reader",
+      "object_privileges": [
+        { "name": "acme.shop::OpenOrders", "type": "VIEW", "privileges": ["SELECT"] },
+--                 ^^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::OpenOrders`#
+        { "name": "acme.shop::summarize_orders", "type": "PROCEDURE", "privileges": ["EXECUTE"] }
+--                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().
+      ]
+    }
+  }
+  

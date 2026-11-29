@@ -3,7 +3,8 @@ using ScipSharp.Indexing;
 namespace ScipSharp.Indexer.Sql;
 
 /// <summary>
-/// Native C# SCIP indexer for SQL (ANSI, PostgreSQL/PL/pgSQL, T-SQL, MySQL/MariaDB, SQLite, Oracle PL/SQL). No database
+/// Native C# SCIP indexer for SQL (ANSI, PostgreSQL/PL/pgSQL, T-SQL, MySQL/MariaDB, SQLite, Oracle PL/SQL, SAP HANA
+/// SQLScript and HDI design-time artefacts). No database
 /// server or external tool is needed. See README.md in this project for the symbol scheme, scope and known gaps.
 /// </summary>
 public sealed class SqlIndexer : IIndexer
@@ -11,11 +12,11 @@ public sealed class SqlIndexer : IIndexer
     private const string Usage = """
         usage: scip index sql [options]
 
-        scip-sql indexes the .sql files below the project root as one catalog (native C# indexer).
+        scip-sql indexes the .sql files (and SAP HANA HDI .hdb* artefacts) below the project root as one catalog (native C# indexer).
 
         Options:
           -h --help                    display this help and exit
-             --dialect=<d>             ansi | postgres | tsql | mysql | sqlite | plsql (default: auto-detect per file)
+             --dialect=<d>             ansi | postgres | tsql | mysql | sqlite | plsql | hana (default: auto-detect per file)
              --default-schema=<s>      schema of unqualified names (default: public / dbo / main / default)
              --package-name=<name>     package name in symbols (default: the project directory name)
              --package-version=<v>     package version in symbols (default: empty)
@@ -23,7 +24,7 @@ public sealed class SqlIndexer : IIndexer
 
     public string Name => "sql";
 
-    public string Languages => "SQL (ANSI, PostgreSQL, T-SQL, MySQL, SQLite, PL/SQL)";
+    public string Languages => "SQL (ANSI, PostgreSQL, T-SQL, MySQL, SQLite, PL/SQL, SAP HANA SQLScript + HDI)";
 
     public string UpstreamProject => "(none: native implementation)";
 

@@ -35,10 +35,20 @@ public sealed partial class SqlParser
 
     public SqlDialect Dialect => _d;
 
-    /// <summary>Lexes, splits and parses a whole file.</summary>
-    public static ParsedScript ParseScript(string text, SqlDialect dialect)
+    /// <summary>
+    /// Lexes, splits and parses a whole file. <paramref name="impliedCreate"/> is for HDI design-time artefacts
+    /// (<c>.hdbtable</c>, <c>.hdbprocedure</c>, ...), which hold one <c>CREATE</c> statement written without the keyword:
+    /// a zero-width <c>CREATE</c> token is inserted before the first token.
+    /// </summary>
+    public static ParsedScript ParseScript(string text, SqlDialect dialect, bool impliedCreate = false)
     {
         var lex = SqlLexer.Lex(text, dialect);
+        if (impliedCreate && lex.Tokens.Count > 1 && !lex.Tokens[0].Is("CREATE"))
+        {
+            var first = lex.Tokens[0];
+            lex.Tokens.Insert(0, new Token(TokenKind.Word, first.Start, first.Start, "CREATE", "CREATE"));
+        }
+
         var spans = StatementSplitter.Split(lex.Tokens, dialect);
         var parser = new SqlParser(text, lex.Tokens, dialect, procedural: false);
         var statements = new List<Stmt>();
@@ -228,7 +238,7 @@ public sealed partial class SqlParser
         }
 
         var parts = new List<Ident> { first };
-        while (IsOp("."))
+        while (IsOp(".") || (_d == SqlDialect.Hana && IsOp(":") && Prev.End == Cur.Start && At(1).IsName && At(1).Start == Cur.End))
         {
             var next = At(1);
             if (next.IsName)
@@ -434,6 +444,11 @@ public sealed partial class SqlParser
             return ParseGeneric();
         }
 
+        if (_d == SqlDialect.Hana && TryParseHanaStatement(out var hana))
+        {
+            return hana;
+        }
+
         if (At(1).IsOp(":") && !Keywords.IsReserved(t.Upper) && !At(2).IsOp("="))
         {
             _p += 2; // label:
@@ -456,7 +471,7 @@ public sealed partial class SqlParser
                 return ParseWithStatement();
             case "INSERT" or "UPSERT":
                 return ParseInsert();
-            case "REPLACE" when IsAt(1, "INTO") || _d == SqlDialect.MySql:
+            case "REPLACE" when IsAt(1, "INTO") || _d is SqlDialect.MySql or SqlDialect.Hana:
                 return ParseInsert();
             case "UPDATE" when !IsAt(1, "STATISTICS"):
                 return ParseUpdate();
@@ -532,9 +547,11 @@ public sealed partial class SqlParser
                 return ParseStatement();
             case "BEGIN":
                 _p++;
-                if (!Accept("TRANSACTION") && !Accept("TRAN") && !Accept("WORK") && !Accept("ATOMIC") && !Accept("TRY") && !Accept("CATCH"))
+                if (!Accept("TRANSACTION") && !Accept("TRAN") && !Accept("WORK") && !Accept("ATOMIC") && !Accept("TRY") && !Accept("CATCH")
+                    && !AcceptSeq("DISTRIBUTED", "TRANSACTION") && !AcceptSeq("AUTONOMOUS", "TRANSACTION"))
                 {
-                    AcceptSeq("DISTRIBUTED", "TRANSACTION");
+                    // SAP HANA: BEGIN SEQUENTIAL EXECUTION / BEGIN PARALLEL EXECUTION
+                    _ = AcceptSeq("SEQUENTIAL", "EXECUTION") || AcceptSeq("PARALLEL", "EXECUTION");
                 }
 
                 return null;

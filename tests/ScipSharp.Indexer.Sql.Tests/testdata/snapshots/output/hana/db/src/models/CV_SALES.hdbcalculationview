@@ -1,0 +1,226 @@
+  <?xml version="1.0" encoding="UTF-8"?>
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::CV_SALES`#
+  <Calculation:scenario xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:Calculation="http://www.sap.com/ndb/BiModelCalculation.ecore" id="acme.shop::CV_SALES" dataCategory="CUBE" schemaVersion="3.0">
+--                                                                                                                                                    ^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::CV_SALES`#
+--                                                                                                                                                                        kind Class
+--                                                                                                                                                                        display_name acme.shop::CV_SALES
+--                                                                                                                                                                        documentation
+--                                                                                                                                                                        > ```sql
+--                                                                                                                                                                        > CALCULATION VIEW default.acme.shop::CV_SALES
+--                                                                                                                                                                        > ```
+--                                                                                                                                                                        documentation
+--                                                                                                                                                                        > Sales by customer
+--                                                                                                                                                                        > Data category: CUBE.
+    <descriptions defaultDescription="Sales by customer"/>
+    <localVariables>
+      <variable id="IP_MIN" parameter="true">
+--                  ^^^^^^ definition local 0
+--                         kind Parameter
+--                         display_name IP_MIN
+--                         documentation
+--                         > ```sql
+--                         > PARAMETER $$IP_MIN$$
+--                         > ```
+        <descriptions defaultDescription="Minimum amount"/>
+      </variable>
+    </localVariables>
+    <dataSources>
+      <DataSource id="ORDERS">
+--                    ^^^^^^ definition local 1
+--                           kind Variable
+--                           display_name ORDERS
+--                           documentation
+--                           > ```sql
+--                           > DATA SOURCE ORDERS = acme.shop::Orders
+--                           > ```
+        <resourceUri>acme.shop::Orders</resourceUri>
+--                   ^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+      </DataSource>
+      <DataSource id="CUSTOMERS">
+--                    ^^^^^^^^^ definition local 2
+--                              kind Variable
+--                              display_name CUSTOMERS
+--                              documentation
+--                              > ```sql
+--                              > DATA SOURCE CUSTOMERS = acme.shop::Customers
+--                              > ```
+        <resourceUri>acme.shop::Customers</resourceUri>
+--                   ^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#
+      </DataSource>
+    </dataSources>
+    <calculationViews>
+      <calculationView xsi:type="Calculation:ProjectionView" id="Projection_1">
+--                                                               ^^^^^^^^^^^^ definition local 3
+--                                                                            kind Class
+--                                                                            display_name Projection_1
+--                                                                            documentation
+--                                                                            > ```sql
+--                                                                            > ProjectionView Projection_1
+--                                                                            > ```
+        <viewAttributes>
+          <viewAttribute id="CUSTOMER_ID"/>
+--                           ^^^^^^^^^^^ definition local 4
+--                                       kind Field
+--                                       display_name CUSTOMER_ID
+--                                       documentation
+--                                       > ```sql
+--                                       > attribute Projection_1.CUSTOMER_ID
+--                                       > ```
+          <viewAttribute id="AMOUNT"/>
+--                           ^^^^^^ definition local 5
+--                                  kind Field
+--                                  display_name AMOUNT
+--                                  documentation
+--                                  > ```sql
+--                                  > attribute Projection_1.AMOUNT
+--                                  > ```
+        </viewAttributes>
+        <calculatedViewAttributes>
+          <calculatedViewAttribute id="AMOUNT_X2" datatype="DECIMAL" expressionLanguage="SQL">
+--                                     ^^^^^^^^^ definition local 6
+--                                               kind Field
+--                                               display_name AMOUNT_X2
+--                                               documentation
+--                                               > ```sql
+--                                               > calculated attribute Projection_1.AMOUNT_X2
+--                                               > ```
+            <formula>&quot;AMOUNT&quot; * 2</formula>
+--                         ^^^^^^ reference local 5
+          </calculatedViewAttribute>
+        </calculatedViewAttributes>
+        <input node="ORDERS">
+--                   ^^^^^^ reference local 1
+          <mapping xsi:type="Calculation:AttributeMapping" target="CUSTOMER_ID" source="CUSTOMER_ID"/>
+--                                                                 ^^^^^^^^^^^ reference local 4
+--                                                                                      ^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID.
+          <mapping xsi:type="Calculation:AttributeMapping" target="AMOUNT" source="AMOUNT"/>
+--                                                                 ^^^^^^ reference local 5
+--                                                                                 ^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#AMOUNT.
+        </input>
+        <filter>"AMOUNT" &gt;= '$$IP_MIN$$'</filter>
+--               ^^^^^^ reference local 5
+--                                ^^^^^^ reference local 0
+      </calculationView>
+      <calculationView xsi:type="Calculation:JoinView" id="Join_1" joinType="inner">
+--                                                         ^^^^^^ definition local 7
+--                                                                kind Class
+--                                                                display_name Join_1
+--                                                                documentation
+--                                                                > ```sql
+--                                                                > JoinView Join_1
+--                                                                > ```
+        <viewAttributes>
+          <viewAttribute id="CUSTOMER_ID"/>
+--                           ^^^^^^^^^^^ definition local 8
+--                                       kind Field
+--                                       display_name CUSTOMER_ID
+--                                       documentation
+--                                       > ```sql
+--                                       > attribute Join_1.CUSTOMER_ID
+--                                       > ```
+          <viewAttribute id="NAME"/>
+--                           ^^^^ definition local 9
+--                                kind Field
+--                                display_name NAME
+--                                documentation
+--                                > ```sql
+--                                > attribute Join_1.NAME
+--                                > ```
+          <viewAttribute id="AMOUNT"/>
+--                           ^^^^^^ definition local 10
+--                                  kind Field
+--                                  display_name AMOUNT
+--                                  documentation
+--                                  > ```sql
+--                                  > attribute Join_1.AMOUNT
+--                                  > ```
+        </viewAttributes>
+        <calculatedViewAttributes/>
+        <input node="Projection_1">
+--                   ^^^^^^^^^^^^ reference local 3
+          <mapping xsi:type="Calculation:AttributeMapping" target="CUSTOMER_ID" source="CUSTOMER_ID"/>
+--                                                                 ^^^^^^^^^^^ reference local 8
+--                                                                                      ^^^^^^^^^^^ reference local 4
+          <mapping xsi:type="Calculation:AttributeMapping" target="AMOUNT" source="AMOUNT"/>
+--                                                                 ^^^^^^ reference local 10
+--                                                                                 ^^^^^^ reference local 5
+        </input>
+        <input node="CUSTOMERS">
+--                   ^^^^^^^^^ reference local 2
+          <mapping xsi:type="Calculation:AttributeMapping" target="NAME" source="NAME"/>
+--                                                                 ^^^^ reference local 9
+--                                                                               ^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#NAME.
+          <mapping xsi:type="Calculation:AttributeMapping" target="CUSTOMER_ID" source="ID"/>
+--                                                                 ^^^^^^^^^^^ reference local 8
+--                                                                                      ^^ reference scip-sql . hana . default/`acme.shop::Customers`#ID.
+        </input>
+        <joinAttribute name="CUSTOMER_ID"/>
+--                           ^^^^^^^^^^^ reference local 8
+      </calculationView>
+    </calculationViews>
+    <logicalModel id="Join_1">
+--                    ^^^^^^ reference local 7
+      <attributes>
+        <attribute id="CUSTOMER_ID" order="1">
+--                     ^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::CV_SALES`#CUSTOMER_ID.
+--                                 kind Field
+--                                 display_name CUSTOMER_ID
+--                                 documentation
+--                                 > ```sql
+--                                 > attribute acme.shop::CV_SALES.CUSTOMER_ID
+--                                 > ```
+--                                 documentation
+--                                 > Customer
+--                                 relationship scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID. reference
+          <descriptions defaultDescription="Customer"/>
+          <keyMapping columnObjectName="Join_1" columnName="CUSTOMER_ID"/>
+--                                      ^^^^^^ reference local 7
+--                                                          ^^^^^^^^^^^ reference local 8
+        </attribute>
+        <attribute id="NAME" order="2">
+--                     ^^^^ definition scip-sql . hana . default/`acme.shop::CV_SALES`#NAME.
+--                          kind Field
+--                          display_name NAME
+--                          documentation
+--                          > ```sql
+--                          > attribute acme.shop::CV_SALES.NAME
+--                          > ```
+--                          relationship scip-sql . hana . default/`acme.shop::Customers`#NAME. reference
+          <keyMapping columnObjectName="Join_1" columnName="NAME"/>
+--                                      ^^^^^^ reference local 7
+--                                                          ^^^^ reference local 9
+        </attribute>
+      </attributes>
+      <calculatedAttributes/>
+      <baseMeasures>
+        <measure id="AMOUNT" order="3" aggregationType="sum" measureType="simple">
+--                   ^^^^^^ definition scip-sql . hana . default/`acme.shop::CV_SALES`#AMOUNT.
+--                          kind Field
+--                          display_name AMOUNT
+--                          documentation
+--                          > ```sql
+--                          > measure acme.shop::CV_SALES.AMOUNT
+--                          > ```
+--                          relationship scip-sql . hana . default/`acme.shop::Orders`#AMOUNT. reference
+          <measureMapping columnObjectName="Join_1" columnName="AMOUNT"/>
+--                                          ^^^^^^ reference local 7
+--                                                              ^^^^^^ reference local 10
+        </measure>
+      </baseMeasures>
+      <calculatedMeasures>
+        <measure id="AMOUNT_EUR" order="4" aggregationType="sum" datatype="DECIMAL">
+--                   ^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::CV_SALES`#AMOUNT_EUR.
+--                              kind Field
+--                              display_name AMOUNT_EUR
+--                              documentation
+--                              > ```sql
+--                              > calculated measure acme.shop::CV_SALES.AMOUNT_EUR
+--                              > ```
+          <formula>"AMOUNT" * 0.9</formula>
+--                  ^^^^^^ reference scip-sql . hana . default/`acme.shop::CV_SALES`#AMOUNT.
+        </measure>
+      </calculatedMeasures>
+    </logicalModel>
+  </Calculation:scenario>
+--                      ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::CV_SALES`#
+  

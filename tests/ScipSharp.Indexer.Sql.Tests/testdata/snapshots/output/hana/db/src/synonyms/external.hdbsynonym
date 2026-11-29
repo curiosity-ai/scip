@@ -1,0 +1,39 @@
+  {
+--  ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::DUMMY`#
+    "acme.shop::DUMMY": {
+--   ^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::DUMMY`#
+--                    kind TypeAlias
+--                    display_name acme.shop::DUMMY
+--                    documentation
+--                    > ```sql
+--                    > SYNONYM default.acme.shop::DUMMY FOR SYS.DUMMY
+--                    > ```
+--                    relationship scip-sql . hana . SYS/DUMMY# reference
+      "target": {
+        "object": "DUMMY",
+--                 ^^^^^ reference scip-sql . hana . SYS/DUMMY#
+        "schema": "SYS"
+--                 ^^^ reference scip-sql . hana . SYS/
+      }
+    },
+--  ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::DUMMY`#
+--  ⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Rates`#
+    "acme.shop::Rates": {
+--   ^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Rates`#
+--                    kind TypeAlias
+--                    display_name acme.shop::Rates
+--                    documentation
+--                    > ```sql
+--                    > SYNONYM default.acme.shop::Rates FOR FINANCE.EXCHANGE_RATES
+--                    > ```
+--                    relationship scip-sql . hana . FINANCE/EXCHANGE_RATES# reference
+      "target": {
+        "object": "EXCHANGE_RATES",
+--                 ^^^^^^^^^^^^^^ reference scip-sql . hana . FINANCE/EXCHANGE_RATES#
+        "schema": "FINANCE"
+--                 ^^^^^^^ reference scip-sql . hana . FINANCE/
+      }
+    }
+--  ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Rates`#
+  }
+  

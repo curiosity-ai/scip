@@ -256,7 +256,8 @@ internal sealed partial class Binder
         if (src.Object is { } o)
         {
             into.AddRange(ColumnsOf(o).Select(c => new OutCol(c.Key, c.Name, c.Symbol) { Source = c.Symbol, At = star }));
-            return o.Opaque || o.Unresolved || o.Columns.Count == 0;
+            var target = o.Kind == ObjectKind.Synonym ? SynonymTarget(o) ?? o : o;
+            return target.Opaque || target.Unresolved || target.Columns.Count == 0;
         }
 
         return true;
@@ -351,7 +352,8 @@ internal sealed partial class Binder
                         break;
                     }
 
-                    if (name.Parts.Count == 1 && !name.Last.Quoted && name.Last.Text.Equals("dual", StringComparison.OrdinalIgnoreCase) && FindRelation(name) is null)
+                    if (name.Parts.Count == 1 && !name.Last.Quoted && (name.Last.Text.Equals("dual", StringComparison.OrdinalIgnoreCase)
+                        || (_d == SqlDialect.Hana && name.Last.Text.Equals("dummy", StringComparison.OrdinalIgnoreCase))) && FindRelation(name) is null)
                     {
                         return;
                     }
@@ -394,7 +396,15 @@ internal sealed partial class Binder
                     var aliasSym = DefineAlias(r, f.Call.Name + "(...)");
                     List<OutCol>? cols = null;
                     var opaque = true;
-                    if (routine?.ResultColumns is { } rc)
+                    DbObject? relation = null;
+                    if (routine is null && _d == SqlDialect.Hana && FindRelation(f.Call.Name) is { } parameterized)
+                    {
+                        // SAP HANA: a calculation view (or a synonym of a table function) with parameters, "CV"(PLACEHOLDER ...).
+                        relation = ResolveRelationRef(f.Call.Name);
+                        cols = ColumnsOf(parameterized);
+                        opaque = parameterized.Opaque || cols.Count == 0;
+                    }
+                    else if (routine?.ResultColumns is { } rc)
                     {
                         cols = [.. rc.Select(c => new OutCol(c.Key, c.Name, c.Symbol) { Source = c.Symbol })];
                         opaque = false;
@@ -411,17 +421,17 @@ internal sealed partial class Binder
                         opaque = false;
                     }
 
-                    scope.Sources.Add(new Source { Key = r.Alias?.Key ?? f.Call.Name.Last.Key, AliasSymbol = aliasSym, Columns = cols ?? [], Opaque = opaque });
+                    scope.Sources.Add(new Source { Key = r.Alias?.Key ?? f.Call.Name.Last.Key, AliasSymbol = aliasSym, Columns = cols ?? [], Opaque = opaque, Object = relation });
                     break;
                 }
 
             case VariableTableRef v:
                 {
-                    var info = ResolveVarRef(new VarRef(v.Token, null)) is not null ? FindVar(_d.Normalize(v.Token.Text, quoted: false)) : null;
+                    var info = ResolveVarRef(new VarRef(v.Token, null)) is not null ? FindVar(VarKey(v.Token)) : null;
                     var aliasSym = DefineAlias(r, v.Token.Text);
                     scope.Sources.Add(new Source
                     {
-                        Key = r.Alias?.Key ?? _d.Normalize(v.Token.Text, quoted: false),
+                        Key = r.Alias?.Key ?? VarKey(v.Token),
                         AliasSymbol = aliasSym ?? info?.Symbol,
                         Columns = info?.Fields ?? [],
                         Object = info?.Row,

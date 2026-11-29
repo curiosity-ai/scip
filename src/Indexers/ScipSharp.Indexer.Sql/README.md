@@ -1,6 +1,7 @@
 # ScipSharp.Indexer.Sql
 
-A native C# SCIP indexer for SQL: ANSI, PostgreSQL (incl. PL/pgSQL), T-SQL, MySQL/MariaDB, SQLite and Oracle (PL/SQL).
+A native C# SCIP indexer for SQL: ANSI, PostgreSQL (incl. PL/pgSQL), T-SQL, MySQL/MariaDB, SQLite, Oracle (PL/SQL) and
+SAP HANA (SQLScript, plus the HDI design-time artefacts: `.hdbtable`, `.hdbprocedure`, calculation views, synonyms, ...).
 Run it with `scip index sql`. It needs no database server, `psql`, `sqlfluff` or any other external tool: lexing,
 statement splitting, parsing and name resolution are all implemented here. There is no upstream `scip-sql` project
 to port, so this is an original design.
@@ -8,6 +9,7 @@ to port, so this is an original design.
 ```bash
 scip index sql --project-root db/ --output index.scip
 scip index sql --dialect=tsql --default-schema=dbo --package-name=warehouse
+scip index sql --project-root db/   # an SAP HDI module (db/src/*.hdb*): HANA is detected from the artefacts
 scip lint index.scip
 ```
 
@@ -15,8 +17,8 @@ scip lint index.scip
 
 | Option | Meaning |
 |---|---|
-| `--dialect=<d>` | `ansi`, `postgres` (`pg`, `redshift`), `tsql` (`mssql`, `sqlserver`), `mysql` (`mariadb`), `sqlite`, `plsql` (`oracle`). The default is to detect the dialect per file, falling back to a guess for the whole project when a file shows no clear signs. |
-| `--default-schema=<s>` | The schema that unqualified names resolve to. The default depends on the dialect: `public`, `dbo`, `main`, or `default`. |
+| `--dialect=<d>` | `ansi`, `postgres` (`pg`, `redshift`), `tsql` (`mssql`, `sqlserver`), `mysql` (`mariadb`), `sqlite`, `plsql` (`oracle`), `hana` (`sqlscript`, `hdi`). The default is to detect the dialect per file, falling back to a guess for the whole project when a file shows no clear signs. HDI artefacts (`.hdb*`) are always HANA, and a project that has any is a HANA project for files without clear signs. |
+| `--default-schema=<s>` | The schema that unqualified names resolve to. The default depends on the dialect: `public`, `dbo`, `main`, or `default` (also for HANA and HDI container objects). |
 | `--package-name=<n>` | The package name in symbols. The default is the project directory's name. |
 | `--package-version=<v>` | The package version in symbols. The default is empty. |
 | `-h`, `--help` | Prints usage. |
@@ -24,7 +26,7 @@ scip lint index.scip
 ## How it works
 
 1. **Discovery.** The indexer reads every `.sql` file below the root (also `.ddl`, `.pks`, `.pkb`, `.pls`, `.prc`,
-   `.fnc`, `.trg`, `.pgsql`, …). It skips hidden directories and `node_modules`, `target`, `dbt_packages` and
+   `.fnc`, `.trg`, `.pgsql`, …, and the SAP HDI artefacts listed under [SAP HANA](#sap-hana-sqlscript-and-hdi)). It skips hidden directories and `node_modules`, `target`, `dbt_packages` and
    `bin`/`obj`. Files are taken in **natural sort order** (`V2__x.sql` before `V10__y.sql`) so that migration
    directories (Flyway, Liquibase SQL, Rails/Django dumps, `NNN_*.sql`) replay correctly.
 2. **Lexing** (`Lexing/SqlLexer.cs`) is dialect-aware:
@@ -89,10 +91,11 @@ scip-sql . <package> <version> [<database>/]<schema>/<object>#<member>.
 | named constraint, index, trigger (owned by their table) | meta | `public/orders#orders_pkey:` |
 | function or procedure (overloads disambiguated by normalized `IN` parameter types in PostgreSQL, PL/SQL and ANSI) | method | ``public/area(`integer,integer`).`` |
 | parameter, or `RETURNS TABLE` column | parameter | `public/area(...).(w)` |
-| PL/SQL package, with its members | namespace | `hr/emp_pkg/`, `hr/emp_pkg/raise(number).`, `hr/emp_pkg/g_rate.` |
+| PL/SQL package or SAP HANA SQLScript library, with its members | namespace | `hr/emp_pkg/`, `hr/emp_pkg/raise(number).`, `hr/emp_pkg/g_rate.` |
+| synonym (Oracle, T-SQL, HANA `CREATE SYNONYM`, HDI `.hdbsynonym`) | type | `default/DUMMY#` (a `reference` relationship to its target) |
 
 - **Case folding.** Names are case-folded the way each dialect does it. PostgreSQL folds unquoted names to lower case
-  and keeps quoted names exact. Oracle folds to upper case. The other dialects compare case-insensitively, so their
+  and keeps quoted names exact. Oracle and SAP HANA fold to upper case. The other dialects compare case-insensitively, so their
   keys are lower case. The definition's spelling is kept as `display_name`.
 - **Renames.** Rename-in-place keeps column identities: after `ALTER TABLE users RENAME TO accounts`,
   `accounts.email` still resolves to `users#email.`. The new table symbol has a `reference` relationship to the old
@@ -128,6 +131,57 @@ If `dbt_project.yml` exists at the root, every file under a `models/` directory 
 file. Its columns come from the model's top-level `SELECT`. `{{ ref('m') }}` resolves to that relation, and
 `{{ source('s', 't') }}` resolves to the table `s/t#`.
 
+## SAP HANA (SQLScript and HDI)
+
+`--dialect=hana` is chosen automatically for HDI artefacts and for scripts with HANA signs (`LANGUAGE SQLSCRIPT`,
+`COLUMN TABLE`, `"ns::object"` names, `CE_*` calls, ...). Unquoted names fold to upper case; quoted names (including
+HDI names such as `"com.acme.app::Orders"` or CDS-generated `"Context.Entity"`) are exact.
+
+**SQL and SQLScript.** `CREATE [COLUMN|ROW|HISTORY|GLOBAL TEMPORARY|LOCAL TEMPORARY] TABLE` (`#local` temporary
+tables), `CREATE TYPE … AS TABLE`, views, sequences with `RESET BY SELECT …`, synonyms, triggers with
+`REFERENCING NEW ROW x`, `UPSERT`/`REPLACE`, `MERGE INTO`, `MERGE DELTA OF`, `SET SCHEMA`, and procedures and
+functions with `LANGUAGE SQLSCRIPT`, `SQL SECURITY`, `READS SQL DATA`, `DEFAULT SCHEMA` and `AS BEGIN … END` bodies:
+
+- Parameters `IN`/`OUT`/`INOUT`, including table parameters (`OUT t TABLE (…)` gives the parameter fields; `OUT t
+  "TT"` takes the table type's columns). Scalar functions' named results (`RETURNS r INTEGER`) are parameters.
+  `RETURNS TABLE (…)` columns are the function's result columns (not variables, unlike PL/pgSQL).
+- `DECLARE` of scalars (`CONSTANT`, `ARRAY`, `DEFAULT`/`:=`/`=`), table variables (`TABLE (…)`, a table type,
+  `LIKE :other`), cursors (`DECLARE CURSOR c (p INT) FOR SELECT …`), conditions and `EXIT`/`CONTINUE` handlers.
+- **Table variables.** `lt = SELECT …;` declares `lt` on first assignment (a local whose columns are the query's), and
+  `:lt` / `lt` in `FROM`, `INTO`, expressions and `:lt.col` resolve to it. `lt2 = :lt;` copies the column list.
+- `:var` references, `x := …`, `SELECT … INTO`, `FOR r AS cursor[(args)] DO … END FOR` (the loop row has the cursor's
+  columns), `FOR i IN 1..n DO`, `WHILE … DO`, `BEGIN AUTONOMOUS TRANSACTION`, `BEGIN SEQUENTIAL EXECUTION`,
+  anonymous blocks `DO [(IN p INT => 1)] BEGIN … END`, `RETURN SELECT …`, `CALL p(a => 1)` (named arguments resolve to
+  the parameters, in every dialect), AMDP-style bodies (they are plain SQLScript), and libraries (`CREATE LIBRARY`
+  with `PUBLIC|PRIVATE` `VARIABLE`/`PROCEDURE`/`FUNCTION` members; `CALL lib:member(…)`).
+- `CE_COLUMN_TABLE("T", ["A"])`, `CE_JOIN_VIEW`, `CE_OLAP_VIEW`, `CE_CALC_VIEW` reference the relation and its
+  columns; other `CE_*` functions resolve quoted column lists against their table-variable arguments.
+- A calculation view (or synonym) called with parameters in `FROM "CV"(PLACEHOLDER."$$P$$" => 'x')` is a relation.
+  `FROM DUMMY` is ignored unless the project defines a `DUMMY` (for example a synonym).
+
+**HDI design-time artefacts.** Each artefact is a document; all of them feed the same catalog as the SQL files, in
+natural file order with the usual forward-reference fallback (HDI itself deploys in dependency order).
+
+| Artefact | Read as |
+|---|---|
+| `.hdbtable`, `.hdbdropcreatetable`, `.hdbview`, `.hdbprojectionview`, `.hdbprocedure`, `.hdbfunction`, `.hdbtabletype`, `.hdbsequence`, `.hdbindex`, `.hdbfulltextindex`, `.hdbtrigger`, `.hdblibrary`, `.hdbvirtualtable`, `.hdbstructuredprivilege` | SQL: one `CREATE` statement written without the keyword (a zero-width `CREATE` token is implied, so positions are exact). |
+| `.hdbconstraint` | `CONSTRAINT name ON table FOREIGN KEY … REFERENCES …`: a named constraint of the table, with the FK relationship. |
+| `.hdbsynonym` (JSON) | Each key defines a synonym (at the key's string); `target.object`/`schema`/`database` are references. Columns referenced through a synonym resolve to the target's columns (looked up lazily, so later targets work). |
+| `.hdbsynonymconfig` (JSON) | Re-targets synonyms defined elsewhere: references to the synonym and the new target. |
+| `.hdbrole`, `.hdbgrants` (JSON) | `object_privileges` (`name`, `schema`, `type`) reference tables, views and procedures; `schema_privileges`/`schema_roles` reference schemas. Roles themselves get no symbols. |
+| `.hdbtabledata` (JSON) | `target_table` and the `import_columns` / `column_mappings` columns are references. |
+| `.hdbcalculationview` (XML) | The view (`Calculation:scenario id`) is defined at its `id`. Data sources (`resourceUri`, or XS classic `columnObject schemaName/columnObjectName`) are locals referencing their relation; nodes (`calculationView`) and their `viewAttribute`/`calculatedViewAttribute`s are locals; `input node` (also `#node`) and `mapping target/source` reference nodes and columns; `formula`, `filter` and `joinAttribute` names reference the node's columns, and `$$IP$$` its parameters (`localVariables/variable`, locals). The `logicalModel` attributes, measures, calculated and restricted measures are the view's columns, with a `reference` relationship to the base-table column they are mapped from through the node graph. `$local` helper attributes are skipped. |
+| `.hdbanalyticprivilege` (XML) | `securedModels/modelUri` reference the secured views. |
+| `.hdbcds`, `.hdbdd` (legacy HANA CDS, best effort) | `entity` → table `"namespace::Context.Entity"` with its elements of built-in types as columns (`@Comment` is documentation); `view V as select from E { a, b as c }` → view with columns and lineage. See the gaps below. |
+| `.hdinamespace` (JSON) | Not a document. `name` (and `"subfolder": "append"`) gives the namespace of CDS files without a `namespace` declaration. |
+| `.hdiconfig` | Ignored (custom plugin suffix mappings are not honoured). |
+
+**Placement of container objects.** HDI objects have no schema at design time: the container schema is chosen at
+deploy time. They are placed in the default schema (`default`, or `--default-schema`), so `"acme::Orders"` is
+``default/`acme::Orders`#``. Objects named with an explicit schema (`"SYS"."DUMMY"`, synonym targets, `.hdbgrants`)
+keep that schema. The JSON/XML occurrences cover the string content (without the quotes); SQL quoted identifiers
+include their quotes, as for the other dialects. Documents get the language `SQL`, `JSON`, `XML` or `CDS`.
+
 ## Known gaps
 
 - **No expression typing.** Overload resolution goes by argument count only, and composite field access such as
@@ -137,11 +191,25 @@ file. Its columns come from the model's top-level `SELECT`. `{{ ref('m') }}` res
   state does not carry over between files.
 - **Dynamic SQL is not analysed:** `EXECUTE 'sql'`, `sp_executesql`, `EXECUTE IMMEDIATE`.
 - **Unsupported statements and object kinds:**
-  - T-SQL `sp_rename`, synonyms, and Oracle `CREATE TYPE BODY` and compound triggers. These are skipped.
+  - T-SQL `sp_rename`, Oracle `CREATE TYPE BODY` and compound triggers. These are skipped. Synonyms to remote
+    objects (`@dblink`, linked servers) resolve only to an unresolved target.
   - MySQL events, rules, policies and roles, and `GRANT` on routines. These produce no symbols.
 - **PL/SQL nested blocks** share one variable scope per routine, so shadowing inside inner `DECLARE` blocks is not
   modelled.
 - **Partial dbt support:** no Jinja evaluation, macros or `{{ this }}`, and every model goes into the default schema.
+- **SAP HANA / HDI.**
+  - Legacy CDS is a best-effort reader: no type resolution (elements of CDS types, structures, associations and
+    compositions are not flattened into their generated columns, so the entity is opaque and such columns resolve
+    as members of it), no `using` resolution beyond aliases, and view `where`/`group by` clauses, mixins and
+    association paths are not resolved. Modern CAP CDS (`.cds`) is out of scope here.
+  - Calculation views: hierarchies, restricted-column filters, variable mappings to other views, the `layout`, and
+    the SQL of script-based views are not analysed; formula names are matched by name only.
+  - `.hdbmigrationtable`, `.hdbstatistics`, `.hdbreptask`, `.hdbflowgraph`, `.hdbtextbundle` and other plugins are
+    not read; `.hdiconfig` custom suffixes are ignored; roles are not modelled as symbols.
+  - Dynamic SQL (`EXEC`, `EXECUTE IMMEDIATE`, `APPLY_FILTER`) is not analysed; `UNNEST(:arr) AS (…)` and table
+    variable operators (`:lt.INSERT(…)`, `lt.col[i]`) resolve only the variable.
+  - Overloads are not disambiguated (HANA has no overloading) and `"lib":"member"` calls inside expressions are not
+    resolved (only `CALL`).
 - **No per-object dialect switching.** A dialect is chosen per file, so a project that mixes dialects with different
   case folding may resolve inconsistently across files. Use `--dialect` in that case.
 
@@ -152,11 +220,14 @@ The tests are in `tests/ScipSharp.Indexer.Sql.Tests`:
 - **Unit tests:** lexer per dialect, statement splitting, case folding, alias, CTE and correlated-subquery resolution,
   overloads, forward references, migration ordering with `ALTER`/`RENAME`/`DROP`, dbt, the CLI, and dialect
   detection.
-- **Snapshot tests:** golden snapshots of multi-dialect fixtures in `testdata/snapshots`. To regenerate them, run
+- **Snapshot tests:** golden snapshots of multi-dialect fixtures in `testdata/snapshots` (including `hana`: an HDI
+  module with tables, a table type, a view, procedures, functions, synonyms, a sequence, an index, a constraint, a
+  trigger, a role, grants, table data, a CDS file and a calculation view, plus an ad-hoc SQLScript file). To regenerate them, run
   `SCIP_UPDATE_SNAPSHOTS=1 dotnet test --project tests/ScipSharp.Indexer.Sql.Tests`.
 - **Lint check:** every fixture must produce a lint-clean index.
 - **Robustness corpus:** about 1,080 files from the sqlfluff dialect fixtures (MIT) and the PostgreSQL regression
-  tests (PostgreSQL Licence). The test requires no errors and a lint-clean index. Origins are in
+  tests (PostgreSQL Licence), plus about 165 HDI artefacts from SAP samples (`hana-opensap-cloud-2020` and a subset
+  of `hana-shine-xsa`, both Apache-2.0). The test requires no errors and a lint-clean index. Origins are in
   `testdata/SOURCES.md`.
 - **Optional `sqlite3` cross-check:** compares the tables and columns that `sqlite3` creates with the definitions the
   indexer emits. It is skipped when `sqlite3` is not installed.
@@ -181,5 +252,10 @@ The tests are in `tests/ScipSharp.Indexer.Sql.Tests`:
   of a tolerant parser over a strict one. dbt-language-server showed how dbt `ref`/`source` resolution works.
 - **[psql-scip](https://github.com/gnufood/psql-scip):** the only existing SCIP indexer for SQL found (Rust,
   PostgreSQL only, based on `pg_dump` schemas).
+- **SAP HANA.** The SAP HANA SQL and SQLScript references and the HDI artefact references on help.sap.com (syntax
+  only; no code). The SAP-samples projects `hana-opensap-cloud-2020` and `hana-shine-xsa` (Apache-2.0) as real-world
+  HDI modules. sqlfluff, sqlglot and ANTLR grammars-v4 have no HANA dialect, and no open SQLScript parser or
+  calculation-view reader was found to reuse. The JSON and XML readers here are small position-keeping scanners
+  (System.Text.Json and XmlReader do not report UTF-16 offsets and stop at the first error).
 - **Other public corpora (not vendored):** Microsoft sql-server-samples (MIT), Oracle db-sample-schemas (MIT), dbt
   jaffle_shop (Apache-2.0), Sakila (BSD) and Chinook (MIT) are good larger real-world inputs for manual runs.

@@ -242,6 +242,9 @@ public abstract class Stmt
 public sealed class AnonymousBlockStmt(List<Stmt> body) : Stmt
 {
     public List<Stmt> Body { get; } = body;
+
+    /// <summary>SAP HANA <c>DO (IN a INT => 1, ...) BEGIN ... END</c> block parameters.</summary>
+    public List<ParamDef> Params { get; } = [];
 }
 
 public enum ObjectKind
@@ -262,6 +265,9 @@ public enum ObjectKind
     Procedure,
     Trigger,
     Package,
+
+    /// <summary>A synonym (Oracle, T-SQL, SAP HANA <c>CREATE SYNONYM</c>, HDI <c>.hdbsynonym</c>): an alias of another object.</summary>
+    Synonym,
 }
 
 public sealed class CreateSchemaStmt(Ident name, bool isDatabase) : Stmt
@@ -345,6 +351,12 @@ public sealed class CreateTableStmt(QName name) : Stmt
 
     /// <summary>True for a T-SQL table type or a PL/SQL/PostgreSQL composite type (attributes are columns).</summary>
     public ObjectKind Kind { get; set; } = ObjectKind.Table;
+
+    /// <summary>The column list is known to be incomplete (HANA CDS entities with structured or association elements).</summary>
+    public bool Opaque { get; set; }
+
+    /// <summary>Overrides the definition header (<c>ENTITY</c> for HANA CDS).</summary>
+    public string? What { get; set; }
 }
 
 public sealed class CreateViewStmt(QName name, bool materialized) : Stmt
@@ -374,6 +386,38 @@ public sealed class CreateSequenceStmt(QName name) : Stmt
     public QName Name { get; } = name;
 
     public QName? OwnedBy { get; set; }
+
+    /// <summary>SAP HANA <c>RESET BY SELECT ...</c>.</summary>
+    public Query? ResetBy { get; set; }
+}
+
+/// <summary><c>CREATE [PUBLIC] SYNONYM s FOR target</c> (also HDI <c>.hdbsynonym</c> entries).</summary>
+public sealed class CreateSynonymStmt(QName name, QName? target) : Stmt
+{
+    public QName Name { get; } = name;
+
+    public QName? Target { get; } = target;
+
+    public bool Public { get; init; }
+
+    /// <summary>An HDI <c>.hdbsynonymconfig</c> entry: re-targets a synonym defined in a <c>.hdbsynonym</c>.</summary>
+    public bool Config { get; init; }
+}
+
+/// <summary>SAP HANA SQLScript assignment: <c>lt = SELECT ...;</c>, <c>v := expr;</c>, <c>arr[i] = expr;</c>.</summary>
+public sealed class AssignStmt(Ident target) : Stmt
+{
+    public Ident Target { get; } = target;
+
+    /// <summary>The assigned field of a table variable (<c>lt.col[i] = x</c>).</summary>
+    public Ident? Field { get; init; }
+
+    public Query? Query { get; set; }
+
+    public Expr? Value { get; set; }
+
+    /// <summary>Array / row index expressions.</summary>
+    public List<Expr> Indexes { get; } = [];
 }
 
 public sealed class CreateTypeStmt(QName name, ObjectKind kind) : Stmt
@@ -404,6 +448,9 @@ public sealed class ParamDef(Ident? name, string typeText, string mode) : Stmt
     public QName? TypeName { get; set; }
 
     public Expr? Default { get; set; }
+
+    /// <summary>SAP HANA table-typed parameter: <c>OUT t TABLE (a INT, ...)</c>.</summary>
+    public List<ColumnDef> TableColumns { get; } = [];
 }
 
 public sealed class VarDecl(Ident name) : Stmt
@@ -426,6 +473,9 @@ public sealed class VarDecl(Ident name) : Stmt
     public QName? Anchor { get; set; }
 
     public bool IsException { get; set; }
+
+    /// <summary>The anchor gives the row type (<c>%ROWTYPE</c>, SAP HANA <c>DECLARE t LIKE :other</c>).</summary>
+    public bool RowAnchor { get; set; }
 }
 
 public sealed class DeclareStmt(List<VarDecl> vars) : Stmt
@@ -485,6 +535,9 @@ public sealed class CreatePackageStmt(QName name, bool isBody) : Stmt
     public bool IsBody { get; } = isBody;
 
     public List<Stmt> Members { get; } = [];
+
+    /// <summary>A SAP HANA SQLScript <c>LIBRARY</c> (members are its public and private routines and variables).</summary>
+    public bool IsLibrary { get; init; }
 }
 
 public enum AlterKind

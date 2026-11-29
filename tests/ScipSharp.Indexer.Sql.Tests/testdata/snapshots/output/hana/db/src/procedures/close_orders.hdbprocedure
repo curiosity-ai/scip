@@ -1,0 +1,91 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::close_orders`().
+  PROCEDURE "acme.shop::close_orders" (IN im_status NVARCHAR(1) DEFAULT 'C')
+--          ^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::close_orders`().
+--                                    kind Method
+--                                    display_name acme.shop::close_orders
+--                                    documentation
+--                                    > ```sql
+--                                    > PROCEDURE default.acme.shop::close_orders(IN im_status NVARCHAR(1))
+--                                    > ```
+--                                        ^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::close_orders`().(IM_STATUS)
+--                                                  kind Parameter
+--                                                  display_name im_status
+--                                                  documentation
+--                                                  > ```sql
+--                                                  > IN im_status NVARCHAR(1)
+--                                                  > ```
+    LANGUAGE SQLSCRIPT AS
+  BEGIN
+--          ⌄ enclosing_range_start local 0
+    DECLARE CURSOR c_open (p_status NVARCHAR(1)) FOR
+--                 ^^^^^^ definition local 0
+--                        kind Variable
+--                        display_name c_open
+--                        documentation
+--                        > ```sql
+--                        > DECLARE c_open CURSOR
+--                        > ```
+--                         ^^^^^^^^ definition local 1
+--                                  kind Parameter
+--                                  display_name p_status
+--                                  documentation
+--                                  > ```sql
+--                                  > p_status NVARCHAR(1)
+--                                  > ```
+      SELECT "ID", "AMOUNT" FROM "acme.shop::OpenOrders" WHERE "AMOUNT" > 0;
+--           ^^^^ reference scip-sql . hana . default/`acme.shop::OpenOrders`#ID.
+--                 ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::OpenOrders`#AMOUNT.
+--                               ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::OpenOrders`#
+--                                                             ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::OpenOrders`#AMOUNT.
+--                                                                        ⌃ enclosing_range_end local 0
+--          ⌄ enclosing_range_start local 2
+    DECLARE lv_total DECIMAL(15, 2) := 0;
+--          ^^^^^^^^ definition local 2
+--                   kind Variable
+--                   display_name lv_total
+--                   documentation
+--                   > ```sql
+--                   > DECLARE lv_total DECIMAL(15, 2)
+--                   > ```
+--                                     ⌃ enclosing_range_end local 2
+  
+    FOR r AS c_open(:im_status) DO
+--      ^ definition local 3
+--        kind Variable
+--        display_name r
+--        documentation
+--        > ```sql
+--        > FOR r IN ...
+--        > ```
+--           ^^^^^^ reference local 0
+--                  ^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::close_orders`().(IM_STATUS)
+      lv_total := :lv_total + r."AMOUNT";
+--    ^^^^^^^^ reference local 2
+--                ^^^^^^^^^ reference local 2
+--                            ^ reference local 3
+--                              ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::OpenOrders`#AMOUNT.
+      UPDATE "acme.shop::Orders" SET "STATUS" = :im_status WHERE "ID" = r."ID";
+--           ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+--                                   ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#STATUS.
+--                                              ^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::close_orders`().(IM_STATUS)
+--                                                               ^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#ID.
+--                                                                      ^ reference local 3
+--                                                                        ^^^^ reference scip-sql . hana . default/`acme.shop::OpenOrders`#ID.
+    END FOR;
+  
+    BEGIN AUTONOMOUS TRANSACTION
+      UPSERT "acme.shop::Orders" ("ID", "STATUS") VALUES (0, 'X') WITH PRIMARY KEY;
+--           ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+--                                ^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#ID.
+--                                      ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#STATUS.
+    END;
+  
+    CALL "acme.shop::summarize_orders"(im_country => 'DE', im_customers => "acme.shop::Customers", ex_summary => ?, ex_count => ?);
+--       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().
+--                                     ^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().(IM_COUNTRY)
+--                                                         ^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().(IM_CUSTOMERS)
+--                                                                                                 ^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().(EX_SUMMARY)
+--                                                                                                                  ^^^^^^^^ reference scip-sql . hana . default/`acme.shop::summarize_orders`().(EX_COUNT)
+  END
+--  ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::close_orders`().
+  

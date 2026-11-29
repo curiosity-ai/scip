@@ -1,0 +1,5 @@
+TYPE "acme.shop::tt_order_summary" AS TABLE (
+  "CUSTOMER_ID" INTEGER,
+  "ORDERS" INTEGER,
+  "TOTAL" DECIMAL(15, 2)
+)

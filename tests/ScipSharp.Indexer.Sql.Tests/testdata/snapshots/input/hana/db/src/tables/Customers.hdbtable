@@ -1,0 +1,7 @@
+-- Customers of the shop.
+COLUMN TABLE "acme.shop::Customers" (
+  "ID" INTEGER NOT NULL COMMENT 'Customer number',
+  "NAME" NVARCHAR(100),
+  "COUNTRY" NVARCHAR(3),
+  PRIMARY KEY ("ID")
+) COMMENT 'Customers'

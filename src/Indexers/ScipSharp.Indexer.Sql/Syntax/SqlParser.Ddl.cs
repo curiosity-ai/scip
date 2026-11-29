@@ -47,6 +47,13 @@ public sealed partial class SqlParser
         {
         }
 
+        if (_d == SqlDialect.Hana && Is("CONSTRAINT") && !IsAt(1, "TRIGGER"))
+        {
+            return ParseHanaConstraint();
+        }
+
+        var isPublic = false;
+
         var temporary = false;
         var unique = false;
         var materialized = false;
@@ -90,6 +97,15 @@ public sealed partial class SqlParser
             {
                 _p += 3;
             }
+            else if (u == "PUBLIC" && IsAt(1, "SYNONYM"))
+            {
+                isPublic = true;
+                _p++;
+            }
+            else if (_d == SqlDialect.Hana && HanaCreateModifiers.Contains(u) && At(1).IsWord)
+            {
+                _p++;
+            }
             else if (CreateModifiers.Contains(u) && !(u == "SQL" && !IsAt(1, "SECURITY")))
             {
                 _p++;
@@ -127,6 +143,10 @@ public sealed partial class SqlParser
                 return ParseCreatePackage();
             case "SCHEMA" or "DATABASE":
                 return ParseCreateSchema();
+            case "SYNONYM":
+                return ParseCreateSynonym(isPublic);
+            case "LIBRARY" when _d == SqlDialect.Hana:
+                return ParseHanaLibrary();
             default:
                 SkipToStatementEnd();
                 return null;
@@ -693,6 +713,12 @@ public sealed partial class SqlParser
                 continue;
             }
 
+            if (AcceptSeq("RESET", "BY") && IsQueryStart())
+            {
+                seq.ResetBy = ParseQuery();
+                continue;
+            }
+
             SkipBalanced();
         }
 
@@ -1043,6 +1069,29 @@ public sealed partial class SqlParser
             return;
         }
 
+        if (_d == SqlDialect.Hana && IsNameToken(Cur) && !Keywords.BuiltinTypes.Contains(Cur.Upper) && At(1).IsName
+            && (At(1).Kind == TokenKind.QuotedIdent || Keywords.BuiltinTypes.Contains(At(1).Upper)))
+        {
+            // SQLScript scalar function: RETURNS result NVARCHAR(10)[, other INT]
+            var start0 = _p;
+            while (IsNameToken(Cur) && At(1).IsName)
+            {
+                var pstart = _p;
+                var name = MakeIdent(Cur);
+                _p++;
+                var items0 = new List<ExprItem>();
+                var typeText = ParseType(items0);
+                r.Params.Add(Finish(new ParamDef(name, typeText, "OUT") { TypeName = items0.OfType<TypeRef>().FirstOrDefault()?.Name }, pstart));
+                if (!AcceptOp(","))
+                {
+                    break;
+                }
+            }
+
+            r.ReturnsText = TextOf(start0, _p);
+            return;
+        }
+
         var start = _p;
         Accept("SETOF");
         var items = new List<ExprItem>();
@@ -1113,14 +1162,33 @@ public sealed partial class SqlParser
 
         Accept("AS");
         var items = new List<ExprItem>();
-        var typeText = ParseType(items, t => t.Is("DEFAULT"));
+        List<ColumnDef>? tableColumns = null;
+        string typeText;
+        if (_d == SqlDialect.Hana && Is("TABLE") && At(1).IsOp("("))
+        {
+            // SQLScript table parameter: OUT t TABLE (a INT, b NVARCHAR(10))
+            _p++;
+            tableColumns = [];
+            ParseTableElements(tableColumns, [], null);
+            typeText = "TABLE (" + string.Join(", ", tableColumns.Select(c => c.Name.Text + " " + c.TypeText)) + ")";
+        }
+        else
+        {
+            typeText = ParseType(items, t => t.Is("DEFAULT"));
+        }
+
         var p = new ParamDef(name, typeText, mode) { TypeName = items.OfType<TypeRef>().FirstOrDefault()?.Name };
+        if (tableColumns is not null)
+        {
+            p.TableColumns.AddRange(tableColumns);
+        }
+
         while (Cur.IsWord && Cur.Upper is "VARYING" or "NULL" or "NOT")
         {
             _p++;
         }
 
-        if (Accept("DEFAULT") || AcceptOp("=") || AcceptOp(":="))
+        if (Accept("DEFAULT") || AcceptOp("=") || AcceptOp(":=") || (_d == SqlDialect.Hana && AcceptOp("=>")))
         {
             p.Default = ParseExpr();
         }

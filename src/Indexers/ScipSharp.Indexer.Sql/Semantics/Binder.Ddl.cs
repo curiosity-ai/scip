@@ -51,6 +51,11 @@ internal sealed partial class Binder
                         ResolveName(owner, new Scope(null));
                     }
 
+                    if (seq.ResetBy is { } resetBy)
+                    {
+                        BindQuery(resetBy, new Scope(null), null);
+                    }
+
                     break;
                 }
 
@@ -121,6 +126,23 @@ internal sealed partial class Binder
                 {
                     var saved = _ctx;
                     _ctx = new RoutineContext(_ctx);
+                    foreach (var p in block.Params)
+                    {
+                        if (p.Name is { } pn)
+                        {
+                            var psym = NewLocal();
+                            Def(pn.Token, psym, Kind.Parameter, pn.Text, [Code(string.Join(' ', new[] { p.Mode, pn.Text, p.TypeText }.Where(x => x.Length > 0)))]);
+                            var vi = new VarInfo(psym) { Fields = TableParamFields(p) };
+                            if (p.TypeName is { } ptn)
+                            {
+                                BindAnchoredType(ptn, p.TypeText, vi);
+                            }
+
+                            BindExpr(p.Default, new Scope(null));
+                            _ctx.Vars[pn.Key] = vi;
+                        }
+                    }
+
                     BindStatements(block.Body);
                     _ctx = saved;
                     break;
@@ -141,6 +163,18 @@ internal sealed partial class Binder
                 }
 
                 BindExprs(tr.Exprs, new Scope(null));
+                break;
+            case AssignStmt assign:
+                BindAssign(assign);
+                break;
+            case CreateSynonymStmt syn:
+                BindCreateSynonym(syn);
+                break;
+            case CalcViewStmt calc:
+                BindCalcView(calc);
+                break;
+            case HdiObjectRefsStmt hdiRefs:
+                BindHdiObjectRefs(hdiRefs);
                 break;
             case GenericStmt g:
                 {
@@ -263,7 +297,8 @@ internal sealed partial class Binder
 
     private void BindCreateTable(CreateTableStmt ct)
     {
-        var obj = CreateRelation(ct.Name, ObjectKind.Table, ct.Temporary ? "TEMPORARY TABLE" : "TABLE", ct.Comment);
+        var obj = CreateRelation(ct.Name, ObjectKind.Table, ct.What ?? (ct.Temporary ? "TEMPORARY TABLE" : "TABLE"), ct.Comment);
+        obj.Opaque = ct.Opaque;
         var scope = TableScope(obj);
         foreach (var p in ct.Parents)
         {
@@ -719,7 +754,7 @@ internal sealed partial class Binder
             var psym = isLocal ? NewLocal() : Sym(obj, SymbolNames.Parameter(pn.Key.TrimStart('@')));
             Def(pn.Token, psym, Kind.Parameter, pn.Text, [Code(string.Join(' ', new[] { p.Mode, pn.Text, p.TypeText }.Where(x => x.Length > 0)))]);
             obj.Params.Add(new ColumnInfo(pn.Key, pn.Text, psym));
-            var vi = new VarInfo(psym);
+            var vi = new VarInfo(psym) { Fields = TableParamFields(p) };
             if (p.TypeName is { } tn)
             {
                 BindAnchoredType(tn, p.TypeText, vi);
@@ -742,7 +777,10 @@ internal sealed partial class Binder
                 Def(col.Name.Token, csym, Kind.Parameter, col.Name.Text, [Code(StmtText(col))]);
                 var ci = new ColumnInfo(col.Name.Key, col.Name.Text, csym);
                 obj.ResultColumns.Add(ci);
-                ctx.Vars.TryAdd(col.Name.Key, new VarInfo(csym));
+                if (_d != SqlDialect.Hana)
+                {
+                    ctx.Vars.TryAdd(col.Name.Key, new VarInfo(csym)); // PL/pgSQL: RETURNS TABLE columns are OUT variables
+                }
                 if (col.TypeName is { } ctn)
                 {
                     ResolveTypeRef(ctn);
@@ -878,7 +916,7 @@ internal sealed partial class Binder
         var routine = ResolveRoutineRef(call.Name, -1);
         foreach (var named in call.NamedArgs)
         {
-            var k = _d.Normalize(named.Text, quoted: false);
+            var k = named.Kind == TokenKind.QuotedIdent ? _d.Normalize(named.Value, quoted: true) : _d.Normalize(named.Text, quoted: false);
             if (routine?.Params.FirstOrDefault(p => p.Key == k) is { } p)
             {
                 Ref(named, p.Symbol, Kind.Parameter);
@@ -940,7 +978,7 @@ internal sealed partial class Binder
         _cat.Add(obj);
         _ever.Add(obj);
         EmitQualifiers((dbId, schemaId, nameId), obj);
-        Def(nameId.Token, obj.Symbol, Kind.Package, nameId.Text, StmtDocs((p.IsBody ? "PACKAGE BODY " : "PACKAGE ") + Qualified(obj)), Range(_stmt));
+        Def(nameId.Token, obj.Symbol, Kind.Package, nameId.Text, StmtDocs((p.IsLibrary ? "LIBRARY " : p.IsBody ? "PACKAGE BODY " : "PACKAGE ") + Qualified(obj)), Range(_stmt));
         var savedPkg = _package;
         var savedCtx = _ctx;
         _package = obj;

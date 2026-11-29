@@ -1,0 +1,16 @@
+  {
+    "finance-service": {
+      "object_owner": {
+        "object_privileges": [
+          { "schema": "FINANCE", "name": "EXCHANGE_RATES", "privileges_with_grant_option": ["SELECT"] }
+--                     ^^^^^^^ reference scip-sql . hana . FINANCE/
+--                                        ^^^^^^^^^^^^^^ reference scip-sql . hana . FINANCE/EXCHANGE_RATES#
+        ]
+      },
+      "application_user": {
+        "schema_privileges": [ { "schema": "FINANCE", "privileges": ["SELECT"] } ]
+--                                          ^^^^^^^ reference scip-sql . hana . FINANCE/
+      }
+    }
+  }
+  

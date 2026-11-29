@@ -1,0 +1,5 @@
+scip-sql . hana . FINANCE/
+scip-sql . hana . FINANCE/EXCHANGE_RATES#
+scip-sql . hana . REPORTING/
+scip-sql . hana . SYS/
+scip-sql . hana . SYS/DUMMY#

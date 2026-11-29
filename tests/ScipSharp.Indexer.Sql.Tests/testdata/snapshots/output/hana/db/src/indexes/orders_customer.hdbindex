@@ -1,0 +1,13 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::Orders`#`acme.shop::IDX_ORDERS_CUSTOMER`:
+  INDEX "acme.shop::IDX_ORDERS_CUSTOMER" ON "acme.shop::Orders" ("CUSTOMER_ID")
+--      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::Orders`#`acme.shop::IDX_ORDERS_CUSTOMER`:
+--                                       kind Key
+--                                       display_name acme.shop::IDX_ORDERS_CUSTOMER
+--                                       documentation
+--                                       > ```sql
+--                                       > INDEX acme.shop::IDX_ORDERS_CUSTOMER ON default.acme.shop::Orders
+--                                       > ```
+--                                          ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+--                                                               ^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#CUSTOMER_ID.
+--                                                                            ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::Orders`#`acme.shop::IDX_ORDERS_CUSTOMER`:
+  

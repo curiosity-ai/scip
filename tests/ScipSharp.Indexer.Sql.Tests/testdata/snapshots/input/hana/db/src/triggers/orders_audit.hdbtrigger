@@ -1,0 +1,7 @@
+TRIGGER "acme.shop::orders_audit"
+  AFTER UPDATE ON "acme.shop::Orders"
+  REFERENCING NEW ROW new_row, OLD ROW old_row
+  FOR EACH ROW
+BEGIN
+  INSERT INTO "acme.shop::OrderLog" VALUES (:new_row."ID", :old_row."STATUS", :new_row."STATUS");
+END

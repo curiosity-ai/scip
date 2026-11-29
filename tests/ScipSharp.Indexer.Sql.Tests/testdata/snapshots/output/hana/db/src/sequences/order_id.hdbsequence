@@ -1,0 +1,14 @@
+--⌄ enclosing_range_start scip-sql . hana . default/`acme.shop::order_id`#
+  SEQUENCE "acme.shop::order_id" START WITH 1000
+--         ^^^^^^^^^^^^^^^^^^^^^ definition scip-sql . hana . default/`acme.shop::order_id`#
+--                               kind Object
+--                               display_name acme.shop::order_id
+--                               documentation
+--                               > ```sql
+--                               > SEQUENCE default.acme.shop::order_id
+--                               > ```
+    RESET BY SELECT IFNULL(MAX("ID"), 0) + 1 FROM "acme.shop::Orders"
+--                             ^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#ID.
+--                                                ^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Orders`#
+--                                                                  ⌃ enclosing_range_end scip-sql . hana . default/`acme.shop::order_id`#
+  

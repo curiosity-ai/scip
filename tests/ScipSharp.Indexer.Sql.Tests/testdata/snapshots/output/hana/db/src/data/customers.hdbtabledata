@@ -1,0 +1,13 @@
+  {
+    "format_version": 1,
+    "imports": [{
+      "target_table": "acme.shop::Customers",
+--                     ^^^^^^^^^^^^^^^^^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#
+      "source_data": { "data_type": "CSV", "file_name": "customers.csv", "has_header": true },
+      "import_settings": { "import_columns": ["ID", "NAME", "COUNTRY"] }
+--                                             ^^ reference scip-sql . hana . default/`acme.shop::Customers`#ID.
+--                                                   ^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#NAME.
+--                                                           ^^^^^^^ reference scip-sql . hana . default/`acme.shop::Customers`#COUNTRY.
+    }]
+  }
+  
