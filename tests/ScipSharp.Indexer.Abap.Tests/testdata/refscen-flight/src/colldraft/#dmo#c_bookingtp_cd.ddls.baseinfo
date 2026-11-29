@@ -1,0 +1,14 @@
+{
+  "BASEINFO": {
+    "FROM": [
+      "/DMO/R_BOOKINGTP_CD"
+    ],
+    "ASSOCIATED": [
+      "/DMO/C_TRAVELTP_CD",
+      "/DMO/R_TRAVELTP_CD"
+    ],
+    "BASE": [
+      "/DMO/R_BOOKINGTP_CD"
+    ]
+  }
+}

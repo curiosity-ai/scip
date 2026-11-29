@@ -21,6 +21,13 @@
     <DD03P_TABLE>
      <DD03P>
       <FIELDNAME>NAME</FIELDNAME>
+*                ^^^^ definition scip-abap abap basic . ZSHAPE_ROW#NAME.
+*                     kind Field
+*                     display_name NAME
+*                     documentation
+*                     > ```abap
+*                     > ZSHAPE_ROW-NAME TYPE strg
+*                     > ```
       <ADMINFIELD>0</ADMINFIELD>
       <INTTYPE>g</INTTYPE>
       <DATATYPE>STRG</DATATYPE>

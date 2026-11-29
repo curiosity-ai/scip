@@ -1,0 +1,219 @@
+ managed implementation in class ZRAP100_BP_TravelTP_SOL unique;
+*                                ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL#
+ strict ( 2 );
+ with draft;
+ define behavior for ZRAP100_R_TRAVELTP_SOL alias Travel
+*                    ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
+*                                                 ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
+ persistent table zrap100_atravsol
+*                 ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#
+ draft table zrap100_dtravsol
+*            ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_DTRAVSOL#
+ etag master LocalLastChangedAt
+*            ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LOCALLASTCHANGEDAT.
+ lock master total etag LastChangedAt
+*                       ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LASTCHANGEDAT.
+ authorization master ( global )
+ early numbering
+ {
+ 
+   field ( readonly )
+   CreatedAt,
+*  ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CREATEDAT.
+   CreatedBy,
+*  ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CREATEDBY.
+   LastChangedAt,
+*  ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LASTCHANGEDAT.
+   LocalLastChangedAt,
+*  ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LOCALLASTCHANGEDAT.
+   LocalLastChangedBy;
+*  ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LOCALLASTCHANGEDBY.
+ 
+   field ( readonly )
+   TravelID;
+*  ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TRAVELID.
+ 
+   field ( mandatory )
+   CustomerID,
+*  ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
+   BeginDate,
+*  ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
+   EndDate;
+*  ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
+ 
+ 
+   create;
+   update ( features : instance ) ;
+   delete ( features : instance ) ;
+ 
+   determination setStatusToOpen on modify { create; }
+*                ^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#SETSTATUSTOOPEN().
+*                                kind Method
+*                                display_name setStatusToOpen
+*                                documentation
+*                                > ```bdef
+*                                > determination setStatusToOpen on modify { create; }
+*                                > ```
+ 
+   validation validateCustomer on save { create; field CustomerID; }
+*             ^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATECUSTOMER().
+*                              kind Method
+*                              display_name validateCustomer
+*                              documentation
+*                              > ```bdef
+*                              > validation validateCustomer on save { create; field CustomerID; }
+*                              > ```
+*                                                      ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
+   validation validateDates on save { create; field BeginDate, EndDate; }
+*             ^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATEDATES().
+*                           kind Method
+*                           display_name validateDates
+*                           documentation
+*                           > ```bdef
+*                           > validation validateDates on save { create; field BeginDate, EndDate; }
+*                           > ```
+*                                                   ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
+*                                                              ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
+ 
+   action ( features : instance ) deductDiscount parameter /dmo/a_travel_discount result [1] $self;
+*                                 ^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DEDUCTDISCOUNT().
+*                                                kind Method
+*                                                display_name deductDiscount
+*                                                documentation
+*                                                > ```bdef
+*                                                > action ( features : instance ) deductDiscount parameter /dmo/a_travel_discount result [1] $self;
+*                                                > ```
+*                                                          ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/A_TRAVEL_DISCOUNT`#
+   factory action copyTravel [1];
+*                 ^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#COPYTRAVEL().
+*                            kind Method
+*                            display_name copyTravel
+*                            documentation
+*                            > ```bdef
+*                            > factory action copyTravel [1];
+*                            > ```
+ 
+   action ( features : instance ) acceptTravel result [1] $self;
+*                                 ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACCEPTTRAVEL().
+*                                              kind Method
+*                                              display_name acceptTravel
+*                                              documentation
+*                                              > ```bdef
+*                                              > action ( features : instance ) acceptTravel result [1] $self;
+*                                              > ```
+   action ( features : instance ) rejectTravel result [1] $self;
+*                                 ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#REJECTTRAVEL().
+*                                              kind Method
+*                                              display_name rejectTravel
+*                                              documentation
+*                                              > ```bdef
+*                                              > action ( features : instance ) rejectTravel result [1] $self;
+*                                              > ```
+ 
+ 
+   draft action ( features : instance ) Edit;
+*                                       ^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#EDIT().
+*                                            kind Method
+*                                            display_name Edit
+*                                            documentation
+*                                            > ```bdef
+*                                            > draft action ( features : instance ) Edit;
+*                                            > ```
+   draft action Activate optimized;
+*               ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACTIVATE().
+*                        kind Method
+*                        display_name Activate
+*                        documentation
+*                        > ```bdef
+*                        > draft action Activate optimized;
+*                        > ```
+   draft action Discard;
+*               ^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DISCARD().
+*                       kind Method
+*                       display_name Discard
+*                       documentation
+*                       > ```bdef
+*                       > draft action Discard;
+*                       > ```
+   draft action Resume;
+*               ^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#RESUME().
+*                      kind Method
+*                      display_name Resume
+*                      documentation
+*                      > ```bdef
+*                      > draft action Resume;
+*                      > ```
+   draft determine action Prepare
+*                         ^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#PREPARE().
+*                                 kind Method
+*                                 display_name Prepare
+*                                 documentation
+*                                 > ```bdef
+*                                 > draft determine action Prepare { validation validateCustomer; validation validateDates; }
+*                                 > ```
+   {
+     validation validateCustomer;
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATECUSTOMER().
+     validation validateDates; }
+*               ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATEDATES().
+ 
+ 
+   mapping for zrap100_atravsol
+*              ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#
+     {
+       TravelID           = travel_id;
+*      ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TRAVELID.
+*                           ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#TRAVEL_ID.
+       AgencyID           = agency_id;
+*      ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#AGENCYID.
+*                           ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#AGENCY_ID.
+       CustomerID         = customer_id;
+*      ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
+*                           ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#CUSTOMER_ID.
+       BeginDate          = begin_date;
+*      ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
+*                           ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#BEGIN_DATE.
+       EndDate            = end_date;
+*      ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
+*                           ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#END_DATE.
+       BookingFee         = booking_fee;
+*      ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BOOKINGFEE.
+*                           ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#BOOKING_FEE.
+       TotalPrice         = total_price;
+*      ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TOTALPRICE.
+*                           ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#TOTAL_PRICE.
+       CurrencyCode       = currency_code;
+*      ^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CURRENCYCODE.
+*                           ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#CURRENCY_CODE.
+       Description        = description;
+*      ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DESCRIPTION.
+*                           ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#DESCRIPTION.
+       OverallStatus      = overall_status;
+*      ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
+*                           ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#OVERALL_STATUS.
+       Attachment         = attachment;
+*      ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ATTACHMENT.
+*                           ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#ATTACHMENT.
+       MimeType           = mime_type;
+*      ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#MIMETYPE.
+*                           ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#MIME_TYPE.
+       FileName           = file_name;
+*      ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#FILENAME.
+*                           ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#FILE_NAME.
+       CreatedBy          = created_by;
+*      ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CREATEDBY.
+*                           ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#CREATED_BY.
+       CreatedAt          = created_at;
+*      ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CREATEDAT.
+*                           ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#CREATED_AT.
+       LocalLastChangedBy = local_last_changed_by;
+*      ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LOCALLASTCHANGEDBY.
+*                           ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#LOCAL_LAST_CHANGED_BY.
+       LocalLastChangedAt = local_last_changed_at;
+*      ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LOCALLASTCHANGEDAT.
+*                           ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#LOCAL_LAST_CHANGED_AT.
+       LastChangedAt      = last_changed_at;
+*      ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LASTCHANGEDAT.
+*                           ^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_ATRAVSOL#LAST_CHANGED_AT.
+     }
+ }

@@ -1,0 +1,54 @@
+managed implementation in class zbp_i_rap_travel unique;
+strict ( 2 );
+
+define behavior for ZI_RAP_Travel alias Travel
+persistent table zrap_atravel
+lock master
+authorization master ( instance )
+etag master LastChangedAt
+early numbering
+{
+  create;
+  update;
+  delete;
+
+  field ( readonly ) TravelID, LastChangedAt;
+  field ( mandatory ) AgencyID, CustomerID, BeginDate, EndDate;
+
+  action ( features : instance ) acceptTravel result [1] $self;
+  action deductDiscount parameter ZA_RAP_Discount result [1] $self;
+  determination setInitialStatus on modify { create; }
+  validation validateDates on save { create; field BeginDate, EndDate; }
+
+  association _Booking { create; }
+
+  mapping for zrap_atravel
+  {
+    TravelID = travel_id;
+    AgencyID = agency_id;
+    CustomerID = customer_id;
+    BeginDate = begin_date;
+    EndDate = end_date;
+    TotalPrice = total_price;
+    CurrencyCode = currency_code;
+    Description = description;
+    OverallStatus = overall_status;
+    LastChangedAt = last_changed_at;
+  }
+}
+
+define behavior for ZI_RAP_Booking alias Booking
+persistent table zrap_abooking
+lock dependent by _Travel
+authorization dependent by _Travel
+early numbering
+{
+  update;
+  delete;
+  field ( readonly ) TravelID, BookingID;
+  association _Travel;
+  mapping for zrap_abooking corresponding
+  {
+    BookingID = booking_id;
+  }
+}

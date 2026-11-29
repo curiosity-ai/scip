@@ -26,7 +26,7 @@ public sealed record AbapIndexerSettings(
 /// Indexes a folder of ABAP sources in abapGit layout (<c>zcl_foo.clas.abap</c>, <c>zprog.prog.abap</c>,
 /// <c>ztable.tabl.xml</c>, …): parses them, runs the syntax check and turns its scopes and references into SCIP.
 /// </summary>
-internal sealed class AbapProjectIndexer
+internal sealed partial class AbapProjectIndexer
 {
     public const string ToolName = "scip-abap";
     public const string ToolVersion = "0.1.0";
@@ -102,6 +102,7 @@ internal sealed class AbapProjectIndexer
         }
 
         DeclareObjects(objects);
+        DeclareCds(reg, objects);
         var scopes = results.SelectMany(r => AllScopes(r.Spaghetti.GetTop(), [])).ToList();
         DeclareObjectOriented(objects, scopes);
         DeclareScopes(scopes);
@@ -114,6 +115,7 @@ internal sealed class AbapProjectIndexer
             }
         }
 
+        ReferenceCds();
         foreach (var f in _files.Values.Where(f => f.Abap != null))
         {
             StatementOccurrences(f);
@@ -182,7 +184,7 @@ internal sealed class AbapProjectIndexer
     }
 
     private static bool IsSource(string path) =>
-        path.EndsWith(".abap", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
+        path.EndsWith(".abap", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || IsCdsSource(path);
 
     // ------------------------------------------------------------------ declarations
     private void DeclareObjects(List<IObject> objects)
@@ -212,6 +214,9 @@ internal sealed class AbapProjectIndexer
                         }
                     }
 
+                    break;
+                case var _ when CdsObjectTypes.Contains(o.GetType()):
+                    // declared with their sources, see AbapProjectIndexer.Cds.cs and AbapProjectIndexer.Rap.cs
                     break;
                 default:
                     var xml = o.GetXMLFile();
@@ -490,7 +495,7 @@ internal sealed class AbapProjectIndexer
         }
     }
 
-    private void Info(string symbol, string displayName, Kind kind, FileState file, string? description, string? signature = null)
+    private void Info(string symbol, string displayName, Kind kind, FileState file, string? description, string? signature = null, string fence = "abap")
     {
         if (_symbolStates.ContainsKey(symbol))
         {
@@ -500,7 +505,7 @@ internal sealed class AbapProjectIndexer
         var info = new SymbolInformation { Symbol = symbol, DisplayName = displayName, Kind = kind };
         if (signature != null)
         {
-            info.Documentation.Add($"```abap\n{signature}\n```");
+            info.Documentation.Add($"```{fence}\n{signature}\n```");
         }
 
         if (!string.IsNullOrWhiteSpace(description))
@@ -709,6 +714,7 @@ internal sealed class AbapProjectIndexer
                 }
             }
 
+            RapStatementOccurrences(f, s);
             switch (s.Get())
             {
                 case St.ClassImplementation:
@@ -789,7 +795,7 @@ internal sealed class AbapProjectIndexer
 
     private sealed record SymbolState(SymbolInformation Info, string File);
 
-    private sealed class FileState(string path, string text)
+    private sealed partial class FileState(string path, string text)
     {
         private readonly Dictionary<(int, int, int, int, string), int> _occurrences = [];
         private readonly List<(int[] Range, Occurrence Occurrence)> _list = [];
@@ -797,11 +803,13 @@ internal sealed class AbapProjectIndexer
 
         public string Path { get; } = path;
 
+        public string Text { get; } = text;
+
         public IObject? Owner { get; set; }
 
         public ABAPFile? Abap { get; set; }
 
-        private string[] Rows => _rows ??= text.Split('\n');
+        private string[] Rows => _rows ??= Text.Split('\n');
 
         public static int[] RangeOf(AbstractToken token)
         {
@@ -909,6 +917,18 @@ internal sealed class AbapProjectIndexer
             return b.Append(text.Length > 400 ? text[..400] + " …" : text).ToString();
         }
 
+        private static string DocumentLanguage(string path)
+        {
+            var extension = System.IO.Path.GetExtension(path).ToLowerInvariant();
+            return extension switch
+            {
+                ".abap" => "abap",
+                ".xml" => "xml",
+                ".asbdef" => "bdef",
+                _ => "cds",
+            };
+        }
+
         public Document Build(Dictionary<string, SymbolState> symbols, IEnumerable<SymbolState> declaredHere, Dictionary<string, SymbolInformation> external)
         {
             bool Known(string symbol) => SymbolParser.IsLocalSymbol(symbol) || symbols.ContainsKey(symbol) || external.ContainsKey(symbol);
@@ -916,7 +936,7 @@ internal sealed class AbapProjectIndexer
             var doc = new Document
             {
                 RelativePath = Path,
-                Language = Path.EndsWith(".abap", StringComparison.OrdinalIgnoreCase) ? "abap" : "xml",
+                Language = DocumentLanguage(Path),
                 PositionEncoding = PositionEncoding.Utf16CodeUnitOffsetFromLineStart,
             };
             doc.Occurrences.AddRange(_list.Where(o => Known(o.Occurrence.Symbol)).OrderBy(o => o.Range[0]).ThenBy(o => o.Range[1]).Select(o => o.Occurrence));

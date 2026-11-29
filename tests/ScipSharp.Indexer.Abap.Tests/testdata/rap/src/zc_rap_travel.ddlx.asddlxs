@@ -1,0 +1,12 @@
+@Metadata.layer: #CORE
+@UI: { headerInfo: { typeName: 'Travel', typeNamePlural: 'Travels', title: { value: 'TravelID' } } }
+annotate entity ZC_RAP_Travel with
+{
+  @UI.facet: [ { id: 'Travel', purpose: #STANDARD, type: #IDENTIFICATION_REFERENCE, label: 'Travel', position: 10 } ]
+  @UI: { lineItem: [ { position: 10 } ], identification: [ { position: 10 } ] }
+  TravelID;
+  @UI: { lineItem: [ { position: 20 }, { type: #FOR_ACTION, dataAction: 'acceptTravel', label: 'Accept' } ] }
+  AgencyID;
+  @UI.hidden: true
+  LastChangedAt;
+}

@@ -635,12 +635,19 @@ public class ObjectOriented
         return null;
     }
 
+    /// <summary>
+    /// Not in abaplint: the local handler and saver classes of every behavior pool inherit from these RAP framework classes,
+    /// which are never part of the sources; they declare nothing a handler uses, so a missing one is tolerated.
+    /// </summary>
+    private static bool IsRapFrameworkClass(string name) =>
+        JsString.ToUpper(name) is "CL_ABAP_BEHAVIOR_HANDLER" or "CL_ABAP_BEHAVIOR_SAVER" or "CL_ABAP_BEHAVIOR_SAVER_FAILED" or "CL_ABAP_BEHAVIOR_EVENT_HANDLER";
+
     private IClassDefinition? FindSuperDefinition(string name)
     {
         var csup = this.scope.FindClassDefinition(name);
         if (csup == null)
         {
-            if (this.scope.GetRegistry().GetConfig().GetSyntaxSetttings().TolerateMissingSuperClass)
+            if (this.scope.GetRegistry().GetConfig().GetSyntaxSetttings().TolerateMissingSuperClass || IsRapFrameworkClass(name))
             {
                 return null; // not in abaplint: the super class is outside the sources, what it declares is unknown
             }
