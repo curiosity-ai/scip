@@ -66,10 +66,13 @@
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap basic . ZCL_CIRCLE#CONSTRUCTOR().
  
-*  ⌄ enclosing_range_start scip-abap abap basic . ZIF_SHAPE#AREA().
+*  ⌄ enclosing_range_start scip-abap abap basic . ZCL_CIRCLE#`ZIF_SHAPE~AREA`().
    METHOD zif_shape~area.
 *         ^^^^^^^^^ reference scip-abap abap basic . ZIF_SHAPE#
-*                   ^^^^ definition scip-abap abap basic . ZIF_SHAPE#AREA().
+*                   ^^^^ definition scip-abap abap basic . ZCL_CIRCLE#`ZIF_SHAPE~AREA`().
+*                        kind Method
+*                        display_name zif_shape~area
+*                        relationship scip-abap abap basic . ZIF_SHAPE#AREA(). implementation reference
      DATA(lv_square) = mv_radius * mv_radius.
 *         ^^^^^^^^^ definition local 0
 *                   kind Variable
@@ -85,6 +88,6 @@
 *              ^^^^ reference scip-abap abap basic . ZCL_BASE#C_PI.
 *                     ^^^^^^^^^ reference local 0
    ENDMETHOD.
-*           ⌃ enclosing_range_end scip-abap abap basic . ZIF_SHAPE#AREA().
+*           ⌃ enclosing_range_end scip-abap abap basic . ZCL_CIRCLE#`ZIF_SHAPE~AREA`().
  ENDCLASS.
  

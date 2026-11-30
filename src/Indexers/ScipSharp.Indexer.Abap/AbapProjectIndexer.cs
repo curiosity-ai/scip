@@ -46,6 +46,7 @@ internal sealed partial class AbapProjectIndexer
     private readonly HashSet<string> _globalOo = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _ddicByName = new(StringComparer.Ordinal);
     private readonly List<(IInterfaceDefinition Def, string Symbol)> _ooDefinitions = [];
+    private readonly List<(string Symbol, string InterfaceMethod, string Class, string Component)> _implementations = [];
     private Dictionary<string, IInterfaceDefinition>? _ooBySymbol;
     private int _localCounter;
 
@@ -120,6 +121,8 @@ internal sealed partial class AbapProjectIndexer
         {
             StatementOccurrences(f);
         }
+
+        AddImplementationRelationships();
 
         // grouped once: picking each file's symbols out of all symbols made writing the documents quadratic
         var symbolsByFile = _symbolStates.Values.ToLookup(s => s.File, StringComparer.Ordinal);
@@ -703,8 +706,20 @@ internal sealed partial class AbapProjectIndexer
     private void StatementOccurrences(FileState f)
     {
         StatementNode? body = null;
+        string? currentClass = null;
         foreach (var s in f.Abap!.GetStatements())
         {
+            if (s.Get() is St.ClassImplementation)
+            {
+                currentClass = s.FindDirectExpression<Ex.ClassName>()?.GetFirstToken() is { } named && named.GetStart() is not VirtualPosition
+                    ? ResolveOo(named.GetStr(), f.Path)
+                    : null;
+            }
+            else if (s.Get() is St.EndClass)
+            {
+                currentClass = null;
+            }
+
             // the body of a method, form or function module is the enclosing range of its definition: the calls made inside it are its calls
             if (s.Get() is St.MethodImplementation or St.Form or St.FunctionModule)
             {
@@ -714,7 +729,7 @@ internal sealed partial class AbapProjectIndexer
             {
                 if (body != null)
                 {
-                    EncloseBody(f, body, s);
+                    EncloseBody(f, body, s, currentClass);
                 }
 
                 body = null;
@@ -791,7 +806,7 @@ internal sealed partial class AbapProjectIndexer
     /// declared in the class definition and implemented elsewhere, so the occurrence at the name in <c>METHOD x.</c> becomes a second
     /// definition of the method; a form and a function module are defined at that name already.
     /// </summary>
-    private static void EncloseBody(FileState f, StatementNode start, StatementNode end)
+    private void EncloseBody(FileState f, StatementNode start, StatementNode end, string? currentClass)
     {
         var name = start.Get() switch
         {
@@ -806,7 +821,108 @@ internal sealed partial class AbapProjectIndexer
 
         var from = start.GetStart();
         var to = end.GetEnd();
-        f.Enclose(FileState.RangeOf(name), [from.GetRow() - 1, from.GetCol() - 1, to.GetRow() - 1, to.GetCol() - 1], start.Get() is St.MethodImplementation);
+        int[] enclosing = [from.GetRow() - 1, from.GetCol() - 1, to.GetRow() - 1, to.GetCol() - 1];
+        if (start.Get() is St.MethodImplementation && currentClass != null && DefineInterfaceImplementation(f, name, enclosing, currentClass))
+        {
+            return;
+        }
+
+        f.Enclose(FileState.RangeOf(name), enclosing, start.Get() is St.MethodImplementation);
+    }
+
+    /// <summary>
+    /// <c>METHOD zif_x~m.</c> (or its alias) implements an interface method for one class: it is a definition of a symbol of its own,
+    /// <c>ZCL_X#ZIF_X~M().</c>, that is related to the interface's method, so the implementers do not merge into one symbol and the calls
+    /// made inside the body are the implementation's. The occurrence the syntax check recorded to the interface's method becomes that definition.
+    /// </summary>
+    private bool DefineInterfaceImplementation(FileState f, AbstractToken name, int[] enclosing, string currentClass)
+    {
+        var text = name.GetStr();
+        var component = text;
+        var viaAlias = false;
+        if (text.IndexOf('~', StringComparison.Ordinal) <= 0)
+        {
+            var bySymbol = _ooBySymbol ??= _ooDefinitions.GroupBy(d => d.Symbol, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Def, StringComparer.Ordinal);
+            var alias = bySymbol.TryGetValue(currentClass, out var def)
+                ? (def.GetAliases() ?? []).FirstOrDefault(a => AbapSymbols.Upper(a.GetName()) == AbapSymbols.Upper(text))
+                : null;
+            if (alias == null)
+            {
+                return false;
+            }
+
+            component = alias.GetComponent();
+            viaAlias = true;
+        }
+
+        var tilde = component.IndexOf('~', StringComparison.Ordinal);
+        if (tilde <= 0 || tilde == component.Length - 1)
+        {
+            return false;
+        }
+
+        var interfaceMethod = AbapSymbols.Child(ResolveOo(component[..tilde], f.Path), AbapSymbols.Method(component[(tilde + 1)..]));
+        var symbol = AbapSymbols.Child(currentClass, AbapSymbols.Method(component));
+        EnsureExternal(interfaceMethod, Kind.Method);
+        Info(symbol, component, Kind.Method, f, null);
+        _implementations.Add((symbol, interfaceMethod, currentClass, component));
+
+        var range = FileState.RangeOf(name);
+        var member = !viaAlias && range.Length == 3 ? [range[0], range[1] + text.IndexOf('~', StringComparison.Ordinal) + 1, range[2]] : range;
+        f.DefineImplementation(range, member, enclosing, symbol);
+        return true;
+    }
+
+    /// <summary>
+    /// Relates each implementation to the interface method it implements and, when it redefines an inherited implementation, to that one;
+    /// an alias of an interface method refers to the class's implementation of it.
+    /// </summary>
+    private void AddImplementationRelationships()
+    {
+        var bySymbol = _ooBySymbol ??= _ooDefinitions.GroupBy(d => d.Symbol, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Def, StringComparer.Ordinal);
+        foreach (var (symbol, interfaceMethod, cls, component) in _implementations)
+        {
+            var info = _symbolStates[symbol].Info;
+            info.Relationships.Add(new Relationship { Symbol = interfaceMethod, IsImplementation = true, IsReference = true });
+            var current = cls;
+            for (var depth = 0; depth < 50 && bySymbol.TryGetValue(current, out var def) && def.GetSuperClass() is { Length: > 0 } super; depth++)
+            {
+                current = ResolveOo(super, def.GetFilename());
+                var inherited = AbapSymbols.Child(current, AbapSymbols.Method(component));
+                if (_symbolStates.ContainsKey(inherited))
+                {
+                    info.Relationships.Add(new Relationship { Symbol = inherited, IsImplementation = true, IsReference = true });
+                    break;
+                }
+            }
+        }
+
+        foreach (var (def, symbol) in _ooDefinitions)
+        {
+            foreach (var alias in def.GetAliases() ?? [])
+            {
+                var component = alias.GetComponent();
+                var tilde = component?.IndexOf('~', StringComparison.Ordinal) ?? -1;
+                if (tilde <= 0 || tilde == component!.Length - 1)
+                {
+                    continue;
+                }
+
+                if (!_symbolStates.TryGetValue(AbapSymbols.Child(symbol, AbapSymbols.Term(alias.GetName())), out var state))
+                {
+                    continue;
+                }
+
+                var target = AbapSymbols.Child(symbol, AbapSymbols.Method(component));
+                if (!_symbolStates.ContainsKey(target))
+                {
+                    target = AbapSymbols.Child(ResolveOo(component[..tilde], alias.GetFilename()), AbapSymbols.Method(component[(tilde + 1)..]));
+                    EnsureExternal(target, Kind.Method);
+                }
+
+                state.Info.Relationships.Add(new Relationship { Symbol = target, IsReference = true });
+            }
+        }
     }
 
     private void AddQuotedName(FileState f, AbstractToken token, Func<string, string> symbolOf, Kind kind)
@@ -893,6 +1009,43 @@ internal sealed partial class AbapProjectIndexer
                 occurrence.SymbolRoles |= (int)SymbolRole.Definition;
                 occurrence.SetEnclosingSourceRange(range);
             }
+        }
+
+        /// <summary>
+        /// Turns the occurrence of a method (or alias) recorded within <paramref name="name"/> into the definition of <paramref name="symbol"/>
+        /// enclosing <paramref name="enclosing"/>; without one, adds it at <paramref name="member"/>.
+        /// </summary>
+        public void DefineImplementation(int[] name, int[] member, int[] enclosing, string symbol)
+        {
+            var row = name[0];
+            var end = name.Length == 3 ? name[2] : name[3];
+            var range = ScipSharp.Range.CreateUnchecked(enclosing);
+            if (_byRow.TryGetValue(row, out var onRow))
+            {
+                foreach (var occurrence in onRow)
+                {
+                    var r = occurrence.GetSourceRange()!.Value;
+                    if (r.Start.Line != r.End.Line || r.Start.Character < name[1] || r.End.Character > end || occurrence.Symbol.EndsWith('#')
+                        || !occurrence.Symbol.EndsWith('.') || occurrence.TryGetEnclosingSourceRange(out _))
+                    {
+                        continue;
+                    }
+
+                    var oldKey = (r.Start.Line, r.Start.Character, r.End.Line, r.End.Character, occurrence.Symbol);
+                    if (_occurrences.Remove(oldKey, out var at))
+                    {
+                        _occurrences[(r.Start.Line, r.Start.Character, r.End.Line, r.End.Character, symbol)] = at;
+                    }
+
+                    occurrence.Symbol = symbol;
+                    occurrence.SymbolRoles |= (int)SymbolRole.Definition;
+                    occurrence.SetEnclosingSourceRange(range);
+                    return;
+                }
+            }
+
+            Add(member, symbol, SymbolRole.Definition);
+            SetEnclosing(member, symbol, enclosing);
         }
 
         /// <summary>Sets the enclosing range of the occurrence <see cref="Add"/> recorded at <paramref name="range"/>.</summary>

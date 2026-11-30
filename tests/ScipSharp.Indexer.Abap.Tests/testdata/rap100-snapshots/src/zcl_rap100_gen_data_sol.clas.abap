@@ -22,7 +22,12 @@
  CLASS zcl_rap100_gen_data_sol IMPLEMENTATION.
 *      ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZCL_RAP100_GEN_DATA_SOL#
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZCL_RAP100_GEN_DATA_SOL#`IF_OO_ADT_CLASSRUN~MAIN`().
    METHOD if_oo_adt_classrun~main.
+*                            ^^^^ definition scip-abap abap rap100 . ZCL_RAP100_GEN_DATA_SOL#`IF_OO_ADT_CLASSRUN~MAIN`().
+*                                 kind Method
+*                                 display_name if_oo_adt_classrun~main
+*                                 relationship scip-abap abap . . IF_OO_ADT_CLASSRUN#MAIN(). implementation reference
      DATA:
        group_id   TYPE string VALUE 'sol',
 *      ^^^^^^^^ definition local 0
@@ -100,6 +105,7 @@
      out->write( |[RAP100] Demo data generated for table ZRAP100_ATRAV{ group_id }. | ).
 *                                                                       ^^^^^^^^ reference local 0
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZCL_RAP100_GEN_DATA_SOL#`IF_OO_ADT_CLASSRUN~MAIN`().
  ENDCLASS.
  
  

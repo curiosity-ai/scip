@@ -104,6 +104,73 @@ public class IndexerTests
         await Assert.That(inside).DoesNotContain(Package + "ZCL_BASE#C_PI.");
     }
 
+    private static List<string> SymbolsInside(string relativePath, string symbol)
+    {
+        var (_, enclosing) = EnclosedDefinition(relativePath, symbol);
+        return Built.Value.Documents.Single(d => d.RelativePath == relativePath).Occurrences
+            .Where(o => o.TryGetSourceRange(out var r) && r.Start >= enclosing.Start && r.Start < enclosing.End)
+            .Select(o => o.Symbol)
+            .ToList();
+    }
+
+    [Test]
+    public async Task ClassesImplementingOneInterfaceMethodGetASymbolEachAndTheirOwnCalls()
+    {
+        const string circle = "ZCL_CIRCLE#`ZIF_SHAPE~AREA`().";
+        const string square = "ZCL_SQUARE#`ZIF_SHAPE~AREA`().";
+        var symbols = Built.Value.Documents.SelectMany(d => d.Symbols).ToDictionary(s => s.Symbol, StringComparer.Ordinal);
+
+        // both are definitions enclosing their METHOD .. ENDMETHOD, and neither is the interface's method
+        var (circleDef, circleRange) = EnclosedDefinition("src/zcl_circle.clas.abap", circle);
+        var (squareDef, squareRange) = EnclosedDefinition("src/zcl_square.clas.abap", square);
+        await Assert.That((circleDef.SymbolRoles & (int)SymbolRole.Definition) != 0).IsTrue();
+        await Assert.That((squareDef.SymbolRoles & (int)SymbolRole.Definition) != 0).IsTrue();
+        await Assert.That(circleRange.Start.Line).IsEqualTo(17);
+        await Assert.That(circleRange.End.Line).IsEqualTo(20);
+        await Assert.That(squareRange.Start.Line).IsEqualTo(15);
+        await Assert.That(squareRange.End.Line).IsEqualTo(17);
+        await Assert.That(circleDef.GetSourceRange()!.Value.Start.Character).IsEqualTo(19);
+
+        // each implements the interface's method
+        foreach (var impl in new[] { circle, square })
+        {
+            var info = symbols[Package + impl];
+            await Assert.That(info.Kind).IsEqualTo(SymbolInformation.Types.Kind.Method);
+            await Assert.That(info.Relationships.Any(r => r.Symbol == Package + "ZIF_SHAPE#AREA()." && r.IsImplementation)).IsTrue();
+        }
+
+        // the calls and reads inside a body are that class's: no mixing
+        var inCircle = SymbolsInside("src/zcl_circle.clas.abap", circle);
+        var inSquare = SymbolsInside("src/zcl_square.clas.abap", square);
+        await Assert.That(inCircle).Contains(Package + "ZCL_BASE#C_PI.");
+        await Assert.That(inCircle).DoesNotContain(Package + "ZCL_SQUARE#SIDE_SQUARED().");
+        await Assert.That(inSquare).Contains(Package + "ZCL_SQUARE#SIDE_SQUARED().");
+        await Assert.That(inSquare).DoesNotContain(Package + "ZCL_BASE#C_PI.");
+    }
+
+    [Test]
+    public async Task TheInterfaceMethodKeepsItsReferencesAndIsNoLongerDefinedByImplementers()
+    {
+        var interfaceMethod = Package + "ZIF_SHAPE#AREA().";
+        var occurrences = Built.Value.Documents.SelectMany(d => d.Occurrences.Select(o => (d.RelativePath, Occurrence: o))).Where(o => o.Occurrence.Symbol == interfaceMethod).ToList();
+
+        // the calls through the interface, in the base class and in a consumer that only knows the interface or an alias of it
+        await Assert.That(occurrences.Any(o => o.RelativePath == "src/zcl_base.clas.abap" && (o.Occurrence.SymbolRoles & (int)SymbolRole.Definition) == 0)).IsTrue();
+        await Assert.That(occurrences.Any(o => o.RelativePath == "src/zcl_shape_user.clas.abap" && (o.Occurrence.SymbolRoles & (int)SymbolRole.Definition) == 0)).IsTrue();
+
+        // the only definition is the interface's own declaration
+        await Assert.That(occurrences.Where(o => (o.Occurrence.SymbolRoles & (int)SymbolRole.Definition) != 0).Select(o => o.RelativePath)).IsEquivalentTo(["src/zif_shape.intf.abap"]);
+    }
+
+    [Test]
+    public async Task AnAliasOfAnInterfaceMethodRefersToTheClassesImplementation()
+    {
+        var symbols = Built.Value.Documents.SelectMany(d => d.Symbols).ToDictionary(s => s.Symbol, StringComparer.Ordinal);
+        var alias = symbols[Package + "ZCL_SQUARE#GET_AREA."];
+        await Assert.That(alias.Relationships.Any(r => r.Symbol == Package + "ZCL_SQUARE#`ZIF_SHAPE~AREA`()." && r.IsReference)).IsTrue();
+        await Assert.That(symbols[Package + "ZCL_SQUARE#"].Relationships.Any(r => r.Symbol == Package + "ZIF_SHAPE#" && r.IsImplementation)).IsTrue();
+    }
+
     [Test]
     public async Task AFormAndAFunctionModuleEncloseTheirBodies()
     {
