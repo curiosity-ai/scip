@@ -12,6 +12,8 @@ namespace ScipSharp.Indexer.DotNet;
 /// Arguments (after <c>index dotnet</c>): optional <c>.sln/.slnx/.csproj/.vbproj</c> paths, <c>--include</c>,
 /// <c>--exclude</c>, <c>--allow-global-symbol-definitions</c>, <c>--dotnet-restore-timeout</c>,
 /// <c>--skip-dotnet-restore</c>, <c>--nuget-config-path</c>, and <c>--working-directory</c>/<c>--output</c> overrides.
+/// With no .NET SDK installed, or with <c>--without-msbuild</c>, projects are read from their project files instead
+/// (<see cref="ProjectFileWorkspace"/>): no SDK and no network are needed, and types from NuGet packages stay unresolved.
 /// </summary>
 public sealed class DotNetIndexer : IIndexer
 {
@@ -36,8 +38,38 @@ public sealed class DotNetIndexer : IIndexer
         }
 
         parsed = parsed with { Projects = projects };
-        EnsureMSBuildRegistered();
+
+        if (!parsed.WithoutMSBuild && !MSBuildAvailable())
+        {
+            Console.Error.WriteLine(
+                "info: no .NET SDK found; loading the projects from their project files against bundled reference assemblies. " +
+                "Nothing is restored, so types from NuGet packages stay unresolved.");
+            parsed = parsed with { WithoutMSBuild = true };
+        }
+
+        if (!parsed.WithoutMSBuild)
+        {
+            EnsureMSBuildRegistered();
+        }
+
         return await RunAsync(parsed, cancellationToken);
+    }
+
+    /// <summary>Whether a .NET SDK is installed for MSBuild to load projects with.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool MSBuildAvailable()
+    {
+        if (MSBuildLocator.IsRegistered) return true;
+
+        try
+        {
+            return MSBuildLocator.QueryVisualStudioInstances().Any();
+        }
+        catch (InvalidOperationException)
+        {
+            // MSBuildLocator throws, rather than listing nothing, when the host finds no SDK to resolve.
+            return false;
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

@@ -51,7 +51,7 @@ Legend: `[x]` done · `[ ]` open. Upstream paths are relative to `.reference/`.
 ## 4. Language indexers
 Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/snapshots.
 
-- [x] **dotnet** ← `scip-dotnet` (Roslyn, MSBuildWorkspace; needs .NET SDK at runtime to load projects). Open: WPF fixture, case-distinct paths test, logging-env test; consider native project-file loading
+- [x] **dotnet** ← `scip-dotnet` (Roslyn; MSBuildWorkspace when a .NET SDK is installed, otherwise `ProjectFileWorkspace` against bundled reference assemblies). Open: WPF fixture, case-distinct paths test, logging-env test; SDK-free loader: NuGet packages (no restore), property functions, imports other than `Directory.Build.props`/`.projitems`, source generators, Windows desktop references
 - [~] **typescript** ← `scip-typescript`: native TS/TSX/JS/JSX parser+binder+resolver. 42/~54 snapshot docs match. Open: type inference (generics/callbacks/Promise), lib.d.ts/globals, JSX intrinsics, Svelte, CommonJS, parser error recovery
 - [~] **java** ← `scip-java`: native Java 21 parser/resolver, class/jar/JDK-modules readers, pom/gradle/scip-java.json. 25/26 snapshots match. Open: Kotlin, Scala, annotation processing (Lombok), full inference, real Gradle/Maven resolution
 - [~] **rust** ← `rust-analyzer` SCIP emission: native Cargo.toml + token-level scanner. Open: real name resolution/type inference, cross-crate refs, external symbols, generics/closure params

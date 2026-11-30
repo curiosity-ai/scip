@@ -60,6 +60,17 @@ internal sealed partial class ScipProjectIndexer
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var indexedProjects = new HashSet<string>(PathComparer);
+
+        if (options.WithoutMSBuild)
+        {
+            await foreach (var document in IndexWithoutMSBuild(options, indexedProjects, cancellationToken))
+            {
+                yield return document;
+            }
+
+            yield break;
+        }
+
         var workspaces = new List<MSBuildWorkspace>();
         try
         {
@@ -229,6 +240,38 @@ internal sealed partial class ScipProjectIndexer
             }
         }
 
+        await foreach (var document in IndexProjects(projects, options, indexedProjects, cancellationToken))
+        {
+            yield return document;
+        }
+    }
+
+    /// <summary>Projects loaded from their project files by <see cref="ProjectFileWorkspace"/>: no MSBuild, no restore.</summary>
+    private async IAsyncEnumerable<ScipSharp.Document> IndexWithoutMSBuild(
+        DotNetIndexOptions options,
+        HashSet<string> indexedProjects,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var workspace = new AdhocWorkspace();
+        var loaded = ProjectFileWorkspace.Load(options.Projects, workspace);
+
+        foreach (var failed in loaded.FailedProjects)
+        {
+            FailedProjects.Add(failed);
+        }
+
+        await foreach (var document in IndexProjects(loaded.Roots.Select(id => loaded.Solution.GetProject(id)!).ToList(), options, indexedProjects, cancellationToken))
+        {
+            yield return document;
+        }
+    }
+
+    private async IAsyncEnumerable<ScipSharp.Document> IndexProjects(
+        IReadOnlyList<Project> projects,
+        DotNetIndexOptions options,
+        HashSet<string> indexedProjects,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
         var framework = $"net{Environment.Version.Major}.0";
         foreach (var projectGroup in projects.GroupBy(x => x.FilePath!, PathComparer))
         {
@@ -266,7 +309,8 @@ internal sealed partial class ScipProjectIndexer
             var globals = new Dictionary<ISymbol, ScipSymbol>(SymbolEqualityComparer.Default);
             foreach (var document in project.Documents)
             {
-                if (options.Matcher.Match(options.WorkingDirectory.FullName, document.FilePath ?? "").HasMatches)
+                // A document with no file (the global usings ProjectFileWorkspace generates) is compiled, not indexed.
+                if (document.FilePath is not null && options.Matcher.Match(options.WorkingDirectory.FullName, document.FilePath ?? "").HasMatches)
                 {
                     yield return await IndexDocument(document, options, globals, project.Language, cancellationToken);
                 }

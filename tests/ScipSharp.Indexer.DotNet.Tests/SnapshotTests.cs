@@ -13,12 +13,34 @@ public class SnapshotTests
     [Arguments("symbol-kinds")]
     [Arguments("syntax")]
     [Arguments("syntax-slnx")]
-    public async Task Snapshot(string fixture)
+    public Task Snapshot(string fixture) => CompareAsync(fixture, ExpectedDirectory(fixture), update: true);
+
+    /// <summary>
+    /// The same fixtures loaded from their project files, as on a machine with no .NET SDK, give the index MSBuild gives,
+    /// except where a NuGet package is used: nothing is restored, so its types stay unresolved and those occurrences are
+    /// missing (<see cref="WithoutMSBuildDifferences"/>).
+    /// </summary>
+    [Test]
+    [Arguments("project-beside-solution")]
+    [Arguments("symbol-kinds")]
+    [Arguments("syntax")]
+    [Arguments("syntax-slnx")]
+    public Task SnapshotWithoutMSBuild(string fixture) =>
+        CompareAsync(fixture, ExpectedDirectory(fixture), update: false, "--without-msbuild");
+
+    /// <summary>The documents that use the DiffPlex package, which is not restored without MSBuild.</summary>
+    private static readonly HashSet<string> WithoutMSBuildDifferences = ["Main/Packages.cs", "VBMain/Packages.vb"];
+
+    private static Task CompareAsync(string fixture, string outputDirectory, bool update, params string[] arguments) =>
+        CompareAsync(fixture, outputDirectory, update, arguments.Contains("--without-msbuild") ? WithoutMSBuildDifferences : [], arguments);
+
+    /// <param name="unrestored">Documents that use a package: their snapshot is the expected one less the lines naming the package.</param>
+    private static async Task CompareAsync(string fixture, string outputDirectory, bool update, HashSet<string> unrestored, string[] arguments)
     {
         var directory = FixtureIndexer.CopyFixture(fixture);
         try
         {
-            var index = await FixtureIndexer.IndexAsync(directory);
+            var index = await FixtureIndexer.IndexAsync(directory, arguments);
             // Generated files under obj/ are indexed too (as upstream, which git-ignores them); skip them here.
             var snapshots = index.Documents
                 .Where(document => !document.RelativePath.Split('/', '\\').Contains("obj"))
@@ -27,8 +49,7 @@ public class SnapshotTests
                     document => document.RelativePath,
                     document => SnapshotFormatter.FormatDocument(index, document, directory));
 
-            var outputDirectory = ExpectedDirectory(fixture);
-            if (Environment.GetEnvironmentVariable("SCIP_UPDATE_SNAPSHOTS") != null)
+            if (update && Environment.GetEnvironmentVariable("SCIP_UPDATE_SNAPSHOTS") != null)
             {
                 if (Directory.Exists(outputDirectory))
                 {
@@ -60,6 +81,17 @@ public class SnapshotTests
                 }
 
                 var expected = File.ReadAllText(path);
+                if (unrestored.Contains(relativePath.Replace('\\', '/')))
+                {
+                    var withoutPackage = string.Join('\n', expected.Split('\n').Where(line => !line.Contains("DiffPlex ", StringComparison.Ordinal)));
+                    if (withoutPackage != obtained)
+                    {
+                        failures.Add($"{relativePath}: {FirstDifference(withoutPackage, obtained)}");
+                    }
+
+                    continue;
+                }
+
                 if (expected != obtained)
                 {
                     failures.Add($"{relativePath}: {FirstDifference(expected, obtained)}");

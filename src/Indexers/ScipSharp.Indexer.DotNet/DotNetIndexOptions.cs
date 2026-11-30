@@ -11,7 +11,8 @@ internal sealed record DotNetIndexOptions(
     bool AllowGlobalSymbolDefinitions,
     int DotnetRestoreTimeout,
     bool SkipDotnetRestore,
-    FileInfo? NugetConfigPath)
+    FileInfo? NugetConfigPath,
+    bool WithoutMSBuild = false)
 {
     public const int DefaultRestoreTimeout = 300000;
 
@@ -20,7 +21,7 @@ internal sealed record DotNetIndexOptions(
     {
         var projects = new List<FileInfo>();
         List<string> include = [], exclude = [];
-        bool allowGlobal = false, skipRestore = false;
+        bool allowGlobal = false, skipRestore = false, withoutMSBuild = false;
         var timeout = DefaultRestoreTimeout;
         FileInfo? nugetConfig = null;
         var cwd = workingDirectory;
@@ -48,6 +49,7 @@ internal sealed record DotNetIndexOptions(
                 case "--exclude": if (Value() is { } exc) { exclude.Add(exc); } break;
                 case "--allow-global-symbol-definitions": allowGlobal = true; break;
                 case "--skip-dotnet-restore": skipRestore = true; break;
+                case "--without-msbuild": withoutMSBuild = true; break;
                 case "--dotnet-restore-timeout":
                     if (!int.TryParse(Value(), out timeout))
                     {
@@ -76,6 +78,6 @@ internal sealed record DotNetIndexOptions(
         matcher.AddExcludePatterns(exclude);
         var wd = new DirectoryInfo(Path.GetFullPath(cwd));
         var outFile = Path.IsPathRooted(output) ? new FileInfo(output) : new FileInfo(Path.Join(wd.FullName, output));
-        return new DotNetIndexOptions(wd, outFile, projects, matcher, allowGlobal, timeout, skipRestore, nugetConfig);
+        return new DotNetIndexOptions(wd, outFile, projects, matcher, allowGlobal, timeout, skipRestore, nugetConfig, withoutMSBuild);
     }
 }
