@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  @AccessControl.authorizationCheck: #CHECK
  @EndUserText.label: '##GENERATED ZRAP100_ATRAVSOL'
  define root view entity ZRAP100_R_TRAVELTP_SOL
@@ -270,4 +271,5 @@
    
    
  }
+*⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  

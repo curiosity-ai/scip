@@ -42,6 +42,8 @@ The indexer:
    the name in `METHOD x.` is a second definition of the method, and the bodies of methods (`METHOD … ENDMETHOD`),
    forms (`FORM … ENDFORM`) and function modules (`FUNCTION … ENDFUNCTION`) are the enclosing ranges of their definitions, so a consumer
    can attribute every call, `NEW`, `CALL METHOD`, `obj->meth( )`, `cls=>meth( )` and EML statement inside a body to the procedure that makes it;
+   the same holds for a CDS entity (the whole `define … ;`), an action, function, determination or validation of a behavior definition (its statement) and a
+   service definition (`define service … { … }`): what they select from, expose or reference is what they use;
 4. adds what the syntax check resolves without recording a reference: `CALL FUNCTION 'NAME'`, `INCLUDE`, `SUBMIT`,
    `CLASS … IMPLEMENTATION`, and dictionary types and tables (`TYPE ztable`, `FROM ztable`);
 5. adds hover text (the declaring statement and its ABAP Doc `"!` comment) and relationships (super class,

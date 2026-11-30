@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#
  @AccessControl.authorizationCheck: #CHECK
  @Metadata.allowExtensions: true
  @EndUserText.label: '##GENERATED Travel App (SOL)'
@@ -221,4 +222,5 @@
 *                         relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LOCALLASTCHANGEDAT. reference
 *      ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#LOCALLASTCHANGEDAT.
  }
+*⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#
  

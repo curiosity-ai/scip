@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap . ZA_RAP_DISCOUNT#
  @EndUserText.label: 'Discount parameter'
  define abstract entity ZA_RAP_Discount
 *                       ^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZA_RAP_DISCOUNT#
@@ -27,4 +28,5 @@
 *         > reason : abap.char(40)
 *         > ```
  }
+*⌃ enclosing_range_end scip-abap abap rap . ZA_RAP_DISCOUNT#
  

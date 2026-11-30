@@ -15,6 +15,7 @@
    use update;
    use delete;
  
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#ACTIVATE().
    use action Activate;
 *             ^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#ACTIVATE().
 *                      kind Method
@@ -24,6 +25,8 @@
 *                      > use action Activate;
 *                      > ```
 *                      relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#ACTIVATE(). implementation reference
+*                     ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#ACTIVATE().
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#DISCARD().
    use action Discard;
 *             ^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#DISCARD().
 *                     kind Method
@@ -33,6 +36,8 @@
 *                     > use action Discard;
 *                     > ```
 *                     relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#DISCARD(). implementation reference
+*                    ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#DISCARD().
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#EDIT().
    use action Edit;
 *             ^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#EDIT().
 *                  kind Method
@@ -42,6 +47,8 @@
 *                  > use action Edit;
 *                  > ```
 *                  relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#EDIT(). implementation reference
+*                 ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#EDIT().
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#RESUME().
    use action Resume;
 *             ^^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#RESUME().
 *                    kind Method
@@ -51,6 +58,8 @@
 *                    > use action Resume;
 *                    > ```
 *                    relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#RESUME(). implementation reference
+*                   ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#RESUME().
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#PREPARE().
    use action Prepare;
 *             ^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#PREPARE().
 *                     kind Method
@@ -60,6 +69,8 @@
 *                     > use action Prepare;
 *                     > ```
 *                     relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#PREPARE(). implementation reference
+*                    ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#PREPARE().
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#SHARE().
    use action Share;
 *             ^^^^^ definition scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#SHARE().
 *                   kind Method
@@ -69,6 +80,7 @@
 *                   > use action Share;
 *                   > ```
 *                   relationship scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#SHARE(). implementation reference
+*                  ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#SHARE().
  
    use association _Booking { create; with draft; }
 *                  ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#_BOOKING.

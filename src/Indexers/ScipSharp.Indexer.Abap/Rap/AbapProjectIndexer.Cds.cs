@@ -323,7 +323,7 @@ internal sealed partial class AbapProjectIndexer
 
         Info(entity, model.Name, Kind.Struct, f, string.Join("\n\n", new[] { model.Description }.Concat(doc).Where(s => !string.IsNullOrEmpty(s))),
             (model.Keyword + " " + model.Name).Trim(), CdsFence);
-        DefineHere(f, Range(model.NameNode), entity);
+        DefineHere(f, Range(model.NameNode), entity, Span(model.Tree.GetFirstToken(), model.Tree.GetLastToken()));
 
         foreach (var p in model.Parameters)
         {
@@ -436,10 +436,22 @@ internal sealed partial class AbapProjectIndexer
         [token.GetRow() - 1, token.GetCol(), token.GetCol() + token.GetStr().Length - 2];
 
     /// <summary>A definition where the symbol was declared, else (eg. the same name declared twice) a reference.</summary>
-    private void DefineHere(FileState f, int[] range, string symbol)
+    private void DefineHere(FileState f, int[] range, string symbol, int[]? enclosing = null)
     {
         var here = _symbolStates.TryGetValue(symbol, out var state) && state.File == f.Path;
         f.Add(range, symbol, here ? SymbolRole.Definition : SymbolRole.UnspecifiedSymbolRole);
+        if (here && enclosing != null)
+        {
+            f.SetEnclosing(range, symbol, enclosing);
+        }
+    }
+
+    /// <summary>The range from the start of <paramref name="first"/> to the end of <paramref name="last"/>, across rows.</summary>
+    private static int[] Span(AbstractToken first, AbstractToken last)
+    {
+        var s = first.GetStart();
+        var e = last.GetEnd();
+        return [s.GetRow() - 1, s.GetCol() - 1, e.GetRow() - 1, e.GetCol() - 1];
     }
 
     // ------------------------------------------------------------------ references

@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap . ZI_RAP_TRAVEL#
  @AccessControl.authorizationCheck: #CHECK
  @EndUserText.label: 'Travel'
  define root view entity ZI_RAP_Travel
@@ -185,4 +186,5 @@
        _Currency
 *      ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#_CURRENCY.
  }
+*⌃ enclosing_range_end scip-abap abap rap . ZI_RAP_TRAVEL#
  

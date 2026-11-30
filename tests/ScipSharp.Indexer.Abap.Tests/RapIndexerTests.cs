@@ -78,6 +78,49 @@ public class RapIndexerTests
     private static bool Has(Index index, string path, string symbol, int roles = 0) =>
         Occurrences(index).Any(o => o.Path == path && o.Symbol == symbol && o.Roles == roles);
 
+    private static ScipSharp.Range Enclosing(Index index, string path, string symbol)
+    {
+        var occurrence = index.Documents.Single(d => d.RelativePath == path).Occurrences.Single(o => o.Symbol == Package + symbol && (o.SymbolRoles & (int)SymbolRole.Definition) != 0);
+        occurrence.TryGetEnclosingSourceRange(out var enclosing);
+        return enclosing;
+    }
+
+    [Test]
+    public async Task EntitiesBehaviorsAndServicesEncloseTheirDefinitions()
+    {
+        // define root view entity ... ; the sources, associations and elements inside are what the entity uses
+        var entity = Enclosing(Rap, "src/zi_rap_travel.ddls.asddls", "ZI_RAP_TRAVEL#");
+        await Assert.That(entity.Start.Line).IsEqualTo(0);
+        await Assert.That(entity.End.Line).IsGreaterThan(20);
+
+        // the lines of an action of a behavior definition
+        var action = Enclosing(Rap, "src/zc_rap_travel.bdef.asbdef", "ZC_RAP_TRAVEL#ACCEPTTRAVEL().");
+        await Assert.That(action.Start.Line).IsEqualTo(action.End.Line);
+
+        // define service ... { expose ...; }: the exposed entities fall inside
+        var service = Enclosing(Rap, "src/zui_rap_travel.srvd.srvdsrv", "SRVD/ZUI_RAP_TRAVEL#");
+        var exposed = Rap.Documents.Single(d => d.RelativePath == "src/zui_rap_travel.srvd.srvdsrv").Occurrences
+            .Where(o => o.Symbol == Package + "ZC_RAP_TRAVEL#" && o.TryGetSourceRange(out var r) && r.Start >= service.Start && r.Start < service.End).ToList();
+        await Assert.That(exposed).IsNotEmpty();
+    }
+
+    [Test]
+    public async Task HandlerMethodImplementationsEncloseTheirBodies()
+    {
+        // METHOD x. ... ENDMETHOD. of a behavior handler: a definition of the method declared in the handler class
+        var document = Rap.Documents.Single(d => d.RelativePath == "src/zbp_i_rap_travel.clas.locals_imp.abap");
+        var enclosed = document.Occurrences.Where(o => o.TryGetEnclosingSourceRange(out _) && (o.SymbolRoles & (int)SymbolRole.Definition) != 0).ToList();
+        await Assert.That(enclosed).IsNotEmpty();
+
+        foreach (var occurrence in enclosed)
+        {
+            occurrence.TryGetSourceRange(out var name);
+            occurrence.TryGetEnclosingSourceRange(out var body);
+            await Assert.That(body.Start <= name.Start && name.End <= body.End).IsTrue();
+            await Assert.That(body.End.Line).IsGreaterThan(body.Start.Line);
+        }
+    }
+
     [Test]
     public async Task CdsEntitiesElementsAndAssociations()
     {

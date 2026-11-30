@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap . ZI_RAP_BOOKING#
  @EndUserText.label: 'Booking'
  define view entity ZI_RAP_Booking
 *                   ^^^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_BOOKING#
@@ -99,4 +100,5 @@
        _Travel
 *      ^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#_TRAVEL.
  }
+*⌃ enclosing_range_end scip-abap abap rap . ZI_RAP_BOOKING#
  

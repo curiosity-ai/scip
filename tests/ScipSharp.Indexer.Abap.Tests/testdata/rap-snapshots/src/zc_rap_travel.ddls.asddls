@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap . ZC_RAP_TRAVEL#
  @EndUserText.label: 'Travel projection'
  @Metadata.allowExtensions: true
  @ObjectModel.semanticKey: ['TravelID']
@@ -170,4 +171,5 @@
 *              relationship scip-abap abap rap . ZI_RAP_TRAVEL#_AGENCY. reference
 *      ^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#_AGENCY.
  }
+*⌃ enclosing_range_end scip-abap abap rap . ZC_RAP_TRAVEL#
  

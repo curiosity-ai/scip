@@ -26,6 +26,7 @@
 *                                            ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#BEGINDATE.
 *                                                       ^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#ENDDATE.
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZI_RAP_TRAVEL#ACCEPTTRAVEL().
    action ( features : instance ) acceptTravel result [1] $self;
 *                                 ^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_TRAVEL#ACCEPTTRAVEL().
 *                                              kind Method
@@ -34,6 +35,8 @@
 *                                              > ```bdef
 *                                              > action ( features : instance ) acceptTravel result [1] $self;
 *                                              > ```
+*                                                              ⌃ enclosing_range_end scip-abap abap rap . ZI_RAP_TRAVEL#ACCEPTTRAVEL().
+*  ⌄ enclosing_range_start scip-abap abap rap . ZI_RAP_TRAVEL#DEDUCTDISCOUNT().
    action deductDiscount parameter ZA_RAP_Discount result [1] $self;
 *         ^^^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_TRAVEL#DEDUCTDISCOUNT().
 *                        kind Method
@@ -43,6 +46,8 @@
 *                        > action deductDiscount parameter ZA_RAP_Discount result [1] $self;
 *                        > ```
 *                                  ^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZA_RAP_DISCOUNT#
+*                                                                  ⌃ enclosing_range_end scip-abap abap rap . ZI_RAP_TRAVEL#DEDUCTDISCOUNT().
+*  ⌄ enclosing_range_start scip-abap abap rap . ZI_RAP_TRAVEL#SETINITIALSTATUS().
    determination setInitialStatus on modify { create; }
 *                ^^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_TRAVEL#SETINITIALSTATUS().
 *                                 kind Method
@@ -51,6 +56,8 @@
 *                                 > ```bdef
 *                                 > determination setInitialStatus on modify { create; }
 *                                 > ```
+*                                                     ⌃ enclosing_range_end scip-abap abap rap . ZI_RAP_TRAVEL#SETINITIALSTATUS().
+*  ⌄ enclosing_range_start scip-abap abap rap . ZI_RAP_TRAVEL#VALIDATEDATES().
    validation validateDates on save { create; field BeginDate, EndDate; }
 *             ^^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_TRAVEL#VALIDATEDATES().
 *                           kind Method
@@ -61,6 +68,7 @@
 *                           > ```
 *                                                   ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#BEGINDATE.
 *                                                              ^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#ENDDATE.
+*                                                                       ⌃ enclosing_range_end scip-abap abap rap . ZI_RAP_TRAVEL#VALIDATEDATES().
  
    association _Booking { create; }
 *              ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#_BOOKING.

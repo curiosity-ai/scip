@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap . ZCE_RAP_FLIGHTS#
  @EndUserText.label: 'Flights (custom entity)'
  @ObjectModel.query.implementedBy: 'ABAP:ZCL_RAP_FLIGHT_QUERY'
  define custom entity ZCE_RAP_Flights
@@ -49,4 +50,5 @@
 *                                                           ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
 *                                                                                  ^^^^^^^^^ reference scip-abap abap rap . ZCE_RAP_FLIGHTS#CARRIERID.
  }
+*⌃ enclosing_range_end scip-abap abap rap . ZCE_RAP_FLIGHTS#
  

@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/R_TRAVELDRAFT_CD`#
  @AccessControl.authorizationCheck: #MANDATORY
  
  @EndUserText.label: 'Draft Query View for /DMO/D_TRAVEL_CD'
@@ -201,4 +202,5 @@
 *                                                         > draftfieldchanges as draftfieldchanges
 *                                                         > ```
  }
+*⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/R_TRAVELDRAFT_CD`#
  

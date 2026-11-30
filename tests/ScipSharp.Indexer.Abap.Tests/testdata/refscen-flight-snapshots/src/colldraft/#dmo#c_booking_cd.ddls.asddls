@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/C_BOOKING_CD`#
  @AccessControl.authorizationCheck: #MANDATORY
  @EndUserText.label: 'Booking Projection View with CollDraft'
  
@@ -28,4 +29,5 @@
 *                                > ```
 *                                relationship scip-abap abap refscen-flight . `/DMO/A_BOOK_CD`#BOOKING_UUID. reference
  }
+*⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/C_BOOKING_CD`#
  

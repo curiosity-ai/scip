@@ -1,6 +1,7 @@
  @EndUserText.label: 'Travel service'
  @ObjectModel.leadingEntity.name: 'ZC_RAP_Travel'
 *                                  ^^^^^^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#
+*               ⌄ enclosing_range_start scip-abap abap rap . SRVD/ZUI_RAP_TRAVEL#
  define service ZUI_RAP_TRAVEL {
 *               ^^^^^^^^^^^^^^ definition scip-abap abap rap . SRVD/ZUI_RAP_TRAVEL#
 *                              kind Interface
@@ -51,5 +52,6 @@
 *                                > expose I_Currency as Currency
 *                                > ```
 *                                relationship scip-abap abap . . I_CURRENCY# type_definition
+*                              ⌃ enclosing_range_end scip-abap abap rap . SRVD/ZUI_RAP_TRAVEL#
  }
  

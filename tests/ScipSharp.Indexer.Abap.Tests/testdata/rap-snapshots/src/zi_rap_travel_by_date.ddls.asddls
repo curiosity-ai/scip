@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap . ZI_RAP_TRAVEL_BY_DATE#
  @EndUserText.label: 'Travels on a date'
  define view entity ZI_RAP_Travel_By_Date
 *                   ^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZI_RAP_TRAVEL_BY_DATE#
@@ -75,4 +76,5 @@
    and t.EndDate   >= $parameters.p_date
 *        ^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#ENDDATE.
 *                                 ^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL_BY_DATE#(P_DATE)
+*                                      ⌃ enclosing_range_end scip-abap abap rap . ZI_RAP_TRAVEL_BY_DATE#
  

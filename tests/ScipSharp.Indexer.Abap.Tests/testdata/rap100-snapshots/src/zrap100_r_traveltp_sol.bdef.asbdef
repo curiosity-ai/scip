@@ -46,6 +46,7 @@
    update ( features : instance ) ;
    delete ( features : instance ) ;
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#SETSTATUSTOOPEN().
    determination setStatusToOpen on modify { create; }
 *                ^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#SETSTATUSTOOPEN().
 *                                kind Method
@@ -54,7 +55,9 @@
 *                                > ```bdef
 *                                > determination setStatusToOpen on modify { create; }
 *                                > ```
+*                                                    ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#SETSTATUSTOOPEN().
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATECUSTOMER().
    validation validateCustomer on save { create; field CustomerID; }
 *             ^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATECUSTOMER().
 *                              kind Method
@@ -64,6 +67,8 @@
 *                              > validation validateCustomer on save { create; field CustomerID; }
 *                              > ```
 *                                                      ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
+*                                                                  ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATECUSTOMER().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATEDATES().
    validation validateDates on save { create; field BeginDate, EndDate; }
 *             ^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATEDATES().
 *                           kind Method
@@ -74,7 +79,9 @@
 *                           > ```
 *                                                   ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                                                              ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
+*                                                                       ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATEDATES().
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DEDUCTDISCOUNT().
    action ( features : instance ) deductDiscount parameter /dmo/a_travel_discount result [1] $self;
 *                                 ^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DEDUCTDISCOUNT().
 *                                                kind Method
@@ -84,6 +91,8 @@
 *                                                > action ( features : instance ) deductDiscount parameter /dmo/a_travel_discount result [1] $self;
 *                                                > ```
 *                                                          ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/A_TRAVEL_DISCOUNT`#
+*                                                                                                 ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DEDUCTDISCOUNT().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#COPYTRAVEL().
    factory action copyTravel [1];
 *                 ^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#COPYTRAVEL().
 *                            kind Method
@@ -92,7 +101,9 @@
 *                            > ```bdef
 *                            > factory action copyTravel [1];
 *                            > ```
+*                               ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#COPYTRAVEL().
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACCEPTTRAVEL().
    action ( features : instance ) acceptTravel result [1] $self;
 *                                 ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACCEPTTRAVEL().
 *                                              kind Method
@@ -101,6 +112,8 @@
 *                                              > ```bdef
 *                                              > action ( features : instance ) acceptTravel result [1] $self;
 *                                              > ```
+*                                                              ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACCEPTTRAVEL().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#REJECTTRAVEL().
    action ( features : instance ) rejectTravel result [1] $self;
 *                                 ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#REJECTTRAVEL().
 *                                              kind Method
@@ -109,8 +122,10 @@
 *                                              > ```bdef
 *                                              > action ( features : instance ) rejectTravel result [1] $self;
 *                                              > ```
+*                                                              ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#REJECTTRAVEL().
  
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#EDIT().
    draft action ( features : instance ) Edit;
 *                                       ^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#EDIT().
 *                                            kind Method
@@ -119,6 +134,8 @@
 *                                            > ```bdef
 *                                            > draft action ( features : instance ) Edit;
 *                                            > ```
+*                                           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#EDIT().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACTIVATE().
    draft action Activate optimized;
 *               ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACTIVATE().
 *                        kind Method
@@ -127,6 +144,8 @@
 *                        > ```bdef
 *                        > draft action Activate optimized;
 *                        > ```
+*                                 ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACTIVATE().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DISCARD().
    draft action Discard;
 *               ^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DISCARD().
 *                       kind Method
@@ -135,6 +154,8 @@
 *                       > ```bdef
 *                       > draft action Discard;
 *                       > ```
+*                      ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DISCARD().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#RESUME().
    draft action Resume;
 *               ^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#RESUME().
 *                      kind Method
@@ -143,6 +164,8 @@
 *                      > ```bdef
 *                      > draft action Resume;
 *                      > ```
+*                     ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#RESUME().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#PREPARE().
    draft determine action Prepare
 *                         ^^^^^^^ definition scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#PREPARE().
 *                                 kind Method
@@ -156,6 +179,7 @@
 *               ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATECUSTOMER().
      validation validateDates; }
 *               ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATEDATES().
+*                              ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#PREPARE().
  
  
    mapping for zrap100_atravsol

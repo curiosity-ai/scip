@@ -95,7 +95,7 @@ internal sealed partial class AbapProjectIndexer
 
                     var statement = item.ConcatTokens();
                     Info(symbol, text, kind, f, null, Shorten(statement), BdefFence);
-                    DefineHere(f, Range(name), symbol);
+                    DefineHere(f, Range(name), symbol, Span(item.GetFirstToken(), item.GetLastToken()));
                     if (item.Get() is BDEFUse)
                     {
                         _behaviorUses.Add((entity, symbol, AbapSymbols.Upper(text)));
@@ -509,7 +509,9 @@ internal sealed partial class AbapProjectIndexer
                     var symbol = ObjectSymbol("SRVD", definition.Name.Text);
                     _services.TryAdd(AbapSymbols.Upper(o.GetName()), symbol);
                     Info(symbol, definition.Name.Text, Kind.Interface, f, definition.Label ?? o.GetDescription(), "define service " + definition.Name.Text, CdsFence);
-                    DefineHere(f, Range(definition.Name.First, definition.Name.Last), symbol);
+                    var last = definition.Exposures.Count > 0 ? definition.Exposures[^1] : null;
+                    DefineHere(f, Range(definition.Name.First, definition.Name.Last), symbol,
+                        Span(definition.Name.First, last == null ? definition.Name.Last : (last.Alias ?? last.Entity).Last));
                     foreach (var exposure in definition.Exposures)
                     {
                         var name = exposure.Alias ?? exposure.Entity;

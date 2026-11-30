@@ -895,6 +895,18 @@ internal sealed partial class AbapProjectIndexer
             }
         }
 
+        /// <summary>Sets the enclosing range of the occurrence <see cref="Add"/> recorded at <paramref name="range"/>.</summary>
+        public void SetEnclosing(int[] range, string symbol, int[] enclosing)
+        {
+            var key = range.Length == 3
+                ? (range[0], range[1], range[0], range[2], symbol)
+                : (range[0], range[1], range[2], range[3], symbol);
+            if (_occurrences.TryGetValue(key, out var at))
+            {
+                _list[at].Occurrence.SetEnclosingSourceRange(ScipSharp.Range.CreateUnchecked(enclosing));
+            }
+        }
+
         public void Add(int[] range, string symbol, SymbolRole role)
         {
             var key = range.Length == 3

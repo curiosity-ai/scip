@@ -1,4 +1,5 @@
  @EndUserText.label: 'Service definition for ZRAP100_C_TRAVELTP_SOL'
+*               ⌄ enclosing_range_start scip-abap abap rap100 . SRVD/ZRAP100_UI_TRAVEL_SOL#
  define service ZRAP100_UI_TRAVEL_SOL {
 *               ^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . SRVD/ZRAP100_UI_TRAVEL_SOL#
 *                                     kind Interface
@@ -19,4 +20,5 @@
 *                                          > expose ZRAP100_C_TRAVELTP_SOL as Travel
 *                                          > ```
 *                                          relationship scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL# type_definition
+*                                        ⌃ enclosing_range_end scip-abap abap rap100 . SRVD/ZRAP100_UI_TRAVEL_SOL#
  }

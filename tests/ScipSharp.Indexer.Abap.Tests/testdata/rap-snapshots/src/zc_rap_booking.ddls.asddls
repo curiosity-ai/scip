@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap . ZC_RAP_BOOKING#
  @EndUserText.label: 'Booking projection'
  define view entity ZC_RAP_Booking
 *                   ^^^^^^^^^^^^^^ definition scip-abap abap rap . ZC_RAP_BOOKING#
@@ -94,4 +95,5 @@
 *      ^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#_TRAVEL.
 *                                     ^^^^^^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#
  }
+*⌃ enclosing_range_end scip-abap abap rap . ZC_RAP_BOOKING#
  
