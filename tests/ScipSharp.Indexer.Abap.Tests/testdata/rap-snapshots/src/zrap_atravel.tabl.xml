@@ -28,7 +28,7 @@
 *                       display_name CLIENT
 *                       documentation
 *                       > ```abap
-*                       > ZRAP_ATRAVEL-CLIENT TYPE clnt
+*                       > ZRAP_ATRAVEL-CLIENT TYPE clnt(3) KEY
 *                       > ```
       <KEYFLAG>X</KEYFLAG>
       <DATATYPE>CLNT</DATATYPE>
@@ -42,7 +42,7 @@
 *                          display_name TRAVEL_ID
 *                          documentation
 *                          > ```abap
-*                          > ZRAP_ATRAVEL-TRAVEL_ID TYPE numc
+*                          > ZRAP_ATRAVEL-TRAVEL_ID TYPE numc(8) KEY
 *                          > ```
       <KEYFLAG>X</KEYFLAG>
       <DATATYPE>NUMC</DATATYPE>
@@ -82,7 +82,7 @@
 *                           display_name BEGIN_DATE
 *                           documentation
 *                           > ```abap
-*                           > ZRAP_ATRAVEL-BEGIN_DATE TYPE dats
+*                           > ZRAP_ATRAVEL-BEGIN_DATE TYPE dats(8)
 *                           > ```
       <DATATYPE>DATS</DATATYPE>
       <LENG>000008</LENG>
@@ -95,7 +95,7 @@
 *                         display_name END_DATE
 *                         documentation
 *                         > ```abap
-*                         > ZRAP_ATRAVEL-END_DATE TYPE dats
+*                         > ZRAP_ATRAVEL-END_DATE TYPE dats(8)
 *                         > ```
       <DATATYPE>DATS</DATATYPE>
       <LENG>000008</LENG>
@@ -108,7 +108,7 @@
 *                            display_name TOTAL_PRICE
 *                            documentation
 *                            > ```abap
-*                            > ZRAP_ATRAVEL-TOTAL_PRICE TYPE curr
+*                            > ZRAP_ATRAVEL-TOTAL_PRICE TYPE curr(16)
 *                            > ```
       <DATATYPE>CURR</DATATYPE>
       <LENG>000016</LENG>
@@ -121,7 +121,7 @@
 *                              display_name CURRENCY_CODE
 *                              documentation
 *                              > ```abap
-*                              > ZRAP_ATRAVEL-CURRENCY_CODE TYPE cuky
+*                              > ZRAP_ATRAVEL-CURRENCY_CODE TYPE cuky(5)
 *                              > ```
       <DATATYPE>CUKY</DATATYPE>
       <LENG>000005</LENG>
@@ -134,7 +134,7 @@
 *                            display_name DESCRIPTION
 *                            documentation
 *                            > ```abap
-*                            > ZRAP_ATRAVEL-DESCRIPTION TYPE char
+*                            > ZRAP_ATRAVEL-DESCRIPTION TYPE char(256)
 *                            > ```
       <DATATYPE>CHAR</DATATYPE>
       <LENG>000256</LENG>
@@ -147,7 +147,7 @@
 *                               display_name OVERALL_STATUS
 *                               documentation
 *                               > ```abap
-*                               > ZRAP_ATRAVEL-OVERALL_STATUS TYPE char
+*                               > ZRAP_ATRAVEL-OVERALL_STATUS TYPE char(1)
 *                               > ```
       <DATATYPE>CHAR</DATATYPE>
       <LENG>000001</LENG>
@@ -160,7 +160,7 @@
 *                                display_name LAST_CHANGED_AT
 *                                documentation
 *                                > ```abap
-*                                > ZRAP_ATRAVEL-LAST_CHANGED_AT TYPE dec
+*                                > ZRAP_ATRAVEL-LAST_CHANGED_AT TYPE dec(21)
 *                                > ```
       <DATATYPE>DEC</DATATYPE>
       <LENG>000021</LENG>

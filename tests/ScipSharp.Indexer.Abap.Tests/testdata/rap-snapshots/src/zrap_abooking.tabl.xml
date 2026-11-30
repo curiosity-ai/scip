@@ -28,7 +28,7 @@
 *                       display_name CLIENT
 *                       documentation
 *                       > ```abap
-*                       > ZRAP_ABOOKING-CLIENT TYPE clnt
+*                       > ZRAP_ABOOKING-CLIENT TYPE clnt(3) KEY
 *                       > ```
       <KEYFLAG>X</KEYFLAG>
       <DATATYPE>CLNT</DATATYPE>
@@ -42,7 +42,7 @@
 *                          display_name TRAVEL_ID
 *                          documentation
 *                          > ```abap
-*                          > ZRAP_ABOOKING-TRAVEL_ID TYPE numc
+*                          > ZRAP_ABOOKING-TRAVEL_ID TYPE numc(8) KEY
 *                          > ```
       <KEYFLAG>X</KEYFLAG>
       <DATATYPE>NUMC</DATATYPE>
@@ -56,7 +56,7 @@
 *                           display_name BOOKING_ID
 *                           documentation
 *                           > ```abap
-*                           > ZRAP_ABOOKING-BOOKING_ID TYPE numc
+*                           > ZRAP_ABOOKING-BOOKING_ID TYPE numc(4) KEY
 *                           > ```
       <KEYFLAG>X</KEYFLAG>
       <DATATYPE>NUMC</DATATYPE>
@@ -70,7 +70,7 @@
 *                             display_name BOOKING_DATE
 *                             documentation
 *                             > ```abap
-*                             > ZRAP_ABOOKING-BOOKING_DATE TYPE dats
+*                             > ZRAP_ABOOKING-BOOKING_DATE TYPE dats(8)
 *                             > ```
       <DATATYPE>DATS</DATATYPE>
       <LENG>000008</LENG>
@@ -96,7 +96,7 @@
 *                             display_name FLIGHT_PRICE
 *                             documentation
 *                             > ```abap
-*                             > ZRAP_ABOOKING-FLIGHT_PRICE TYPE curr
+*                             > ZRAP_ABOOKING-FLIGHT_PRICE TYPE curr(16)
 *                             > ```
       <DATATYPE>CURR</DATATYPE>
       <LENG>000016</LENG>
@@ -109,7 +109,7 @@
 *                              display_name CURRENCY_CODE
 *                              documentation
 *                              > ```abap
-*                              > ZRAP_ABOOKING-CURRENCY_CODE TYPE cuky
+*                              > ZRAP_ABOOKING-CURRENCY_CODE TYPE cuky(5)
 *                              > ```
       <DATATYPE>CUKY</DATATYPE>
       <LENG>000005</LENG>

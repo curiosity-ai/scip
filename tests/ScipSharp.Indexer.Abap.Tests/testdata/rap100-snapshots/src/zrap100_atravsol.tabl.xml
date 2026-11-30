@@ -36,7 +36,7 @@
 *                       display_name CLIENT
 *                       documentation
 *                       > ```abap
-*                       > ZRAP100_ATRAVSOL-CLIENT TYPE clnt
+*                       > ZRAP100_ATRAVSOL-CLIENT TYPE clnt(3) KEY
 *                       > ```
       <KEYFLAG>X</KEYFLAG>
       <ADMINFIELD>0</ADMINFIELD>
@@ -54,7 +54,7 @@
 *                          display_name TRAVEL_ID
 *                          documentation
 *                          > ```abap
-*                          > ZRAP100_ATRAVSOL-TRAVEL_ID TYPE /dmo/travel_id
+*                          > ZRAP100_ATRAVSOL-TRAVEL_ID TYPE /dmo/travel_id KEY
 *                          > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>/DMO/TRAVEL_ID</ROLLNAME>

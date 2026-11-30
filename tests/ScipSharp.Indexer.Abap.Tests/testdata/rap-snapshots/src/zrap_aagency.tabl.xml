@@ -28,7 +28,7 @@
 *                       display_name CLIENT
 *                       documentation
 *                       > ```abap
-*                       > ZRAP_AAGENCY-CLIENT TYPE clnt
+*                       > ZRAP_AAGENCY-CLIENT TYPE clnt(3) KEY
 *                       > ```
       <KEYFLAG>X</KEYFLAG>
       <DATATYPE>CLNT</DATATYPE>
@@ -42,7 +42,7 @@
 *                          display_name AGENCY_ID
 *                          documentation
 *                          > ```abap
-*                          > ZRAP_AAGENCY-AGENCY_ID TYPE /dmo/agency_id
+*                          > ZRAP_AAGENCY-AGENCY_ID TYPE /dmo/agency_id KEY
 *                          > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>/DMO/AGENCY_ID</ROLLNAME>
@@ -56,7 +56,7 @@
 *                     display_name NAME
 *                     documentation
 *                     > ```abap
-*                     > ZRAP_AAGENCY-NAME TYPE char
+*                     > ZRAP_AAGENCY-NAME TYPE char(80)
 *                     > ```
       <DATATYPE>CHAR</DATATYPE>
       <LENG>000080</LENG>
@@ -69,7 +69,7 @@
 *                        display_name COUNTRY
 *                        documentation
 *                        > ```abap
-*                        > ZRAP_AAGENCY-COUNTRY TYPE char
+*                        > ZRAP_AAGENCY-COUNTRY TYPE char(3)
 *                        > ```
       <DATATYPE>CHAR</DATATYPE>
       <LENG>000003</LENG>

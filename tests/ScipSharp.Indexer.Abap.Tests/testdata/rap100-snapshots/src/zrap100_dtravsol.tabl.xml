@@ -37,7 +37,7 @@
 *                      display_name MANDT
 *                      documentation
 *                      > ```abap
-*                      > ZRAP100_DTRAVSOL-MANDT TYPE mandt
+*                      > ZRAP100_DTRAVSOL-MANDT TYPE mandt KEY
 *                      > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>MANDT</ROLLNAME>
@@ -52,7 +52,7 @@
 *                         display_name TRAVELID
 *                         documentation
 *                         > ```abap
-*                         > ZRAP100_DTRAVSOL-TRAVELID TYPE /dmo/travel_id
+*                         > ZRAP100_DTRAVSOL-TRAVELID TYPE /dmo/travel_id KEY
 *                         > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>/DMO/TRAVEL_ID</ROLLNAME>
