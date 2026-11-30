@@ -28,10 +28,16 @@
 *      ^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/CL_DATA_GEN_TRAVEL_CD`#
  
  
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/CL_DATA_GEN_TRAVEL_CD`#`/DMO/IF_DATA_GENERATION_BADI~DATA_GENERATION`().
    METHOD /dmo/if_data_generation_badi~data_generation.
+*                                      ^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/CL_DATA_GEN_TRAVEL_CD`#`/DMO/IF_DATA_GENERATION_BADI~DATA_GENERATION`().
+*                                                      kind Method
+*                                                      display_name /dmo/if_data_generation_badi~data_generation
+*                                                      relationship scip-abap abap . . `/DMO/IF_DATA_GENERATION_BADI`#DATA_GENERATION(). implementation reference
      lcl_travel_gen_cd=>get_instance( )->create( out ).
 *    ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/CL_DATA_GEN_TRAVEL_CD`/LCL_TRAVEL_GEN_CD#
      lcl_booking_gen_cd=>get_instance( )->create( out ).
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/CL_DATA_GEN_TRAVEL_CD`#`/DMO/IF_DATA_GENERATION_BADI~DATA_GENERATION`().
  ENDCLASS.
  

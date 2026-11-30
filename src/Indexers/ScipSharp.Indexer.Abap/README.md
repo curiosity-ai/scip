@@ -93,6 +93,8 @@ definitions and bindings are qualified by their object type, as they are often n
 | method, attribute, type, event of a class | `ZCL_FOO#BAR().`, `ZCL_FOO#MV_X.`, `ZCL_FOO#TY_X#`, `ZCL_FOO#EV.` |
 | method parameter | `ZCL_FOO#BAR().(IV_X)` |
 | `METHODS zif_bar~meth REDEFINITION` | the interface's method `ZIF_BAR#METH().` |
+| `METHOD zif_bar~meth.` (or an alias of it) in class `ZCL_FOO` | a definition of the class's own symbol ``ZCL_FOO#`ZIF_BAR~METH`().`` enclosing METHOD..ENDMETHOD, with an implementation relationship to `ZIF_BAR#METH().` (and to the inherited implementation it redefines); calls through the interface stay references to `ZIF_BAR#METH().` |
+| `ALIASES a FOR zif_bar~meth` | `ZCL_FOO#A.`, with a reference relationship to the class's implementation (or the interface method when the class has none) |
 | local class of an object | `ZPROG/LCL_FOO#` (`ZCL_FOO/LCL_HELPER#` for class-local types) |
 | program or include, its global data, types, forms | `ZPROG/`, `ZPROG/GV_X.`, `ZPROG/TY_X#`, `ZPROG/MY_FORM().` |
 | function group (its main program) | `SAPLZFG/`; global data `SAPLZFG/GT_X.` |

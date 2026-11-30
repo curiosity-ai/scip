@@ -344,4 +344,14 @@ public class RapIndexerTests
         var result = new Syntax.SyntaxLogic(reg, consumer).Run();
         await Assert.That(result.Issues.Select(i => i.GetMessage()).ToList()).IsEmpty();
     }
+
+    [Test]
+    public async Task BehaviorHandlerMethodsKeepTheirPlainSymbolsAndAreNotInterfaceImplementations()
+    {
+        var document = Rap.Documents.Single(d => d.RelativePath == "src/zbp_i_rap_travel.clas.locals_imp.abap");
+        var handler = document.Symbols.Where(s => s.Symbol.StartsWith(Package + "ZBP_I_RAP_TRAVEL/LHC_TRAVEL#", StringComparison.Ordinal) && s.Symbol.EndsWith("().", StringComparison.Ordinal)).ToList();
+        await Assert.That(handler.Select(s => s.DisplayName)).Contains("acceptTravel");
+        await Assert.That(handler.Any(s => s.Symbol.Contains('`', StringComparison.Ordinal) || s.DisplayName.Contains('~', StringComparison.Ordinal))).IsFalse();
+        await Assert.That(document.Occurrences.Any(o => o.Symbol == Package + "ZBP_I_RAP_TRAVEL/LHC_TRAVEL#ACCEPTTRAVEL()." && o.TryGetEnclosingSourceRange(out _))).IsTrue();
+    }
 }

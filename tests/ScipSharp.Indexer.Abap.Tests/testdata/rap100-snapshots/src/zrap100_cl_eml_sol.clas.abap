@@ -124,7 +124,12 @@
  CLASS zrap100_cl_eml_SOL IMPLEMENTATION.
 *      ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_CL_EML_SOL#`IF_OO_ADT_CLASSRUN~MAIN`().
    METHOD if_oo_adt_classrun~main.
+*                            ^^^^ definition scip-abap abap rap100 . ZRAP100_CL_EML_SOL#`IF_OO_ADT_CLASSRUN~MAIN`().
+*                                 kind Method
+*                                 display_name if_oo_adt_classrun~main
+*                                 relationship scip-abap abap . . IF_OO_ADT_CLASSRUN#MAIN(). implementation reference
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
      " [Legende for operation execution]
      "  READ: 1 | UPDATE: 2 | CREATE: 3 | DELETE: 4 |
@@ -215,6 +220,7 @@
      ENDIF.
  
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#`IF_OO_ADT_CLASSRUN~MAIN`().
  
  
 *  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_CL_EML_SOL#READ_TRAVEL().
