@@ -5,6 +5,14 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" PrivateAssets="all" />
+    <!-- The reference assemblies a project compiles against when no .NET SDK is installed (ProjectFileWorkspace). -->
+    <PackageReference Include="Basic.Reference.Assemblies.Net80" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net90" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net100" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net110" />
+    <PackageReference Include="Basic.Reference.Assemblies.AspNet100" />
+    <PackageReference Include="Basic.Reference.Assemblies.NetStandard20" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net472" />
     <PackageReference Include="Microsoft.Build.Locator" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <PackageReference Include="Microsoft.CodeAnalysis.VisualBasic.Workspaces" />
@@ -13,5 +21,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\ScipSharp.Indexing\ScipSharp.Indexing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScipSharp.Indexer.DotNet.Tests" />
   </ItemGroup>
 </Project>

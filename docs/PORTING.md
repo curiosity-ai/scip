@@ -41,6 +41,21 @@
 
 _Record the semantic-analysis strategy for each indexer here as you decide it (Roslyn, tree-sitter, LSP, shelling out)._
 
+### C# and Visual Basic (`ScipSharp.Indexer.DotNet`)
+
+Semantics come from Roslyn, as in `scip-dotnet`. Roslyn is a library; only loading the projects needs anything outside the
+indexer, so there are two loaders:
+
+- **MSBuild** (default when a .NET SDK is installed): `MSBuildWorkspace` evaluates the projects, after a `dotnet restore`.
+  NuGet packages, source generators and every MSBuild feature resolve.
+- **Project files** (`--without-msbuild`, and automatically when `MSBuildLocator` finds no SDK): `ProjectFileWorkspace`
+  reads `.sln`/`.slnx`/`.csproj`/`.vbproj` itself (properties, a subset of conditions, `Directory.Build.props`, `.projitems`,
+  the SDK's default globs, implicit usings and Visual Basic imports) and compiles against reference assemblies bundled with
+  the indexer (`Basic.Reference.Assemblies`: .NET 8 to 11, ASP.NET Core, .NET Standard 2.0, .NET Framework 4.7.2). Nothing
+  is restored, so types from NuGet packages stay unresolved. This keeps the indexer within the no-toolchain rule.
+
+The snapshot fixtures run through both loaders and must produce the same output, except for the references to NuGet types.
+
 ### Indexers without an upstream SCIP project
 
 COBOL, Visual Basic 6, PL/I, Fortran, Delphi, Pascal and SQL have no `scip-*` indexer to port, so these are original
