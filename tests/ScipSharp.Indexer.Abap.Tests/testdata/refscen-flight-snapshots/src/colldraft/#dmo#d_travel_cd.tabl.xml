@@ -37,7 +37,7 @@
 *                      display_name MANDT
 *                      documentation
 *                      > ```abap
-*                      > /DMO/D_TRAVEL_CD-MANDT TYPE mandt
+*                      > /DMO/D_TRAVEL_CD-MANDT TYPE mandt KEY
 *                      > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>MANDT</ROLLNAME>
@@ -52,7 +52,7 @@
 *                           display_name TRAVELUUID
 *                           documentation
 *                           > ```abap
-*                           > /DMO/D_TRAVEL_CD-TRAVELUUID TYPE sysuuid_x16
+*                           > /DMO/D_TRAVEL_CD-TRAVELUUID TYPE sysuuid_x16 KEY
 *                           > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>SYSUUID_X16</ROLLNAME>

@@ -36,7 +36,7 @@
 *                       display_name CLIENT
 *                       documentation
 *                       > ```abap
-*                       > /DMO/A_TRAVEL_CD-CLIENT TYPE clnt
+*                       > /DMO/A_TRAVEL_CD-CLIENT TYPE clnt(3) KEY
 *                       > ```
       <KEYFLAG>X</KEYFLAG>
       <ADMINFIELD>0</ADMINFIELD>
@@ -54,7 +54,7 @@
 *                            display_name TRAVEL_UUID
 *                            documentation
 *                            > ```abap
-*                            > /DMO/A_TRAVEL_CD-TRAVEL_UUID TYPE sysuuid_x16
+*                            > /DMO/A_TRAVEL_CD-TRAVEL_UUID TYPE sysuuid_x16 KEY
 *                            > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>SYSUUID_X16</ROLLNAME>

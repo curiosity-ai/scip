@@ -263,7 +263,7 @@ internal sealed partial class AbapProjectIndexer
         var tableSymbol = _symbols.Global(AbapSymbols.Type(tableName));
         var fields = new Dictionary<string, string>(StringComparer.Ordinal);
         _tableFields[tableName] = fields;
-        foreach (var (row, col, name, rollname, datatype) in f.TableFields())
+        foreach (var (row, col, name, rollname, datatype, length, decimals, key, text) in f.TableFields())
         {
             var upper = AbapSymbols.Upper(name);
             if (upper.StartsWith('.') || fields.ContainsKey(upper))
@@ -273,8 +273,9 @@ internal sealed partial class AbapProjectIndexer
 
             var symbol = AbapSymbols.Child(tableSymbol, AbapSymbols.Term(upper));
             fields[upper] = symbol;
-            var type = rollname ?? datatype;
-            Info(symbol, name, Kind.Field, f, null, $"{tableName}-{upper}" + (type != null ? " TYPE " + type.ToLowerInvariant() : ""));
+            // a built-in type carries its length (char(80), curr(15,2)); a data element says it itself. A key field says so: it is the table's schema.
+            var type = rollname ?? (datatype is null ? null : datatype + (length is { } l ? "(" + l + (decimals is { } d ? "," + d : "") + ")" : ""));
+            Info(symbol, name, Kind.Field, f, text, $"{tableName}-{upper}" + (type != null ? " TYPE " + type.ToLowerInvariant() : "") + (key ? " KEY" : ""));
             DefineHere(f, [row, col, col + name.Length], symbol);
         }
     }
@@ -938,13 +939,14 @@ internal sealed partial class AbapProjectIndexer
     // ------------------------------------------------------------------ files
     /// <summary>Upper-case: elements named like a CDS keyword are rare, but <c>key</c> fields are spelled in any case.</summary>
     private static readonly Regex FieldNameRegex = new(@"<FIELDNAME>([^<]+)</FIELDNAME>", RegexOptions.CultureInvariant);
+    private static readonly Regex ValueRegex = new(@"<(KEYFLAG|LENG|DECIMALS|DDTEXT)>([^<]*)</\1>", RegexOptions.CultureInvariant);
 
     private static readonly Regex RollnameRegex = new(@"<(ROLLNAME|DATATYPE)>([^<]+)</\1>", RegexOptions.CultureInvariant);
 
     private sealed partial class FileState
     {
         /// <summary>The fields of a table's XML (<c>DD03P</c> entries): position of the name, its data element or type.</summary>
-        public IEnumerable<(int Row, int Col, string Name, string? Rollname, string? Datatype)> TableFields()
+        public IEnumerable<(int Row, int Col, string Name, string? Rollname, string? Datatype, string? Length, string? Decimals, bool Key, string? Text)> TableFields()
         {
             for (var i = 0; i < Rows.Length; i++)
             {
@@ -956,8 +958,24 @@ internal sealed partial class AbapProjectIndexer
 
                 string? rollname = null;
                 string? datatype = null;
+                string? length   = null;
+                string? decimals = null;
+                string? text     = null;
+                var key = false;
                 for (var j = i + 1; j < Rows.Length && j < i + 40 && !Rows[j].Contains("</DD03P>", StringComparison.Ordinal); j++)
                 {
+                    var v = ValueRegex.Match(Rows[j]);
+                    if (v.Success)
+                    {
+                        switch (v.Groups[1].Value)
+                        {
+                            case "KEYFLAG": key = v.Groups[2].Value == "X"; break;
+                            case "LENG": length ??= Number(v.Groups[2].Value); break;
+                            case "DECIMALS": decimals ??= Number(v.Groups[2].Value); break;
+                            case "DDTEXT": text ??= v.Groups[2].Value; break;
+                        }
+                    }
+
                     var r = RollnameRegex.Match(Rows[j]);
                     if (r.Success && r.Groups[1].Value == "ROLLNAME")
                     {
@@ -969,8 +987,10 @@ internal sealed partial class AbapProjectIndexer
                     }
                 }
 
-                yield return (i, m.Groups[1].Index, m.Groups[1].Value, rollname, datatype);
+                yield return (i, m.Groups[1].Index, m.Groups[1].Value, rollname, datatype, length, decimals, key, text);
             }
+
+            static string? Number(string value) => int.TryParse(value, out var n) && n > 0 ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
         }
 
         /// <summary>Every range of <paramref name="name"/> as an XML element value, <c>&gt;NAME&lt;</c>.</summary>
