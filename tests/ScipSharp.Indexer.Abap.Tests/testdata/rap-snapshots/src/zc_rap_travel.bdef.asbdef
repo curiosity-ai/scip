@@ -8,6 +8,7 @@
    use create;
    use update;
    use delete;
+*  ⌄ enclosing_range_start scip-abap abap rap . ZC_RAP_TRAVEL#ACCEPTTRAVEL().
    use action acceptTravel;
 *             ^^^^^^^^^^^^ definition scip-abap abap rap . ZC_RAP_TRAVEL#ACCEPTTRAVEL().
 *                          kind Method
@@ -17,6 +18,7 @@
 *                          > use action acceptTravel;
 *                          > ```
 *                          relationship scip-abap abap rap . ZI_RAP_TRAVEL#ACCEPTTRAVEL(). implementation reference
+*                         ⌃ enclosing_range_end scip-abap abap rap . ZC_RAP_TRAVEL#ACCEPTTRAVEL().
    use association _Booking { create; }
 *                  ^^^^^^^^ reference scip-abap abap rap . ZC_RAP_TRAVEL#_BOOKING.
  }

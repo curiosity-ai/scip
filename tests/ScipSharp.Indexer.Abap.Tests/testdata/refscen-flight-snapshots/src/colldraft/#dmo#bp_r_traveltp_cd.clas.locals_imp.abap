@@ -160,8 +160,15 @@
  
  CLASS lhc_Travel IMPLEMENTATION.
 *      ^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().
    METHOD get_global_authorizations.
-*         ^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().
+*         ^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().
+*                                   kind Method
+*                                   display_name get_global_authorizations
+*                                   documentation
+*                                   > ```abap
+*                                   > METHODS get_global_authorizations FOR GLOBAL AUTHORIZATION IMPORTING REQUEST requested_authorizations FOR Travel RESULT result.
+*                                   > ```
      IF requested_authorizations-%create = if_abap_behv=>mk-on.
 *       ^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().(REQUESTED_AUTHORIZATIONS)
 *                                          ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
@@ -241,9 +248,17 @@
        ENDIF.
      ENDIF.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().
  
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().
    METHOD get_instance_authorizations.
-*         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().
+*         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().
+*                                     kind Method
+*                                     display_name get_instance_authorizations
+*                                     documentation
+*                                     > ```abap
+*                                     > METHODS get_instance_authorizations FOR INSTANCE AUTHORIZATION IMPORTING keys REQUEST requested_authorizations FOR Travel RESULT result.
+*                                     > ```
      DATA update_requested TYPE abap_bool.
 *         ^^^^^^^^^^^^^^^^ definition local 0
 *                          kind Variable
@@ -402,9 +417,17 @@
 *                                                   ^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().(RESULT)
      ENDLOOP.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().
  
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_CREATE_GRANTED().
    METHOD is_create_granted.
-*         ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_CREATE_GRANTED().
+*         ^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_CREATE_GRANTED().
+*                           kind Method
+*                           display_name is_create_granted
+*                           documentation
+*                           > ```abap
+*                           > METHODS is_create_granted RETURNING VALUE(create_granted) TYPE abap_bool.
+*                           > ```
      AUTHORITY-CHECK OBJECT '/DMO/TR_CD'
                      ID '/DMO/OAST' DUMMY
                      ID 'ACTVT'     FIELD '01'.
@@ -416,9 +439,17 @@
      create_granted = abap_true.
 *    ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_CREATE_GRANTED().(CREATE_GRANTED)
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_CREATE_GRANTED().
  
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().
    METHOD is_update_granted.
-*         ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().
+*         ^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().
+*                           kind Method
+*                           display_name is_update_granted
+*                           documentation
+*                           > ```abap
+*                           > METHODS is_update_granted IMPORTING iv_overall_status TYPE /dmo/overall_status OPTIONAL RETURNING VALUE(update_granted) TYPE abap_bool.
+*                           > ```
      " For instance authorization
      IF iv_overall_status IS SUPPLIED.
 *       ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().(IV_OVERALL_STATUS)
@@ -448,9 +479,17 @@
 *      ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().(UPDATE_GRANTED)
      ENDIF.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().
  
+*  ⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().
    METHOD is_delete_granted.
-*         ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().
+*         ^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().
+*                           kind Method
+*                           display_name is_delete_granted
+*                           documentation
+*                           > ```abap
+*                           > METHODS is_delete_granted IMPORTING iv_overall_status TYPE /dmo/overall_status OPTIONAL RETURNING VALUE(delete_granted) TYPE abap_bool.
+*                           > ```
      " For instance authorization
      IF iv_overall_status IS SUPPLIED.
 *       ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().(IV_OVERALL_STATUS)
@@ -480,6 +519,7 @@
 *      ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().(DELETE_GRANTED)
      ENDIF.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().
  
  ENDCLASS.
  

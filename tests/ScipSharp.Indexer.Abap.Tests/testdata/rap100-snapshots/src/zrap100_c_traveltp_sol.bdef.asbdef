@@ -11,6 +11,7 @@
    use update;
    use delete;
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#EDIT().
    use action Edit;
 *             ^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#EDIT().
 *                  kind Method
@@ -20,6 +21,8 @@
 *                  > use action Edit;
 *                  > ```
 *                  relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#EDIT(). implementation reference
+*                 ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#EDIT().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ACTIVATE().
    use action Activate;
 *             ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ACTIVATE().
 *                      kind Method
@@ -29,6 +32,8 @@
 *                      > use action Activate;
 *                      > ```
 *                      relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACTIVATE(). implementation reference
+*                     ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ACTIVATE().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#DISCARD().
    use action Discard;
 *             ^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#DISCARD().
 *                     kind Method
@@ -38,6 +43,8 @@
 *                     > use action Discard;
 *                     > ```
 *                     relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DISCARD(). implementation reference
+*                    ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#DISCARD().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#RESUME().
    use action Resume;
 *             ^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#RESUME().
 *                    kind Method
@@ -47,6 +54,8 @@
 *                    > use action Resume;
 *                    > ```
 *                    relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#RESUME(). implementation reference
+*                   ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#RESUME().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#PREPARE().
    use action Prepare;
 *             ^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#PREPARE().
 *                     kind Method
@@ -56,6 +65,8 @@
 *                     > use action Prepare;
 *                     > ```
 *                     relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#PREPARE(). implementation reference
+*                    ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#PREPARE().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#DEDUCTDISCOUNT().
    use action deductDiscount;
 *             ^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#DEDUCTDISCOUNT().
 *                            kind Method
@@ -65,6 +76,8 @@
 *                            > use action deductDiscount;
 *                            > ```
 *                            relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DEDUCTDISCOUNT(). implementation reference
+*                           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#DEDUCTDISCOUNT().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#COPYTRAVEL().
    use action copyTravel;
 *             ^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#COPYTRAVEL().
 *                        kind Method
@@ -74,6 +87,8 @@
 *                        > use action copyTravel;
 *                        > ```
 *                        relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#COPYTRAVEL(). implementation reference
+*                       ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#COPYTRAVEL().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ACCEPTTRAVEL().
    use action acceptTravel;
 *             ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ACCEPTTRAVEL().
 *                          kind Method
@@ -83,6 +98,8 @@
 *                          > use action acceptTravel;
 *                          > ```
 *                          relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACCEPTTRAVEL(). implementation reference
+*                         ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#ACCEPTTRAVEL().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#REJECTTRAVEL().
    use action rejectTravel;
 *             ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#REJECTTRAVEL().
 *                          kind Method
@@ -92,4 +109,5 @@
 *                          > use action rejectTravel;
 *                          > ```
 *                          relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#REJECTTRAVEL(). implementation reference
+*                         ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_C_TRAVELTP_SOL#REJECTTRAVEL().
   }

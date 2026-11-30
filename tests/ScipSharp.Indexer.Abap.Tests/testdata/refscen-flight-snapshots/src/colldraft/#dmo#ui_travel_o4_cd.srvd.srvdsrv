@@ -1,6 +1,7 @@
  @EndUserText.label: 'Travel Entity'
  @ObjectModel.leadingEntity.name: '/DMO/C_TravelTP_CD'
 *                                  ^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/C_TRAVELTP_CD`#
+*               ⌄ enclosing_range_start scip-abap abap refscen-flight . SRVD/`/DMO/UI_TRAVEL_O4_CD`#
  define service /DMO/UI_Travel_O4_CD {
 *               ^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . SRVD/`/DMO/UI_TRAVEL_O4_CD`#
 *                                    kind Interface
@@ -31,4 +32,5 @@
 *                                        > expose /DMO/C_BookingTP_CD as Booking
 *                                        > ```
 *                                        relationship scip-abap abap refscen-flight . `/DMO/C_BOOKINGTP_CD`# type_definition
+*                                      ⌃ enclosing_range_end scip-abap abap refscen-flight . SRVD/`/DMO/UI_TRAVEL_O4_CD`#
  }

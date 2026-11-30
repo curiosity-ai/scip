@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_A_TRAVEL_SOL#
  @EndUserText.label: 'Abtract Entity for Travel'
  define abstract entity ZRAP100_A_TRAVEL_SOL
 *                       ^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_A_TRAVEL_SOL#
@@ -103,4 +104,5 @@
 *                > ```
 *                   ^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/EMAIL_ADDRESS`#
  }
+*⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_A_TRAVEL_SOL#
  

@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap rap . ZI_RAP_AGENCY#
  @AbapCatalog.sqlViewName: 'ZIRAPAGENCYV'
  @EndUserText.label: 'Agency'
  define view ZI_RAP_Agency
@@ -52,4 +53,5 @@
  }
  where country <> ''
 *      ^^^^^^^ reference scip-abap abap rap . ZRAP_AAGENCY#COUNTRY.
+*                  ⌃ enclosing_range_end scip-abap abap rap . ZI_RAP_AGENCY#
  

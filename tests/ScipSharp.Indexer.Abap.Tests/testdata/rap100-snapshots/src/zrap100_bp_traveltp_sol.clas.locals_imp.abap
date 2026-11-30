@@ -469,11 +469,26 @@
  
  CLASS LHC_TRAVEL IMPLEMENTATION.
 *      ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().
    METHOD GET_GLOBAL_AUTHORIZATIONS.
-*         ^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().
+*         ^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().
+*                                   kind Method
+*                                   display_name GET_GLOBAL_AUTHORIZATIONS
+*                                   documentation
+*                                   > ```abap
+*                                   > METHODS GET_GLOBAL_AUTHORIZATIONS FOR GLOBAL AUTHORIZATION IMPORTING REQUEST requested_authorizations FOR Travel RESULT result,
+*                                   > ```
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#EARLYNUMBERING_CREATE().
    METHOD earlynumbering_create.
-*         ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#EARLYNUMBERING_CREATE().
+*         ^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#EARLYNUMBERING_CREATE().
+*                               kind Method
+*                               display_name earlynumbering_create
+*                               documentation
+*                               > ```abap
+*                               > METHODS earlynumbering_create FOR NUMBERING IMPORTING entities FOR CREATE Travel,
+*                               > ```
    DATA:
    entity           TYPE STRUCTURE FOR CREATE ZRAP100_R_TravelTP_sol,
 *  ^^^^^^ definition local 4
@@ -647,9 +662,18 @@
  ENDLOOP.
  
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#EARLYNUMBERING_CREATE().
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#SETSTATUSTOOPEN().
    METHOD setStatusToOpen.
-*         ^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#SETSTATUSTOOPEN().
+*         ^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#SETSTATUSTOOPEN().
+*                         kind Method
+*                         display_name setStatusToOpen
+*                         documentation
+*                         > ```abap
+*                         > METHODS setStatusToOpen FOR DETERMINE ON MODIFY IMPORTING keys FOR Travel~setStatusToOpen,
+*                         > ```
+*                         relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#SETSTATUSTOOPEN(). implementation reference
    "Read travel instances of the transferred keys
  READ ENTITIES OF ZRAP100_R_TravelTP_sol IN LOCAL MODE
 *                 ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
@@ -715,12 +739,21 @@
 *                                 ^^^^^^^^^^^^^^^ reference local 15
  
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#SETSTATUSTOOPEN().
  
  **********************************************************************
  * Validation: Check the validity of the entered customer data
  **********************************************************************
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATECUSTOMER().
    METHOD validateCustomer.
-*         ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATECUSTOMER().
+*         ^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATECUSTOMER().
+*                          kind Method
+*                          display_name validateCustomer
+*                          documentation
+*                          > ```abap
+*                          > METHODS validateCustomer FOR VALIDATE ON SAVE IMPORTING keys FOR Travel~validateCustomer.
+*                          > ```
+*                          relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATECUSTOMER(). implementation reference
        "read relevant travel instance data
        READ ENTITIES OF ZRAP100_R_TravelTP_sol IN LOCAL MODE
 *                       ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
@@ -839,12 +872,21 @@
  
        ENDLOOP.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATECUSTOMER().
  
  **********************************************************************
  * Validation: Check the validity of begin and end dates
  **********************************************************************
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().
    METHOD validateDates.
-*         ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().
+*         ^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().
+*                       kind Method
+*                       display_name validateDates
+*                       documentation
+*                       > ```abap
+*                       > METHODS validateDates FOR VALIDATE ON SAVE IMPORTING keys FOR Travel~validateDates.
+*                       > ```
+*                       relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#VALIDATEDATES(). implementation reference
  
      READ ENTITIES OF ZRAP100_R_TravelTP_sol IN LOCAL MODE
 *                     ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
@@ -973,13 +1015,22 @@
      ENDLOOP.
  
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().
  
  **************************************************************************
  * Instance-bound non-factory action with parameter `deductDiscount`:
  * Deduct the specified discount from the booking fee (BookingFee)
  **************************************************************************
+*⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#DEDUCTDISCOUNT().
  METHOD deductDiscount.
-*       ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#DEDUCTDISCOUNT().
+*       ^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#DEDUCTDISCOUNT().
+*                      kind Method
+*                      display_name deductDiscount
+*                      documentation
+*                      > ```abap
+*                      > METHODS deductDiscount FOR MODIFY IMPORTING keys FOR ACTION Travel~deductDiscount RESULT result.
+*                      > ```
+*                      relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DEDUCTDISCOUNT(). implementation reference
    DATA travels_for_update TYPE TABLE FOR UPDATE ZRAP100_R_TravelTP_sol.
 *       ^^^^^^^^^^^^^^^^^^ definition local 23
 *                          kind Variable
@@ -1149,13 +1200,22 @@
                                                            %param = travel ) ).
 *                                                                   ^^^^^^ reference local 32
  ENDMETHOD.
+*         ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#DEDUCTDISCOUNT().
  
  **************************************************************************
  * Instance-bound factory action `copyTravel`:
  * Copy an existing travel instance
  **************************************************************************
+*⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#COPYTRAVEL().
  METHOD copyTravel.
-*       ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#COPYTRAVEL().
+*       ^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#COPYTRAVEL().
+*                  kind Method
+*                  display_name copyTravel
+*                  documentation
+*                  > ```abap
+*                  > METHODS copyTravel FOR MODIFY IMPORTING keys FOR ACTION Travel~copyTravel.
+*                  > ```
+*                  relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#COPYTRAVEL(). implementation reference
     DATA:
        travels       TYPE TABLE FOR CREATE zrap100_r_traveltp_sol\\travel.
 *      ^^^^^^^ definition local 33
@@ -1273,12 +1333,21 @@
 *   ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#COPYTRAVEL().(MAPPED)
 *                      ^^^^^^^^^^^^^ reference local 38
  ENDMETHOD.
+*         ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#COPYTRAVEL().
  
  *************************************************************************************
  * Instance-bound non-factory action: Set the overall travel status to 'A' (accepted)
  *************************************************************************************
+*⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#ACCEPTTRAVEL().
  METHOD acceptTravel.
-*       ^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#ACCEPTTRAVEL().
+*       ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#ACCEPTTRAVEL().
+*                    kind Method
+*                    display_name acceptTravel
+*                    documentation
+*                    > ```abap
+*                    > METHODS acceptTravel FOR MODIFY IMPORTING keys FOR ACTION Travel~acceptTravel RESULT result.
+*                    > ```
+*                    relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ACCEPTTRAVEL(). implementation reference
     " modify travel instance
     MODIFY ENTITIES OF zrap100_r_traveltp_sol IN LOCAL MODE
 *                      ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
@@ -1335,13 +1404,22 @@
                                              %param = travel ) ).
 *                                                     ^^^^^^ reference local 41
  ENDMETHOD.
+*         ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#ACCEPTTRAVEL().
  
  
  *************************************************************************************
  * Instance-bound non-factory action: Set the overall travel status to 'X' (rejected)
  *************************************************************************************
+*⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#REJECTTRAVEL().
  METHOD rejectTravel.
-*       ^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#REJECTTRAVEL().
+*       ^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#REJECTTRAVEL().
+*                    kind Method
+*                    display_name rejectTravel
+*                    documentation
+*                    > ```abap
+*                    > METHODS rejectTravel FOR MODIFY IMPORTING keys FOR ACTION Travel~rejectTravel RESULT result.
+*                    > ```
+*                    relationship scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#REJECTTRAVEL(). implementation reference
     " modify travel instance(s)
     MODIFY ENTITIES OF zrap100_r_traveltp_sol IN LOCAL MODE
 *                      ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
@@ -1398,13 +1476,21 @@
                                              %param = travel ) ).
 *                                                     ^^^^^^ reference local 44
  ENDMETHOD.
+*         ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#REJECTTRAVEL().
  
  
  **************************************************************************
  * Instance-based dynamic feature control
  **************************************************************************
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#GET_INSTANCE_FEATURES().
    METHOD get_instance_features.
-*         ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#GET_INSTANCE_FEATURES().
+*         ^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#GET_INSTANCE_FEATURES().
+*                               kind Method
+*                               display_name get_instance_features
+*                               documentation
+*                               > ```abap
+*                               > METHODS get_instance_features FOR INSTANCE FEATURES IMPORTING keys REQUEST requested_features FOR Travel RESULT result.
+*                               > ```
    " read relevant travel instance data
      READ ENTITIES OF ZRAP100_R_TravelTP_sol IN LOCAL MODE
 *                     ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
@@ -1467,6 +1553,7 @@
                      ) ).
  
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#GET_INSTANCE_FEATURES().
  
  ENDCLASS.
  

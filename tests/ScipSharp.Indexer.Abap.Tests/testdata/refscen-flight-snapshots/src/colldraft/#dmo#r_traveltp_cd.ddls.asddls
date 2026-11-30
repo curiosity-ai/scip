@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#
  @AccessControl.authorizationCheck: #MANDATORY
  
  @EndUserText.label: 'Travel View Entity Coll. Draft RefScen'
@@ -178,4 +179,5 @@
        _Booking
 *      ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#_BOOKING.
  }
+*⌃ enclosing_range_end scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#
  

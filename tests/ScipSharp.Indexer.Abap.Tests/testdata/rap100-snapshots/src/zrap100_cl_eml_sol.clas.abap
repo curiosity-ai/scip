@@ -217,8 +217,15 @@
    ENDMETHOD.
  
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_CL_EML_SOL#READ_TRAVEL().
    METHOD read_travel.
-*         ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#READ_TRAVEL().
+*         ^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_CL_EML_SOL#READ_TRAVEL().
+*                     kind Method
+*                     display_name read_travel
+*                     documentation
+*                     > ```abap
+*                     > METHODS read_travel,
+*                     > ```
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
      " Exercise 9.2: Read a travel BO entity instance
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -288,10 +295,18 @@
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#READ_TRAVEL().
  
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_CL_EML_SOL#UPDATE_TRAVEL().
    METHOD update_travel.
-*         ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#UPDATE_TRAVEL().
+*         ^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_CL_EML_SOL#UPDATE_TRAVEL().
+*                       kind Method
+*                       display_name update_travel
+*                       documentation
+*                       > ```abap
+*                       > METHODS update_travel,
+*                       > ```
      """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
      " Exercise 9.3: Update a travel BO entity instance
      """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -349,10 +364,18 @@
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#UPDATE_TRAVEL().
  
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CREATE_TRAVEL().
    METHOD create_travel.
-*         ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CREATE_TRAVEL().
+*         ^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CREATE_TRAVEL().
+*                       kind Method
+*                       display_name create_travel
+*                       documentation
+*                       > ```abap
+*                       > METHODS create_travel,
+*                       > ```
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
      " Exercise 9.4: Create a travel BO entity instance
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -451,10 +474,18 @@
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CREATE_TRAVEL().
  
  
+* ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DELETE_TRAVEL().
   METHOD delete_travel.
-*        ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DELETE_TRAVEL().
+*        ^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DELETE_TRAVEL().
+*                      kind Method
+*                      display_name delete_travel
+*                      documentation
+*                      > ```abap
+*                      > METHODS delete_travel,
+*                      > ```
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
      " Exercise 9.5: Delete a travel BO entity instance
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -526,10 +557,18 @@
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DELETE_TRAVEL().
  
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_CL_EML_SOL#ACTIVATE_TRAVEL_DRAFT().
    METHOD activate_travel_draft.
-*         ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#ACTIVATE_TRAVEL_DRAFT().
+*         ^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_CL_EML_SOL#ACTIVATE_TRAVEL_DRAFT().
+*                               kind Method
+*                               display_name activate_travel_draft
+*                               documentation
+*                               > ```abap
+*                               > METHODS activate_travel_draft,
+*                               > ```
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
      " Exercise 9.6: Activate a draft travel BO entity instance
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -609,10 +648,18 @@
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#ACTIVATE_TRAVEL_DRAFT().
  
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DISCARD_TRAVEL_DRAFT().
    METHOD discard_travel_draft.
-*         ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DISCARD_TRAVEL_DRAFT().
+*         ^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DISCARD_TRAVEL_DRAFT().
+*                              kind Method
+*                              display_name discard_travel_draft
+*                              documentation
+*                              > ```abap
+*                              > METHODS discard_travel_draft.
+*                              > ```
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
      " Exercise 9.7: Discard a draft travel BO entity instance
      """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -691,6 +738,7 @@
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DISCARD_TRAVEL_DRAFT().
  
  ENDCLASS.
  

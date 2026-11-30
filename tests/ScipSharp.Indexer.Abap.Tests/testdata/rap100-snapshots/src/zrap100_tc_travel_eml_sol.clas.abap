@@ -146,8 +146,15 @@
  
  CLASS zrap100_tc_travel_eml_sol IMPLEMENTATION.
 *      ^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_SETUP().
    METHOD class_setup.
-*         ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_SETUP().
+*         ^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_SETUP().
+*                     kind StaticMethod
+*                     display_name class_setup
+*                     documentation
+*                     > ```abap
+*                     > CLASS-METHODS class_setup,
+*                     > ```
      " create the test doubles for the underlying CDS entities
      cds_test_environment = cl_cds_test_environment=>create_for_multiple_cds(
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CDS_TEST_ENVIRONMENT.
@@ -183,19 +190,35 @@
 *                                                                                            ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#BEGIN_DATE.
                                      price = '2000' currency_code = 'EUR' ) ).
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_SETUP().
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_TEARDOWN().
    METHOD class_teardown.
-*         ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_TEARDOWN().
+*         ^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_TEARDOWN().
+*                        kind StaticMethod
+*                        display_name class_teardown
+*                        documentation
+*                        > ```abap
+*                        > CLASS-METHODS class_teardown.
+*                        > ```
      " remove test doubles
      cds_test_environment->destroy(  ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CDS_TEST_ENVIRONMENT.
      sql_test_environment->destroy(  ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SQL_TEST_ENVIRONMENT.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_TEARDOWN().
  
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CREATE_WITH_ACTION().
    METHOD create_with_action.
-*         ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CREATE_WITH_ACTION().
+*         ^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CREATE_WITH_ACTION().
+*                            kind Method
+*                            display_name create_with_action
+*                            documentation
+*                            > ```abap
+*                            > METHODS create_with_action FOR TESTING RAISING cx_static_check.
+*                            > ```
      " create a complete composition: Travel (root)
      MODIFY ENTITIES OF ZRAP100_R_TravelTP_sol
 *                       ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
@@ -336,9 +359,17 @@
 *                                                                                        ^^^^^^^^^ reference local 78
  
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CREATE_WITH_ACTION().
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SETUP().
    METHOD setup.
-*         ^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SETUP().
+*         ^^^^^ definition scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SETUP().
+*               kind Method
+*               display_name setup
+*               documentation
+*               > ```abap
+*               > METHODS setup,
+*               > ```
      " clear the test doubles per test
      cds_test_environment->clear_doubles(  ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CDS_TEST_ENVIRONMENT.
@@ -358,12 +389,21 @@
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SQL_TEST_ENVIRONMENT.
 *                                            ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#FLIGHT_MOCK_DATA.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SETUP().
  
+*  ⌄ enclosing_range_start scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#TEARDOWN().
    METHOD teardown.
-*         ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#TEARDOWN().
+*         ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#TEARDOWN().
+*                  kind Method
+*                  display_name teardown
+*                  documentation
+*                  > ```abap
+*                  > METHODS teardown.
+*                  > ```
      " clean up any involved entity
      ROLLBACK ENTITIES.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#TEARDOWN().
  
  
  ENDCLASS.
