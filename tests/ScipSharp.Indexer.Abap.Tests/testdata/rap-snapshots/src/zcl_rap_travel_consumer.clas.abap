@@ -62,8 +62,15 @@
  CLASS zcl_rap_travel_consumer IMPLEMENTATION.
 *      ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#ACCEPT().
    METHOD accept.
-*         ^^^^^^ reference scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#ACCEPT().
+*         ^^^^^^ definition scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#ACCEPT().
+*                kind Method
+*                display_name accept
+*                documentation
+*                > ```abap
+*                > METHODS accept IMPORTING iv_travel_id TYPE zi_rap_travel-travelid.
+*                > ```
      MODIFY ENTITIES OF zi_rap_travel
 *                       ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
        ENTITY Travel
@@ -97,9 +104,17 @@
 *                                                                        > COMMIT ENTITIES RESPONSE OF zi_rap_travel FAILED DATA(commit_failed).
 *                                                                        > ```
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#ACCEPT().
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#LIST().
    METHOD list.
-*         ^^^^ reference scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#LIST().
+*         ^^^^ definition scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#LIST().
+*              kind Method
+*              display_name list
+*              documentation
+*              > ```abap
+*              > METHODS list RETURNING VALUE(rt_travels) TYPE tt_travels.
+*              > ```
      DATA lt_agencies TYPE STANDARD TABLE OF zirapagencyv WITH DEFAULT KEY.
 *         ^^^^^^^^^^^ definition local 13
 *                     kind Variable
@@ -145,6 +160,7 @@
 *                              ^^^^^^^^^ reference local 15
      ENDLOOP.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#LIST().
  
  ENDCLASS.
  

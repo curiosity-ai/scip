@@ -702,8 +702,24 @@ internal sealed partial class AbapProjectIndexer
     // ------------------------------------------------------------------ statement based occurrences
     private void StatementOccurrences(FileState f)
     {
+        StatementNode? body = null;
         foreach (var s in f.Abap!.GetStatements())
         {
+            // the body of a method, form or function module is the enclosing range of its definition: the calls made inside it are its calls
+            if (s.Get() is St.MethodImplementation or St.Form or St.FunctionModule)
+            {
+                body = s;
+            }
+            else if (s.Get() is St.EndMethod or St.EndForm or St.EndFunction)
+            {
+                if (body != null)
+                {
+                    EncloseBody(f, body, s);
+                }
+
+                body = null;
+            }
+
             // the syntax check resolves dictionary types and tables without recording a reference
             foreach (var e in s.FindAllExpressionsRecursive<Ex.TypeName>().Concat(s.FindAllExpressionsRecursive<Ex.DatabaseTable>()))
             {
@@ -770,6 +786,29 @@ internal sealed partial class AbapProjectIndexer
         }
     }
 
+    /// <summary>
+    /// Gives the procedure that <paramref name="start"/> opens the range up to <paramref name="end"/> as its enclosing range. A method is
+    /// declared in the class definition and implemented elsewhere, so the occurrence at the name in <c>METHOD x.</c> becomes a second
+    /// definition of the method; a form and a function module are defined at that name already.
+    /// </summary>
+    private static void EncloseBody(FileState f, StatementNode start, StatementNode end)
+    {
+        var name = start.Get() switch
+        {
+            St.MethodImplementation => start.FindFirstExpression<Ex.MethodName>()?.GetFirstToken(),
+            St.Form => start.FindFirstExpression<Ex.FormName>()?.GetFirstToken(),
+            _ => start.FindFirstExpression<Ex.Field>()?.GetFirstToken(),
+        };
+        if (name == null || name.GetStart() is VirtualPosition || start.GetStart() is VirtualPosition || end.GetEnd() is VirtualPosition)
+        {
+            return;
+        }
+
+        var from = start.GetStart();
+        var to = end.GetEnd();
+        f.Enclose(FileState.RangeOf(name), [from.GetRow() - 1, from.GetCol() - 1, to.GetRow() - 1, to.GetCol() - 1], start.Get() is St.MethodImplementation);
+    }
+
     private void AddQuotedName(FileState f, AbstractToken token, Func<string, string> symbolOf, Kind kind)
     {
         var text = token.GetStr();
@@ -799,6 +838,7 @@ internal sealed partial class AbapProjectIndexer
     {
         private readonly Dictionary<(int, int, int, int, string), int> _occurrences = [];
         private readonly List<(int[] Range, Occurrence Occurrence)> _list = [];
+        private readonly Dictionary<int, List<Occurrence>> _byRow = [];
         private string[]? _rows;
 
         public string Path { get; } = path;
@@ -820,6 +860,41 @@ internal sealed partial class AbapProjectIndexer
                 : [s.GetRow() - 1, s.GetCol() - 1, e.GetRow() - 1, e.GetCol() - 1];
         }
 
+        /// <summary>
+        /// Sets the enclosing range of the definition spelled at <paramref name="name"/>. With <paramref name="implementation"/> the
+        /// occurrences there (the reference the syntax check recorded to the declaration) become definitions too.
+        /// </summary>
+        public void Enclose(int[] name, int[] enclosing, bool implementation)
+        {
+            var row = name[0];
+            var end = name.Length == 3 ? name[2] : name[3];
+            var range = ScipSharp.Range.CreateUnchecked(enclosing);
+            if (!_byRow.TryGetValue(row, out var onRow))
+            {
+                return;
+            }
+
+            foreach (var occurrence in onRow)
+            {
+                var r = occurrence.GetSourceRange()!.Value;
+                var last = r.End.Character;
+                // zif_x~meth is recorded as two occurrences inside the one token; the type of the interface is not the procedure
+                if (r.Start.Character < name[1] || last > end || occurrence.Symbol.EndsWith('#') || occurrence.TryGetEnclosingSourceRange(out _))
+                {
+                    continue;
+                }
+
+                var isDefinition = (occurrence.SymbolRoles & (int)SymbolRole.Definition) != 0;
+                if (!isDefinition && (!implementation || !occurrence.Symbol.EndsWith("().", StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                occurrence.SymbolRoles |= (int)SymbolRole.Definition;
+                occurrence.SetEnclosingSourceRange(range);
+            }
+        }
+
         public void Add(int[] range, string symbol, SymbolRole role)
         {
             var key = range.Length == 3
@@ -835,6 +910,12 @@ internal sealed partial class AbapProjectIndexer
             occurrence.SetSourceRange(ScipSharp.Range.CreateUnchecked(range));
             _occurrences[key] = _list.Count;
             _list.Add((range, occurrence));
+            if (!_byRow.TryGetValue(range[0], out var onRow))
+            {
+                _byRow[range[0]] = onRow = [];
+            }
+
+            onRow.Add(occurrence);
         }
 
         /// <summary>The range of the first spelling of <paramref name="name"/> as an XML element value, e.g. <c>&gt;ZTABLE&lt;</c>.</summary>

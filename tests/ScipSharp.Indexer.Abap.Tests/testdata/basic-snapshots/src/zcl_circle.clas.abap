@@ -46,8 +46,17 @@
  
  CLASS zcl_circle IMPLEMENTATION.
 *      ^^^^^^^^^^ reference scip-abap abap basic . ZCL_CIRCLE#
+*  ⌄ enclosing_range_start scip-abap abap basic . ZCL_CIRCLE#CONSTRUCTOR().
    METHOD constructor.
-*         ^^^^^^^^^^^ reference scip-abap abap basic . ZCL_CIRCLE#CONSTRUCTOR().
+*         ^^^^^^^^^^^ definition scip-abap abap basic . ZCL_CIRCLE#CONSTRUCTOR().
+*                     kind Constructor
+*                     display_name constructor
+*                     documentation
+*                     > ```abap
+*                     > "! Creates a circle
+*                     > "! @parameter iv_radius | radius
+*                     > METHODS constructor IMPORTING iv_radius TYPE f.
+*                     > ```
      super->constructor( ).
      mv_radius = iv_radius.
 *    ^^^^^^^^^ reference scip-abap abap basic . ZCL_CIRCLE#MV_RADIUS.
@@ -55,10 +64,12 @@
      mv_name = 'circle'.
 *    ^^^^^^^ reference scip-abap abap basic . ZCL_BASE#MV_NAME.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap basic . ZCL_CIRCLE#CONSTRUCTOR().
  
+*  ⌄ enclosing_range_start scip-abap abap basic . ZIF_SHAPE#AREA().
    METHOD zif_shape~area.
 *         ^^^^^^^^^ reference scip-abap abap basic . ZIF_SHAPE#
-*                   ^^^^ reference scip-abap abap basic . ZIF_SHAPE#AREA().
+*                   ^^^^ definition scip-abap abap basic . ZIF_SHAPE#AREA().
      DATA(lv_square) = mv_radius * mv_radius.
 *         ^^^^^^^^^ definition local 0
 *                   kind Variable
@@ -74,5 +85,6 @@
 *              ^^^^ reference scip-abap abap basic . ZCL_BASE#C_PI.
 *                     ^^^^^^^^^ reference local 0
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap basic . ZIF_SHAPE#AREA().
  ENDCLASS.
  

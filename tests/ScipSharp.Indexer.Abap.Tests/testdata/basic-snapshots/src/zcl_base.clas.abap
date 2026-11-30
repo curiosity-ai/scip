@@ -46,13 +46,21 @@
  
  CLASS zcl_base IMPLEMENTATION.
 *      ^^^^^^^^ reference scip-abap abap basic . ZCL_BASE#
+*  ⌄ enclosing_range_start scip-abap abap basic . ZCL_BASE#DESCRIBE().
    METHOD describe.
-*         ^^^^^^^^ reference scip-abap abap basic . ZCL_BASE#DESCRIBE().
+*         ^^^^^^^^ definition scip-abap abap basic . ZCL_BASE#DESCRIBE().
+*                  kind Method
+*                  display_name describe
+*                  documentation
+*                  > ```abap
+*                  > METHODS describe RETURNING VALUE(rv_text) TYPE string.
+*                  > ```
      rv_text = |{ mv_name }: { zif_shape~area( ) }|.
 *    ^^^^^^^ reference scip-abap abap basic . ZCL_BASE#DESCRIBE().(RV_TEXT)
 *                 ^^^^^^^ reference scip-abap abap basic . ZCL_BASE#MV_NAME.
 *                              ^^^^^^^^^ reference scip-abap abap basic . ZIF_SHAPE#
 *                                        ^^^^ reference scip-abap abap basic . ZIF_SHAPE#AREA().
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap basic . ZCL_BASE#DESCRIBE().
  ENDCLASS.
  

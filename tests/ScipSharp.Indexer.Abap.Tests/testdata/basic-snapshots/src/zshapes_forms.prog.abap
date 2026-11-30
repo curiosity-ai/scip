@@ -1,3 +1,4 @@
+*⌄ enclosing_range_start scip-abap abap basic . ZSHAPES_FORMS/PRINT().
  FORM print USING io_shape TYPE REF TO zcl_base.
 *     ^^^^^ definition scip-abap abap basic . ZSHAPES_FORMS/PRINT().
 *           kind Function
@@ -32,4 +33,5 @@
 *  ^^^^^^^^ reference scip-abap abap basic . ZSHAPES/GV_COUNT.
 *             ^^^^^^^^ reference scip-abap abap basic . ZSHAPES/GV_COUNT.
  ENDFORM.
+*       ⌃ enclosing_range_end scip-abap abap basic . ZSHAPES_FORMS/PRINT().
  

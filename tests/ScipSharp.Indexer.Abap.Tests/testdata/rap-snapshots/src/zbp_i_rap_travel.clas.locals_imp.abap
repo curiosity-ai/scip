@@ -348,8 +348,15 @@
  CLASS lhc_travel IMPLEMENTATION.
 *      ^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#GET_INSTANCE_FEATURES().
    METHOD get_instance_features.
-*         ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#GET_INSTANCE_FEATURES().
+*         ^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#GET_INSTANCE_FEATURES().
+*                               kind Method
+*                               display_name get_instance_features
+*                               documentation
+*                               > ```abap
+*                               > METHODS get_instance_features FOR INSTANCE FEATURES IMPORTING keys REQUEST requested_features FOR Travel RESULT result.
+*                               > ```
      READ ENTITIES OF zi_rap_travel IN LOCAL MODE
 *                     ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
        ENTITY Travel
@@ -377,13 +384,29 @@
 *                                    ^^^^^^^ reference local 0
 *                                                     ^^^^^^ reference local 1
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#GET_INSTANCE_FEATURES().
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().
    METHOD get_instance_authorizations.
-*         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().
+*         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().
+*                                     kind Method
+*                                     display_name get_instance_authorizations
+*                                     documentation
+*                                     > ```abap
+*                                     > METHODS get_instance_authorizations FOR INSTANCE AUTHORIZATION IMPORTING keys REQUEST requested_authorizations FOR Travel RESULT result.
+*                                     > ```
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CREATE().
    METHOD earlynumbering_create.
-*         ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CREATE().
+*         ^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CREATE().
+*                               kind Method
+*                               display_name earlynumbering_create
+*                               documentation
+*                               > ```abap
+*                               > METHODS earlynumbering_create FOR NUMBERING IMPORTING entities FOR CREATE Travel.
+*                               > ```
      DATA travel TYPE STRUCTURE FOR CREATE zi_rap_travel.
 *         ^^^^^^ definition local 2
 *                kind Variable
@@ -401,9 +424,18 @@
 *                                                                    ^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CREATE().(MAPPED)
      ENDLOOP.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CREATE().
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#ACCEPTTRAVEL().
    METHOD acceptTravel.
-*         ^^^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#ACCEPTTRAVEL().
+*         ^^^^^^^^^^^^ definition scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#ACCEPTTRAVEL().
+*                      kind Method
+*                      display_name acceptTravel
+*                      documentation
+*                      > ```abap
+*                      > METHODS acceptTravel FOR MODIFY IMPORTING keys FOR ACTION Travel~acceptTravel RESULT result.
+*                      > ```
+*                      relationship scip-abap abap rap . ZI_RAP_TRAVEL#ACCEPTTRAVEL(). implementation reference
      MODIFY ENTITIES OF zi_rap_travel IN LOCAL MODE
 *                       ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
        ENTITY Travel
@@ -446,9 +478,18 @@
 *                                                     ^^^^^^ reference local 5
 *                                                                          ^^^^^^ reference local 5
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#ACCEPTTRAVEL().
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#DEDUCTDISCOUNT().
    METHOD deductDiscount.
-*         ^^^^^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#DEDUCTDISCOUNT().
+*         ^^^^^^^^^^^^^^ definition scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#DEDUCTDISCOUNT().
+*                        kind Method
+*                        display_name deductDiscount
+*                        documentation
+*                        > ```abap
+*                        > METHODS deductDiscount FOR MODIFY IMPORTING keys FOR ACTION Travel~deductDiscount RESULT result.
+*                        > ```
+*                        relationship scip-abap abap rap . ZI_RAP_TRAVEL#DEDUCTDISCOUNT(). implementation reference
      DATA updates TYPE TABLE FOR UPDATE zi_rap_travel.
 *         ^^^^^^^ definition local 6
 *                 kind Variable
@@ -472,9 +513,18 @@
 *                                           ^^^^^^^ reference local 6
      ENDLOOP.
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#DEDUCTDISCOUNT().
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#SETINITIALSTATUS().
    METHOD setInitialStatus.
-*         ^^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#SETINITIALSTATUS().
+*         ^^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#SETINITIALSTATUS().
+*                          kind Method
+*                          display_name setInitialStatus
+*                          documentation
+*                          > ```abap
+*                          > METHODS setInitialStatus FOR DETERMINE ON MODIFY IMPORTING keys FOR Travel~setInitialStatus.
+*                          > ```
+*                          relationship scip-abap abap rap . ZI_RAP_TRAVEL#SETINITIALSTATUS(). implementation reference
      READ ENTITIES OF zi_rap_travel IN LOCAL MODE
 *                     ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
        ENTITY Travel BY \_Booking
@@ -492,9 +542,18 @@
 *                           > READ ENTITIES OF zi_rap_travel IN LOCAL MODE ENTITY Travel BY \_Booking FIELDS ( BookingDate ) WITH CORRESPONDING #( keys ) RESULT DATA(bookings).
 *                           > ```
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#SETINITIALSTATUS().
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#VALIDATEDATES().
    METHOD validateDates.
-*         ^^^^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#VALIDATEDATES().
+*         ^^^^^^^^^^^^^ definition scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#VALIDATEDATES().
+*                       kind Method
+*                       display_name validateDates
+*                       documentation
+*                       > ```abap
+*                       > METHODS validateDates FOR VALIDATE ON SAVE IMPORTING keys FOR Travel~validateDates.
+*                       > ```
+*                       relationship scip-abap abap rap . ZI_RAP_TRAVEL#VALIDATEDATES(). implementation reference
      DATA failed_travel TYPE TABLE FOR FAILED EARLY zi_rap_travel.
 *         ^^^^^^^^^^^^^ definition local 9
 *                       kind Variable
@@ -507,10 +566,19 @@
      CLEAR failed_travel.
 *          ^^^^^^^^^^^^^ reference local 9
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#VALIDATEDATES().
  
+*  ⌄ enclosing_range_start scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CBA_BOOKING().
    METHOD earlynumbering_cba_booking.
-*         ^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CBA_BOOKING().
+*         ^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CBA_BOOKING().
+*                                    kind Method
+*                                    display_name earlynumbering_cba_booking
+*                                    documentation
+*                                    > ```abap
+*                                    > METHODS earlynumbering_cba_booking FOR NUMBERING IMPORTING entities FOR CREATE Travel\_Booking.
+*                                    > ```
    ENDMETHOD.
+*           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CBA_BOOKING().
  
  ENDCLASS.
  

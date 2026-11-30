@@ -68,6 +68,53 @@ public class IndexerTests
         await Assert.That(occurrences).Contains(("src/zshapes.prog.abap", Package + "ZSHAPE_ROW#", 0));
     }
 
+    private static (Occurrence Occurrence, ScipSharp.Range Enclosing) EnclosedDefinition(string relativePath, string symbol)
+    {
+        var document = Built.Value.Documents.Single(d => d.RelativePath == relativePath);
+        var occurrence = document.Occurrences.Single(o => o.Symbol == Package + symbol && o.TryGetEnclosingSourceRange(out _));
+        occurrence.TryGetEnclosingSourceRange(out var enclosing);
+        return (occurrence, enclosing);
+    }
+
+    [Test]
+    public async Task AMethodImplementationIsADefinitionEnclosingItsBody()
+    {
+        // METHOD constructor. ... ENDMETHOD. on lines 12 to 16 of zcl_circle: the declaration on line 5 stays the other definition
+        var (occurrence, enclosing) = EnclosedDefinition("src/zcl_circle.clas.abap", "ZCL_CIRCLE#CONSTRUCTOR().");
+        await Assert.That((occurrence.SymbolRoles & (int)SymbolRole.Definition) != 0).IsTrue();
+        await Assert.That(occurrence.GetSourceRange()!.Value.Start.Line).IsEqualTo(11);
+        await Assert.That(enclosing.Start.Line).IsEqualTo(11);
+        await Assert.That(enclosing.End.Line).IsEqualTo(15);
+
+        var occurrences = Built.Value.Documents.Single(d => d.RelativePath == "src/zcl_circle.clas.abap").Occurrences.Where(o => o.Symbol == Package + "ZCL_CIRCLE#CONSTRUCTOR().").ToList();
+        await Assert.That(occurrences.Count).IsEqualTo(2);
+        await Assert.That(occurrences.Count(o => !o.TryGetEnclosingSourceRange(out _) && (o.SymbolRoles & (int)SymbolRole.Definition) != 0)).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task CallsInsideAMethodBodyFallInsideItsEnclosingRange()
+    {
+        var (_, enclosing) = EnclosedDefinition("src/zcl_circle.clas.abap", "ZCL_CIRCLE#CONSTRUCTOR().");
+        var document = Built.Value.Documents.Single(d => d.RelativePath == "src/zcl_circle.clas.abap");
+
+        // the read of iv_radius into mv_radius on line 14 and the write of mv_name on line 15 are inside, the next method's body is not
+        var inside = document.Occurrences.Where(o => o.TryGetSourceRange(out var r) && r.Start >= enclosing.Start && r.Start < enclosing.End).Select(o => o.Symbol).ToList();
+        await Assert.That(inside).Contains(Package + "ZCL_CIRCLE#MV_RADIUS.");
+        await Assert.That(inside).Contains(Package + "ZCL_BASE#MV_NAME.");
+        await Assert.That(inside).DoesNotContain(Package + "ZCL_BASE#C_PI.");
+    }
+
+    [Test]
+    public async Task AFormAndAFunctionModuleEncloseTheirBodies()
+    {
+        var (_, form) = EnclosedDefinition("src/zshapes_forms.prog.abap", "ZSHAPES_FORMS/PRINT().");
+        await Assert.That(form.Start.Line).IsEqualTo(0);
+        await Assert.That(form.End.Line).IsEqualTo(5);
+
+        var (_, module) = EnclosedDefinition("src/zshapes.fugr.z_shape_log.abap", "Z_SHAPE_LOG().");
+        await Assert.That(module.End.Line).IsGreaterThan(module.Start.Line);
+    }
+
     [Test]
     public async Task DescribesInheritanceAndRedefinitions()
     {
