@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
 using ScipSharp;
 using Kind = ScipSharp.SymbolInformation.Types.Kind;
 
@@ -75,7 +76,8 @@ internal sealed class ScipDocumentIndexer
         Dictionary<ISymbol, ScipSymbol> globals,
         Dictionary<string, SymbolInformation> externalSymbols,
         HashSet<string> definedSymbols,
-        Dictionary<(string Symbol, string Related), Document>? emittedRelationships = null)
+        Dictionary<(string Symbol, string Related), Document>? emittedRelationships = null,
+        string? codeLanguage = null)
     {
         _emittedRelationships = emittedRelationships ?? [];
         _doc = doc;
@@ -83,7 +85,7 @@ internal sealed class ScipDocumentIndexer
         _globals = globals;
         _externalSymbols = externalSymbols;
         _definedSymbols = definedSymbols;
-        _markdownCodeFenceLanguage = _doc.Language == "C#" ? "cs" : "vb";
+        _markdownCodeFenceLanguage = (codeLanguage ?? _doc.Language) == "C#" ? "cs" : "vb";
     }
 
     private ScipSymbol CreateScipSymbol(ISymbol? sym)
@@ -270,11 +272,39 @@ internal sealed class ScipDocumentIndexer
     private bool IsIgnoredRelationshipSymbol(string symbol) =>
         _isIgnoredRelationshipSymbol.Any(symbol.EndsWith);
 
+    /// <summary>The SCIP symbol of a Roslyn symbol (empty when it has none), as the occurrences of this document name it.</summary>
+    public ScipSymbol SymbolFor(ISymbol symbol) => CreateScipSymbol(symbol);
+
+    /// <summary>A fresh document-local symbol (for XAML names that generate no field).</summary>
+    public ScipSymbol NewLocal() => ScipSymbol.Local(_localCounter++);
+
+    /// <summary>Adds an occurrence of a symbol that has no Roslyn counterpart (XAML resource keys, unresolved framework types).</summary>
+    public void AddOccurrence(string symbol, LinePosition start, LinePosition end, bool isDefinition)
+    {
+        var occurrence = new Occurrence { Symbol = symbol, SymbolRoles = isDefinition ? (int)SymbolRole.Definition : 0 };
+        SetRange(occurrence, start, end);
+        _doc.Occurrences.Add(occurrence);
+    }
+
+    /// <summary>Adds symbol information for a symbol defined by <see cref="AddOccurrence"/>.</summary>
+    public void AddSymbolInformation(SymbolInformation info)
+    {
+        _definedSymbols.Add(info.Symbol);
+        _doc.Symbols.Add(info);
+    }
+
     public void VisitOccurrence(ISymbol? symbol, Location location, bool isDefinition)
+    {
+        var span = location.GetMappedLineSpan();
+        VisitOccurrence(symbol, span.StartLinePosition, span.EndLinePosition, isDefinition);
+    }
+
+    /// <summary>Records an occurrence of <paramref name="symbol"/> at a range of this document; returns its SCIP symbol, or null.</summary>
+    public string? VisitOccurrence(ISymbol? symbol, LinePosition start, LinePosition end, bool isDefinition)
     {
         if (symbol == null)
         {
-            return;
+            return null;
         }
 
         var symbolRole = 0;
@@ -288,7 +318,7 @@ internal sealed class ScipDocumentIndexer
         if (!scip.HasDescriptors())
         {
             // `dynamic`, the global namespace, ...: nothing a SCIP symbol can name.
-            return;
+            return null;
         }
 
         var occurrence = new Occurrence
@@ -297,7 +327,7 @@ internal sealed class ScipDocumentIndexer
             SymbolRoles = symbolRole
         };
         _doc.Occurrences.Add(occurrence);
-        SetRange(occurrence, location);
+        SetRange(occurrence, start, end);
 
         if (!isDefinition)
         {
@@ -307,7 +337,7 @@ internal sealed class ScipDocumentIndexer
                 _externalSymbols[scipSymbol] = CreateExternalSymbolInformation(symbol, scipSymbol);
             }
 
-            return;
+            return scipSymbol;
         }
 
         // Emit SymbolInformation for this definition occurrence.
@@ -400,6 +430,7 @@ internal sealed class ScipDocumentIndexer
         }
 
         MergeDuplicateRelationships(info);
+        return scipSymbol;
     }
 
     // A partial type is defined in several documents and would repeat the same relationships in each one,
@@ -480,10 +511,8 @@ internal sealed class ScipDocumentIndexer
     }
 
     // Converts a Roslyn location into a SCIP typed range (single-line when possible).
-    private static void SetRange(Occurrence occurrence, Location location)
+    private static void SetRange(Occurrence occurrence, LinePosition start, LinePosition end)
     {
-        var span = location.GetMappedLineSpan();
-        var (start, end) = (span.StartLinePosition, span.EndLinePosition);
         if (start.Line == end.Line)
         {
             occurrence.SingleLineRange = new SingleLineRange

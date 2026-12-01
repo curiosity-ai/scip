@@ -30,6 +30,9 @@ internal sealed class ScipSymbol
     public static ScipSymbol Global(ScipSymbol owner, SymbolDescriptor descriptor) =>
         new(owner.Value + Formatter.FormatDescriptors([descriptor]));
 
+    /// <summary>Wraps an already formatted symbol, so descriptors can be appended to it.</summary>
+    public static ScipSymbol FromValue(string value) => new(value);
+
     public static ScipSymbol Local(int counter) => new("local " + counter);
 
     public static ScipSymbol Package(string name, string version) =>

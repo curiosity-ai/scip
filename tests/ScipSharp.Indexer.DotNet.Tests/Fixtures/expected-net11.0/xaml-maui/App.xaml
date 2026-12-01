@@ -1,0 +1,33 @@
+  <?xml version="1.0" encoding="UTF-8" ?>
+  <Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+// ^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Application#
+               xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+               x:Class="MauiApp.App">
+//             ^^^^^^^ definition scip-dotnet nuget . . MauiApp/App#InitializeComponent().
+//                     documentation ```cs\nprivate void App.InitializeComponent()\n```
+//                              ^^^ definition scip-dotnet nuget . . MauiApp/App#
+//                                  documentation ```cs\nclass App\n```
+      <Application.Resources>
+//     ^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Application#
+//                 ^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Application#Resources.
+          <ResourceDictionary>
+//         ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#
+              <ResourceDictionary.MergedDictionaries>
+//             ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#
+//                                ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#MergedDictionaries.
+                  <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
+//                 ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#
+//                                    ^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#Source.
+                  <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
+//                 ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#
+//                                    ^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#Source.
+              </ResourceDictionary.MergedDictionaries>
+//              ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#
+//                                 ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#MergedDictionaries.
+          </ResourceDictionary>
+//          ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#
+      </Application.Resources>
+//      ^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Application#
+//                  ^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Application#Resources.
+  </Application>
+//  ^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Application#

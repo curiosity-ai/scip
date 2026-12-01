@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A WinUI 3 app without the Windows App SDK (nothing to restore): UseWinUI tells the indexer that the presentation
+       XAML namespace means Microsoft.UI.Xaml; {x:Bind} resolves against the code-behind class. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>WinUIApp</RootNamespace>
+    <UseWinUI>true</UseWinUI>
+  </PropertyGroup>
+  <ItemGroup>
+    <Page Update="MainPage.xaml" />
+  </ItemGroup>
+</Project>

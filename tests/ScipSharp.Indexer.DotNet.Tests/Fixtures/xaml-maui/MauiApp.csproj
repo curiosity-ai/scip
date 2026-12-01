@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A MAUI app without the MAUI workload or packages (nothing to restore): the XAML is indexed against the project's
+       own types, and MAUI's types become best-effort external symbols. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MauiApp</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <MauiXaml Update="**\*.xaml" />
+  </ItemGroup>
+</Project>

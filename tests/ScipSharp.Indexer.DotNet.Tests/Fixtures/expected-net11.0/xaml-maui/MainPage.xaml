@@ -1,0 +1,69 @@
+  <?xml version="1.0" encoding="utf-8" ?>
+  <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+// ^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ContentPage#
+               xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+               xmlns:vm="clr-namespace:MauiApp.ViewModels"
+               x:Class="MauiApp.MainPage"
+//             ^^^^^^^ definition scip-dotnet nuget . . MauiApp/MainPage#InitializeComponent().
+//                     documentation ```cs\nprivate void MainPage.InitializeComponent()\n```
+//                              ^^^^^^^^ definition scip-dotnet nuget . . MauiApp/MainPage#
+//                                       documentation ```cs\nclass MainPage\n```
+               x:DataType="vm:MainViewModel"
+//                            ^^^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/MainViewModel#
+               Title="{Binding Title}">
+//             ^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ContentPage#Title.
+//                             ^^^^^ reference scip-dotnet nuget . . ViewModels/MainViewModel#Title.
+      <ScrollView>
+//     ^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ScrollView#
+          <VerticalStackLayout Padding="30,0" Spacing="25">
+//         ^^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/VerticalStackLayout#
+//                             ^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/VerticalStackLayout#Padding.
+//                                            ^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/VerticalStackLayout#Spacing.
+              <Label Text="{Binding Greeting}" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
+//             ^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Label#
+//                   ^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Label#Text.
+//                                  ^^^^^^^^ reference scip-dotnet nuget . . ViewModels/MainViewModel#Greeting.
+//                                             ^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Label#Style.
+//                                                                    ^^^^^^^^ reference scip-dotnet nuget . . MauiApp/`Resources/Styles/Styles.xaml`:Headline.
+//                                                                               ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/SemanticProperties#
+//                                                                                                  ^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/SemanticProperties#HeadingLevel.
+              <CollectionView ItemsSource="{Binding Items}">
+//             ^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/CollectionView#
+//                            ^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/CollectionView#ItemsSource.
+//                                                  ^^^^^ reference scip-dotnet nuget . . ViewModels/MainViewModel#Items.
+                  <CollectionView.ItemTemplate>
+//                 ^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/CollectionView#
+//                                ^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/CollectionView#ItemTemplate.
+                      <DataTemplate x:DataType="vm:ItemViewModel">
+//                     ^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/DataTemplate#
+//                                                 ^^^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/ItemViewModel#
+                          <Label Text="{Binding Name}" TextColor="{StaticResource Secondary}" />
+//                         ^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Label#
+//                               ^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Label#Text.
+//                                              ^^^^ reference scip-dotnet nuget . . ViewModels/ItemViewModel#Name.
+//                                                     ^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Label#TextColor.
+//                                                                                ^^^^^^^^^ reference scip-dotnet nuget . . MauiApp/`Resources/Styles/Colors.xaml`:Secondary.
+                      </DataTemplate>
+//                      ^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/DataTemplate#
+                  </CollectionView.ItemTemplate>
+//                  ^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/CollectionView#
+//                                 ^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/CollectionView#ItemTemplate.
+              </CollectionView>
+//              ^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/CollectionView#
+              <Button x:Name="CounterBtn" Text="Click me" Clicked="OnCounterClicked"
+//             ^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Button#
+//                            ^^^^^^^^^^ definition scip-dotnet nuget . . MauiApp/MainPage#CounterBtn.
+//                                       documentation ```cs\nprivate Button MainPage.CounterBtn\n```
+//                                        ^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Button#Text.
+//                                                        ^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Button#Clicked#
+//                                                                 ^^^^^^^^^^^^^^^^ reference scip-dotnet nuget . . MauiApp/MainPage#OnCounterClicked().
+                      Command="{Binding RefreshCommand}" HorizontalOptions="Fill" />
+//                    ^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Button#Command.
+//                                      ^^^^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/MainViewModel#RefreshCommand.
+//                                                       ^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Button#HorizontalOptions.
+          </VerticalStackLayout>
+//          ^^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/VerticalStackLayout#
+      </ScrollView>
+//      ^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ScrollView#
+  </ContentPage>
+//  ^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ContentPage#

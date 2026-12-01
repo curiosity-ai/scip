@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- An Avalonia app without the Avalonia packages (nothing to restore): the .axaml files are found by the default glob,
+       indexed against the project's own types, and Avalonia's types become best-effort external symbols. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AvaloniaApp</RootNamespace>
+  </PropertyGroup>
+</Project>

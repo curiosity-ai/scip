@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:AvaloniaApp.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        x:Class="AvaloniaApp.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        x:CompileBindings="True"
+        Title="{Binding Title}">
+    <Design.DataContext>
+        <vm:MainWindowViewModel/>
+    </Design.DataContext>
+    <Window.Styles>
+        <Style Selector="Button.primary:pointerover">
+            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+        </Style>
+    </Window.Styles>
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Greeting}"/>
+        <ListBox x:Name="People" ItemsSource="{Binding People}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:PersonViewModel">
+                    <TextBlock Text="{Binding FullName}"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <Button x:Name="SaveButton" Classes="primary" Content="Save" Click="OnSaveClick"
+                Command="{Binding SaveCommand}" IsEnabled="{Binding !IsBusy}"/>
+        <TextBlock Text="{Binding #People.SelectedItem}"/>
+    </DockPanel>
+</Window>
