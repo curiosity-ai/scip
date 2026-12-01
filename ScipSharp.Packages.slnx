@@ -22,6 +22,7 @@
     <Project Path="src/Indexers/ScipSharp.Indexer.Vb6/ScipSharp.Indexer.Vb6.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Pli/ScipSharp.Indexer.Pli.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Fortran/ScipSharp.Indexer.Fortran.csproj" />
+    <Project Path="src/Indexers/ScipSharp.Indexer.FSharp/ScipSharp.Indexer.FSharp.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Go/ScipSharp.Indexer.Go.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Delphi/ScipSharp.Indexer.Delphi.csproj" />
     <Project Path="src/Indexers/ScipSharp.Indexer.Pascal/ScipSharp.Indexer.Pascal.csproj" />

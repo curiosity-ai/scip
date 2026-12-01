@@ -6,6 +6,7 @@ using ScipSharp.Indexer.Dart;
 using ScipSharp.Indexer.Delphi;
 using ScipSharp.Indexer.DotNet;
 using ScipSharp.Indexer.Fortran;
+using ScipSharp.Indexer.FSharp;
 using ScipSharp.Indexer.Go;
 using ScipSharp.Indexer.Java;
 using ScipSharp.Indexer.Pascal;
@@ -34,6 +35,7 @@ internal static class IndexerRegistry
         new RubyIndexer(),
         new PythonIndexer(),
         new DotNetIndexer(),
+        new FSharpIndexer(),
         new DartIndexer(),
         new PhpIndexer(),
         new GoIndexer(),
