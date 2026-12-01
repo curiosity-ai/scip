@@ -38,9 +38,11 @@ public class CorpusTests
         await Assert.That(refs).Contains("ODataWebV2.Northwind.Model NorthwindEntities#Invoices.");
         await Assert.That(refs).Contains("NorthwindModel Invoice#ShipperName.");
         await Assert.That(refs).Contains("ui5.tutorial.walkthrough ui5/tutorial/walkthrough/Component#models.invoice.");
-        await Assert.That(refs).Contains("ui5.tutorial.walkthrough ui5/tutorial/walkthrough/controller/InvoiceList#onFilterInvoices().");
+        // TypeScript controller: the class in InvoiceList.controller.ts is named `App`; handlers link to the TypeScript indexer's symbols.
+        await Assert.That(refs).Contains(". webapp/controller/`InvoiceList.controller.ts`/App#onFilterInvoices().");
         var defs = TestSupport.AllSymbols(IndexCorpus("ui5-typescript-walkthrough"), definitions: true);
-        await Assert.That(defs).Contains("ui5.tutorial.walkthrough ui5/tutorial/walkthrough/controller/InvoiceList#onFilterInvoices().");
+        await Assert.That(defs).Contains(". webapp/controller/`InvoiceList.controller.ts`/App#onFilterInvoices().");
+        await Assert.That(defs).Contains("ui5.tutorial.walkthrough ui5/tutorial/walkthrough/controller/InvoiceList#");
     }
 
     [Test]
@@ -60,8 +62,8 @@ public class CorpusTests
     public async Task FioriElementsExtensionsLinkFragmentsAndControllers()
     {
         var refs = TestSupport.AllSymbols(IndexCorpus("fiori-elements-feature-showcase"), definitions: false);
-        await Assert.That(refs).Contains("sap.fe.showcase.lrop sap/fe/showcase/lrop/ext/controller/RootEntityOPExtension#onChangeCriticality().");
-        await Assert.That(refs).Contains("sap.fe.showcase.lrop sap/fe/showcase/lrop/ext/controller/CustomController#itemPressHeader().");
+        await Assert.That(refs).Contains(". webapp/ext/controller/`RootEntityOPExtension.controller.ts`/RootEntityOPExtension#onChangeCriticality().");
+        await Assert.That(refs).Contains(". webapp/ext/controller/`CustomController.js`/itemPressHeader0:");
         await Assert.That(refs).Contains("sap.fe.templates sap/fe/templates/ObjectPage/ObjectPageController#");
         await Assert.That(refs.Any(r => r.Contains("`CustomColumn-DateRange.fragment`#", StringComparison.Ordinal))).IsTrue();
     }

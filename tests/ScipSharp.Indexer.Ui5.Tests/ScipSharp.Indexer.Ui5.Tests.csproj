@@ -7,6 +7,8 @@
     <PackageReference Include="TUnit" />
     <ProjectReference Include="..\..\src\ScipSharp\ScipSharp.csproj" />
     <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.Ui5\ScipSharp.Indexer.Ui5.csproj" />
+    <!-- Tests only: cross-checks that controller symbols match what `scip index typescript` emits. -->
+    <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.TypeScript\ScipSharp.Indexer.TypeScript.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="testdata\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="testdata" />

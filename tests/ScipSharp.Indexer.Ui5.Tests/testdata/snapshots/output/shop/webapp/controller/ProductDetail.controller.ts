@@ -12,8 +12,20 @@
 //                                   display_name ProductDetail
 //                                   documentation
 //                                   > Controller demo.shop.controller.ProductDetail
+//                                   relationship scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail# reference definition
+//                     ^^^^^^^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail#
+//                                   kind Class
+//                                   display_name ProductDetail
+//                                   documentation
+//                                   > Class ProductDetail (webapp/controller/ProductDetail.controller.ts)
+//                     _____________ synthetic_definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductDetail#
+//                                   kind Class
+//                                   display_name ProductDetail
+//                                   documentation
+//                                   > Controller demo.shop.controller.ProductDetail
+//                                   relationship scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail# reference definition
    public onInit(): void {
-//        ^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductDetail#onInit().
+//        ^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail#onInit().
 //               kind Method
 //               display_name onInit
 //               documentation
@@ -23,7 +35,7 @@
    }
   
    private onMatched = (event: unknown): void => {
-//         ^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductDetail#onMatched().
+//         ^^^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail#onMatched.
 //                   kind Method
 //                   display_name onMatched
 //                   documentation
@@ -32,8 +44,18 @@
 //             ^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`ProductDetail.view`#detailPage.
    };
   
+   public onRatingChange(): void {
+//        ^^^^^^^^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail#onRatingChange().
+//                       kind Method
+//                       display_name onRatingChange
+//                       documentation
+//                       > Method onRatingChange of demo.shop.controller.ProductDetail
+    this.byId("detailPage");
+//             ^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`ProductDetail.view`#detailPage.
+   }
+  
    public onNavBack(): void {
-//        ^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductDetail#onNavBack().
+//        ^^^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail#onNavBack().
 //                  kind Method
 //                  display_name onNavBack
 //                  documentation

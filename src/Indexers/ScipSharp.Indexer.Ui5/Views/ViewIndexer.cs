@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using ScipSharp.Indexer.Ui5.App;
 using ScipSharp.Indexer.Ui5.Binding;
+using ScipSharp.Indexer.Ui5.Controls;
 using ScipSharp.Indexer.Ui5.OData;
 using ScipSharp.Indexer.Ui5.Text;
 using ScipSharp.Indexer.Ui5.Xml;
@@ -36,6 +37,7 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
 
     private sealed record Context(
         string? ParentClass,
+        string? ParentClassName,
         bool ParentIsControl,
         ImmutableDictionary<string, EdmType?> BindingContexts,
         ImmutableDictionary<string, string> Requires);
@@ -45,7 +47,7 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
         var root = view.Root;
         var viewSymbol = project.ArtefactSymbol(view.Name, view.Kind, _app);
         b.Define(root.LocalNameStart, root.LocalNameEnd, viewSymbol, Kind.Class, $"{(view.Kind == ArtefactKind.View ? "XML view" : "XML fragment")} {view.Name}");
-        XmlWalker.Walk(root, new Context(null, false, ImmutableDictionary<string, EdmType?>.Empty, ImmutableDictionary<string, string>.Empty.WithComparers(StringComparer.Ordinal)), Visit);
+        XmlWalker.Walk(root, new Context(null, null, false, ImmutableDictionary<string, EdmType?>.Empty, ImmutableDictionary<string, string>.Empty.WithComparers(StringComparer.Ordinal)), Visit);
     }
 
     private string ViewSymbol => project.ArtefactSymbol(view.Name, view.Kind, _app);
@@ -93,9 +95,9 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
         if (char.IsLower(local[0]))
         {
             // An aggregation of the parent control.
-            if (ctx.ParentClass is { } parent)
+            if (ctx.ParentClass is { } parent && ctx.ParentClassName is { } parentName)
             {
-                b.Reference(e.LocalNameStart, e.LocalNameEnd, Ui5Project.MemberSymbol(parent, local, Suffix.Term), Kind.Property, "Aggregation " + local);
+                MemberReference(e.LocalNameStart, e.LocalNameEnd, parentName, parent, local, MemberKind.Aggregation);
             }
 
             return ctx with { ParentIsControl = false };
@@ -103,14 +105,61 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
 
         var className = ns + "." + local;
         var classSymbol = project.ModuleSymbol(className, _app);
-        b.Reference(e.LocalNameStart, e.LocalNameEnd, classSymbol, Kind.Class, "UI5 class " + className);
+        var classInfo = project.Controls.Class(className);
+        b.Reference(e.LocalNameStart, e.LocalNameEnd, classSymbol, Kind.Class, classInfo?.Documentation ?? "UI5 class " + className,
+            diagnostic: classInfo is { Deprecated: true } ? Deprecated($"{className} is deprecated") : null);
+        if (ctx.ParentIsControl && ctx.ParentClassName is { } container && project.Controls.DefaultAggregation(container) is { } defaultAggregation)
+        {
+            // A control directly inside a control goes into the default aggregation (`<Page><Button/>` → `content`).
+            b.Reference(e.LocalNameStart, e.LocalNameEnd, MemberSymbol(defaultAggregation), Kind.Field, defaultAggregation.Documentation);
+        }
+
         var contexts = ctx.BindingContexts;
         foreach (var a in e.Attributes)
         {
             Attribute(e, a, className, classSymbol, ctx, ref contexts);
         }
 
-        return ctx with { ParentClass = classSymbol, ParentIsControl = true, BindingContexts = contexts };
+        return ctx with { ParentClass = classSymbol, ParentClassName = className, ParentIsControl = true, BindingContexts = contexts };
+    }
+
+    /// <summary>The symbol of a library or custom control member: a member of its declaring class.</summary>
+    private string MemberSymbol(Ui5Member member) => Ui5Project.MemberSymbol(project.ModuleSymbol(member.Owner.Name, _app), member.Name, Suffix.Term);
+
+    private static Diagnostic Deprecated(string message) =>
+        new() { Severity = Severity.Information, Code = "DEPRECATED", Message = message, Source = "scip-ui5", Tags = { DiagnosticTag.Deprecated } };
+
+    /// <summary>
+    /// References the member <paramref name="name"/> of <paramref name="className"/>: the declaring class's member when
+    /// the metadata knows it (deprecated ones get a diagnostic), else a member of the class used, with a warning when
+    /// the whole class hierarchy is known and has no such member. Returns the member, if known.
+    /// </summary>
+    private Ui5Member? MemberReference(int start, int end, string className, string classSymbol, string name, MemberKind expected)
+    {
+        var member = project.Controls.Member(className, name);
+        if (member is not null)
+        {
+            b.Reference(start, end, MemberSymbol(member), Ui5Project.MemberKindOf(member.Kind), member.Documentation,
+                diagnostic: member.Deprecated ? Deprecated($"{member.KindName} {name} of {member.Owner.Name} is deprecated") : null);
+            return member;
+        }
+
+        Diagnostic? unknown = null;
+        if (project.Controls.IsComplete(className))
+        {
+            var what = expected == MemberKind.Aggregation ? "an aggregation" : "a property, event, aggregation or association";
+            unknown = new Diagnostic
+            {
+                Severity = Severity.Warning,
+                Code = "UNKNOWN_MEMBER",
+                Message = $"{name} is not {what} of {className} (UI5 metadata: {project.Controls.Library.Version})",
+                Source = "scip-ui5",
+            };
+        }
+
+        b.Reference(start, end, Ui5Project.MemberSymbol(classSymbol, name, Suffix.Term), expected == MemberKind.Aggregation ? Kind.Field : Kind.Property,
+            expected == MemberKind.Aggregation ? "Aggregation " + name : "", diagnostic: unknown);
+        return null;
     }
 
     private void Attribute(XmlElement e, XmlAttribute a, string className, string classSymbol, Context ctx, ref ImmutableDictionary<string, EdmType?> contexts)
@@ -153,7 +202,8 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
                 return;
         }
 
-        b.Reference(a.LocalNameStart, a.NameEnd, Ui5Project.MemberSymbol(classSymbol, name, Suffix.Term), Kind.Property);
+        var member = MemberReference(a.LocalNameStart, a.NameEnd, className, classSymbol, name, MemberKind.Property);
+        var isEvent = member is not null ? member.Kind == MemberKind.Event : !project.Controls.IsComplete(className) && EventNames.Contains(name);
         var value = a.Value;
         if (name == "controllerName" && e == view.Root)
         {
@@ -175,10 +225,10 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
 
         var trimmed = value.TrimStart();
         if (trimmed.Length > 0 && trimmed[0] != '{' && (trimmed[0] == '.' || trimmed.StartsWith("cmd:", StringComparison.Ordinal) || trimmed.StartsWith("$controller.", StringComparison.Ordinal)
-            || EventNames.Contains(name) || LooksLikeQualifiedHandler(trimmed, ctx)))
+            || isEvent || LooksLikeQualifiedHandler(trimmed, ctx)))
         {
             // Event handlers; their arguments can contain bindings: .onPress($event, ${ID}).
-            Handlers(a, ctx, name);
+            Handlers(a, ctx, isEvent);
             if (BindingParser.LooksLikeBinding(value))
             {
                 Bindings(a, ctx, out _);
@@ -347,7 +397,7 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
     }
 
     /// <summary>Event handlers: <c>.onPress</c>, <c>.onPress($event, 'x'); .other</c>, <c>cmd:Save</c>, <c>Alias.method</c>, ...</summary>
-    private void Handlers(XmlAttribute a, Context ctx, string attributeName)
+    private void Handlers(XmlAttribute a, Context ctx, bool isEventAttribute)
     {
         var v = a.Value;
         var i = 0;
@@ -400,7 +450,7 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
 
             if (nameEnd > start)
             {
-                Function(a, v[start..nameEnd], start, ctx, isEvent: true, attributeName);
+                Function(a, v[start..nameEnd], start, ctx, isEvent: true, isEventAttribute);
             }
 
             i = end + 1;
@@ -408,7 +458,7 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
     }
 
     /// <summary>Resolves a handler/formatter/factory name to a controller method, a required module's function or a command.</summary>
-    private void Function(XmlAttribute a, string name, int start, Context ctx, bool isEvent, string? attributeName = null)
+    private void Function(XmlAttribute a, string name, int start, Context ctx, bool isEvent, bool isEventAttribute = true)
     {
         if (name.EndsWith(".bind", StringComparison.Ordinal))
         {
@@ -457,7 +507,7 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
                 var module = rest[10..last];
                 var method = rest[(last + 1)..];
                 Ref(a, start + offset + 10, start + offset + last, project.ModuleSymbol(module, _app), Kind.Class, "Controller extension " + module);
-                Ref(a, start + offset + last + 1, start + name.Length, Ui5Project.MemberSymbol(project.ModuleSymbol(module, _app), method, Suffix.Method), Kind.Method);
+                Ref(a, start + offset + last + 1, start + name.Length, project.ScriptMemberSymbol(module, method, Suffix.Method, _app), Kind.Method);
                 return;
             }
 
@@ -465,7 +515,7 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
             var member = dot < 0 ? rest : rest[..dot];
             foreach (var controller in Controllers)
             {
-                var symbol = Ui5Project.MemberSymbol(project.ModuleSymbol(controller, _app), member, dot < 0 ? Suffix.Method : Suffix.Term);
+                var symbol = project.ScriptMemberSymbol(controller, member, dot < 0 ? Suffix.Method : Suffix.Term, _app);
                 Ref(a, start + offset, start + offset + member.Length, symbol, dot < 0 ? Kind.Method : Kind.Field, $"Member {member} of controller {controller}");
             }
 
@@ -480,7 +530,7 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
             var member = memberEnd < 0 ? rest : rest[..memberEnd];
             var moduleSymbol = project.ModuleSymbol(required, _app);
             Ref(a, start, start + firstDot, moduleSymbol, Kind.Module, "Module " + required);
-            Ref(a, start + firstDot + 1, start + firstDot + 1 + member.Length, Ui5Project.MemberSymbol(moduleSymbol, member, Suffix.Method), Kind.Method);
+            Ref(a, start + firstDot + 1, start + firstDot + 1 + member.Length, project.ScriptMemberSymbol(required, member, Suffix.Method, _app), Kind.Method);
             return;
         }
 
@@ -492,7 +542,7 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
             {
                 var moduleSymbol = project.ModuleSymbol(module, _app);
                 Ref(a, start, start + lastDot, moduleSymbol, Kind.Module, "Module " + module);
-                Ref(a, start + lastDot + 1, start + name.Length, Ui5Project.MemberSymbol(moduleSymbol, name[(lastDot + 1)..], Suffix.Method), Kind.Method);
+                Ref(a, start + lastDot + 1, start + name.Length, project.ScriptMemberSymbol(module, name[(lastDot + 1)..], Suffix.Method, _app), Kind.Method);
             }
 
             return;
@@ -506,9 +556,9 @@ internal sealed class ViewIndexer(Ui5Project project, ViewFile view, DocumentBui
         foreach (var controller in Controllers)
         {
             var isKnownMethod = project.ModuleMembers.TryGetValue(controller, out var members) && members.Contains(name);
-            if (isEvent && (attributeName is null || EventNames.Contains(attributeName) || isKnownMethod) || !isEvent)
+            if (!isEvent || isEventAttribute || isKnownMethod)
             {
-                Ref(a, start, start + name.Length, Ui5Project.MemberSymbol(project.ModuleSymbol(controller, _app), name, Suffix.Method), Kind.Method, $"Method {name} of controller {controller}");
+                Ref(a, start, start + name.Length, project.ScriptMemberSymbol(controller, name, Suffix.Method, _app), Kind.Method, $"Method {name} of controller {controller}");
             }
         }
     }

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ScipSharp.Indexer.Ui5.App;
+using ScipSharp.Indexer.Ui5.Controls;
 using ScipSharp.Indexer.Ui5.Text;
 using Kind = ScipSharp.SymbolInformation.Types.Kind;
 using Suffix = ScipSharp.SymbolDescriptor.Types.Suffix;
@@ -53,7 +54,27 @@ internal sealed partial class ScriptScanner
         ModuleName = moduleName;
         IsController = isController;
         Scan();
+        Structure = ScriptStructure.Analyze(text, Language == "TypeScript");
+        if (Structure.ClassNameRange is { } cls)
+        {
+            Declaration = cls;
+        }
     }
+
+    /// <summary>The structural reading of the script (main container, members, imports, custom control metadata).</summary>
+    public ScriptStructure Structure { get; }
+
+    /// <summary>The TypeScript indexer's symbol of the main class, when the script is a top-level class.</summary>
+    public string? TypeScriptClassSymbol { get; private set; }
+
+    /// <summary>The members whose definitions this document emits: the main container's, else the line scan's methods.</summary>
+    private IEnumerable<(string Name, int Start, int End, bool IsFunction)> OwnMembers =>
+        Structure.Members.Count > 0
+            ? Structure.Members.Select(m => (m.Name, m.Start, m.End, m.IsFunction || m.Shape is MemberShape.ClassMethod or MemberShape.ObjectMethod))
+            : Methods.Select(m => (m.Name, m.Start, m.Start + m.Name.Length, true));
+
+    /// <summary>The class name of a custom control declared by this script (<c>extend("name"</c>, or the module name of a TS class).</summary>
+    private string ControlClassName => Structure.ExtendName ?? ModuleName;
 
     public string RelativePath { get; }
 
@@ -235,10 +256,51 @@ internal sealed partial class ScriptScanner
             project.ModuleMembers[ModuleName] = members;
         }
 
-        foreach (var m in Methods)
+        foreach (var m in OwnMembers)
         {
             members.Add(m.Name);
         }
+
+        if (project.TypeScript is { } ts)
+        {
+            var file = ts.FileSymbol(RelativePath);
+            if (Structure.ClassName is { } className)
+            {
+                TypeScriptClassSymbol = TypeScriptSymbols.Format(file, (className, Suffix.Type));
+            }
+
+            foreach (var m in Structure.Members)
+            {
+                if (TypeScriptSymbols.MemberSymbol(file, Structure.ClassName, m) is { } symbol)
+                {
+                    project.LinkedMembers.TryAdd((ModuleName, m.Name), symbol);
+                }
+            }
+        }
+
+        if (Structure.Metadata is { } metadata)
+        {
+            project.Controls.AddCustom(CustomControl(metadata));
+        }
+    }
+
+    private Ui5Class CustomControl(CustomMetadata metadata)
+    {
+        var description = $"Custom control {ControlClassName} ({RelativePath})";
+        var control = new Ui5Class(ControlClassName, App.Id, Structure.BaseClassName() ?? "", metadata.DefaultAggregation, false, description);
+        foreach (var m in metadata.Members)
+        {
+            var kind = m.Section switch
+            {
+                "properties" => MemberKind.Property,
+                "events" => MemberKind.Event,
+                "aggregations" => MemberKind.Aggregation,
+                _ => MemberKind.Association,
+            };
+            control.Members.TryAdd(m.Name, new Ui5Member(m.Name, kind, kind == MemberKind.Event ? "" : m.Type, m.Multiple, m.Deprecated, "", control, m.Start));
+        }
+
+        return control;
     }
 
     /// <summary>Records fragments named in a controller as used by it (so that handlers in the fragment resolve to it).</summary>
@@ -270,14 +332,43 @@ internal sealed partial class ScriptScanner
         if (Declaration is { } decl)
         {
             b.Define(decl.Start, decl.End, moduleSymbol, Kind.Class, (IsController ? "Controller " : "Module ") + ModuleName);
+            if (TypeScriptClassSymbol is { } tsClass && Structure.ClassNameRange == decl)
+            {
+                // The same class as the TypeScript indexer names it; the UI5 controller symbol points to it.
+                b.Define(decl.Start, decl.End, tsClass, Kind.Class, $"Class {Structure.ClassName} ({RelativePath})");
+                b.Relate(moduleSymbol, tsClass, isReference: true, isDefinition: true);
+            }
         }
 
         var seenMethods = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var m in Methods)
+        foreach (var (name, start, end, isFunction) in OwnMembers)
         {
-            if (seenMethods.Add(m.Name))
+            if (!seenMethods.Add(name))
             {
-                b.Define(m.Start, m.Start + m.Name.Length, Ui5Project.MemberSymbol(moduleSymbol, m.Name, Suffix.Method), Kind.Method, $"Method {m.Name} of {ModuleName}");
+                continue;
+            }
+
+            var kind = isFunction ? Kind.Method : Kind.Property;
+            var documentation = $"{(isFunction ? "Method" : "Member")} {name} of {ModuleName}";
+            if (project.LinkedMembers.TryGetValue((ModuleName, name), out var tsSymbol))
+            {
+                b.Define(start, end, tsSymbol, kind, documentation, displayName: name);
+            }
+            else
+            {
+                b.Define(start, end, Ui5Project.MemberSymbol(moduleSymbol, name, isFunction ? Suffix.Method : Suffix.Term), kind, documentation);
+            }
+        }
+
+        if (Structure.Metadata is { } metadata && project.Controls.IsCustom(ControlClassName) && project.Controls.Class(ControlClassName) is { } control)
+        {
+            var controlSymbol = project.ModuleSymbol(ControlClassName, App);
+            foreach (var m in metadata.Members)
+            {
+                if (control.Members.TryGetValue(m.Name, out var member) && member.Start == m.Start)
+                {
+                    b.Define(m.Start, m.End, Ui5Project.MemberSymbol(controlSymbol, m.Name, Suffix.Term), Ui5Project.MemberKindOf(member.Kind), member.Documentation);
+                }
             }
         }
 

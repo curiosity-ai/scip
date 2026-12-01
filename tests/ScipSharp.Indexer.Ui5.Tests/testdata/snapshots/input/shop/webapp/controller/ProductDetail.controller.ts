@@ -13,6 +13,10 @@ export default class ProductDetail extends Controller {
 		this.byId("detailPage");
 	};
 
+	public onRatingChange(): void {
+		this.byId("detailPage");
+	}
+
 	public onNavBack(): void {
 		if (History.getInstance().getPreviousHash() !== undefined) {
 			window.history.go(-1);

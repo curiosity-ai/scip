@@ -74,13 +74,24 @@ internal sealed class DocumentBuilder(string relativePath, string language, Sour
     }
 
     /// <summary>A reference; <paramref name="kind"/> and <paramref name="documentation"/> describe the symbol should it stay external.</summary>
-    public void Reference(int start, int end, string symbol, Kind kind, string documentation = "", SymbolRole extraRoles = SymbolRole.UnspecifiedSymbolRole)
+    public void Reference(int start, int end, string symbol, Kind kind, string documentation = "", SymbolRole extraRoles = SymbolRole.UnspecifiedSymbolRole, Diagnostic? diagnostic = null)
     {
         table.Reference(symbol, kind, documentation);
-        Add(start, end, symbol, extraRoles);
+        Add(start, end, symbol, extraRoles, diagnostic);
     }
 
-    private void Add(int start, int end, string symbol, SymbolRole role)
+    /// <summary>A relationship of <paramref name="symbol"/> (defined in this document) to <paramref name="target"/>.</summary>
+    public void Relate(string symbol, string target, bool isReference = false, bool isDefinition = false, bool isImplementation = false)
+    {
+        if (!_infos.TryGetValue(symbol, out var info) || info.Relationships.Any(r => r.Symbol == target))
+        {
+            return;
+        }
+
+        info.Relationships.Add(new Relationship { Symbol = target, IsReference = isReference, IsDefinition = isDefinition, IsImplementation = isImplementation });
+    }
+
+    private void Add(int start, int end, string symbol, SymbolRole role, Diagnostic? diagnostic = null)
     {
         if (end < start || start < 0 || end > Source.Length || !_seen.Add((start, end, symbol, (int)role)))
         {
@@ -88,6 +99,11 @@ internal sealed class DocumentBuilder(string relativePath, string language, Sour
         }
 
         var occ = new Occurrence { Symbol = symbol, SymbolRoles = (int)role };
+        if (diagnostic is not null)
+        {
+            occ.Diagnostics.Add(diagnostic);
+        }
+
         var (sl, sc) = Source.Position(start);
         var (el, ec) = Source.Position(end);
         if (sl == el)

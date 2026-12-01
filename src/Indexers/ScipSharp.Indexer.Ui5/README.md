@@ -18,6 +18,7 @@ dotnet run --project src/ScipSharp.Cli -- lint index.scip
 | `--package-name=<name>` | package of files that no `manifest.json` covers (default: project directory name) |
 | `--package-version=<v>` | version of components whose manifest has no `sap.app/applicationVersion/version` (default: empty) |
 | `--no-scripts` | do not emit documents for controller/module scripts (`.js`/`.ts`) |
+| `--no-typescript-links` | name controller/module members with this indexer's symbols instead of the TypeScript indexer's (see "Linking with the TypeScript indexer") |
 | `--exclude=<dir>` | also skip directories with this name (repeatable; `node_modules`, `dist`, `bin`, `obj`, `gen`, `resources`, hidden directories … are always skipped) |
 
 ## What is indexed
@@ -25,10 +26,10 @@ dotnet run --project src/ScipSharp.Cli -- lint index.scip
 | File | Recognised by | Definitions | References |
 |---|---|---|---|
 | `manifest.json` | file name | component (`sap.app/id`), `dataSources`, `models`, routes, routing targets, `commands` | i18n texts `{{key}}`, data sources of models and `settings/annotations`, model/router classes, `dependencies/libs` and `components`, root view, target views (`viewPath`/`path` + `viewName`/`name`) or components (`type: "Component"`), target `parent`, `controlId` (an id of the root view), route targets, `sap.ui.controllerExtensions` (keys and `controllerName`); Fiori elements `options/settings`: `entitySet`/`contextPath` (OData entity set), `navigation` keys (navigation properties) and `detail/route`, `controlConfiguration` keys (`nav/@Term#Qualifier`); any string naming a view, fragment, controller or `module.function` of the project (e.g. FE `template`, handler `press` strings) |
-| `*.view.xml`, `*.fragment.xml` (or root `mvc:View` / `core:FragmentDefinition`) | file name / root element | the view/fragment (on the root tag), element ids (`id="…"`) | control classes (XML namespace + element name), aggregations (lower-case child elements), properties/events/associations (attributes), `controllerName`, event handlers, `core:Fragment fragmentName`, `mvc:XMLView viewName`, `core:require` modules, binding paths, formatters/types/factories, `cmd:` commands |
+| `*.view.xml`, `*.fragment.xml` (or root `mvc:View` / `core:FragmentDefinition`) | file name / root element | the view/fragment (on the root tag), element ids (`id="…"`) | control classes (XML namespace + element name), aggregations (lower-case child elements, and the default aggregation of controls placed directly in a control), properties/events/associations/aggregations/special settings (attributes) resolved to the declaring class, `controllerName`, event handlers, `core:Fragment fragmentName`, `mvc:XMLView viewName`, `core:require` modules, binding paths, formatters/types/factories, `cmd:` commands |
 | EDMX (`<edmx:Edmx>` root, any `*.xml`/`*.edmx`) | root element | schema types (entity, complex, enum, type definition), properties, navigation properties, enum members, V2 associations and their ends, entity containers, entity sets, singletons, association sets, function/action imports and parameters, actions/functions and parameters, terms, annotations (one symbol per annotated element + term + qualifier) | every `Type`/`BaseType`/`EntityType`/`ReturnType` (incl. `Collection(…)`, aliases and `Edm.*` primitives), keys (`PropertyRef`), `Partner`, referential constraints, `Relationship`/`FromRole`/`ToRole`, `NavigationPropertyBinding` `Path`/`Target`, association set ends, imports' `Function`/`Action`/`EntitySet`, annotation `Target`s, terms, record types, `PropertyValue Property`, `Path`/`PropertyPath`/`NavigationPropertyPath`/`AnnotationPath` (attribute and element forms, with type casts and `nav/@Term#Q` segments), `EnumMember`s, `DataFieldForAction` `Action` strings, value-list `CollectionPath`/`ValueListProperty` |
 | `*.properties` | extension | i18n text keys (documented with text and translation comment) | — |
-| `*.js`, `*.ts` below a component (not `test/`, `localService/`) | extension | controller/module (`.extend("name"`, `class X extends`, `sap.ui.define`), method-like members | `byId("id")` (ids of the views/fragments of that controller), `navTo`/`getRoute` (routes), `getTarget`/`display` (targets), `getModel` (models), `getText` (i18n keys), names of views/fragments/controllers, `sap/…` and app module paths |
+| `*.js`, `*.ts` below a component (not `test/`, `localService/`) | extension | controller/module (`.extend("name"`, `class X extends`, `sap.ui.define`), the members of its main container (top-level class, `extend` object, returned/exported object; the TypeScript indexer's symbols where predictable), custom control `metadata` members | `byId("id")` (ids of the views/fragments of that controller), `navTo`/`getRoute` (routes), `getTarget`/`display` (targets), `getModel` (models), `getText` (i18n keys), names of views/fragments/controllers, `sap/…` and app module paths |
 
 ### Binding syntax
 
@@ -46,6 +47,56 @@ service's containers (key predicates `(…)` skipped); relative paths start at t
 control's aggregation or element binding (`items="{/Products}"`, `binding="{/Products(1)}"`) to its descendants.
 Properties inherited from a base type are attributed to the declaring type; V2 navigation goes through the association
 end. Sorter/filter/expand/select paths are relative to the entity type their binding resolves to.
+
+### UI5 library metadata
+
+`Controls/ui5-metadata.tsv.gz` (≈125 KB, embedded) summarises the `api.json` of the OpenUI5 **1.136.22** (LTS) libraries
+`sap.ui.core`, `sap.m`, `sap.f`, `sap.ui.layout`, `sap.ui.table`, `sap.ui.unified`, `sap.uxap`, `sap.tnt`, `sap.ui.mdc`,
+`sap.ui.integration`, `sap.ui.codeeditor`, `sap.ui.fl`, `sap.ui.commons`, `sap.ui.ux3`, `sap.ui.suite` (≈980 managed-object
+classes): base class, properties, events, aggregations (type, cardinality), associations, special settings (`id`,
+`controllerName`, `fragmentName`, …), default aggregation, deprecation and the first sentence of each description
+(hover text). Apache-2.0, see `THIRD-PARTY-NOTICES.md`; regenerate with `tools/generate-ui5-metadata.py`. SAPUI5-only
+libraries (`sap.ui.comp`, `sap.fe.*`, `sap.suite.*`, …) are not covered: their controls keep the metadata-less behaviour.
+
+* Attributes and aggregation elements reference the member of the **declaring** class: `<Button text visible tooltip>` →
+  `sap/m/Button#text.`, `sap/ui/core/Control#visible.`, `sap/ui/core/Element#tooltip.`; `<Table items>` → `sap/m/ListBase#items.`.
+  Kinds: property → `Property`, event → `Event`, aggregation/association → `Field`.
+* A control placed directly inside a control also references the parent's default aggregation at its tag name
+  (`<Page><Button/>` → `sap/m/Page#content.`; `<mvc:View>` children → `sap/ui/core/mvc/View#content.`).
+* Event attributes (by metadata, else the built-in list of common event names) make their value a handler.
+* Diagnostics on the occurrence: `DEPRECATED` (information, deprecated tag) for deprecated classes/members;
+  `UNKNOWN_MEMBER` (warning) for an attribute/aggregation that no class of a *fully known* hierarchy (one reaching
+  `sap.ui.base.ManagedObject`) declares. Unknown classes (SAPUI5-only, third-party) get no warnings.
+* **Custom controls** of the project (best effort, from the script scan): `X.extend("my.Ctrl", { metadata: {…} })` and
+  TypeScript classes with `static [readonly] metadata = {…}`. Their `properties`/`events`/`aggregations`/`associations`
+  keys are defined as `my/app/control/Ctrl#name.`, `defaultAggregation` is honoured, and the base class is resolved
+  through `sap.ui.define` dependencies or ES imports, so inherited members resolve into the library metadata.
+
+### Linking with the TypeScript indexer
+
+Controller and module members are named exactly like `scip index typescript` (the native scip-typescript port) names
+them when run on the **same project root**, so a view's `press=".onPress"` points into the TypeScript index:
+
+| Script | TypeScript indexer symbol (also emitted here) |
+|---|---|
+| `webapp/controller/Main.controller.ts`: `export default class Main extends Controller { onPress(): void {} }` | `scip-typescript npm <package.json name> <version> webapp/controller/`Main.controller.ts`/Main#onPress().` |
+| class field `onPress = () => {}` | `…/Main#onPress.` |
+| `Controller.extend("my.app.controller.Main", { onPress: function () {} })` (`.js`) | `…/`Main.controller.js`/onPress0:` (`<name><n>:` where n counts the object-literal properties of that name before it in the file) |
+| `sap.ui.define([], function () { return { statusText: function () {} }; })` | `…/`formatter.js`/statusText0:` |
+
+The package is the `name`/`version` of the nearest `package.json` (version `HEAD` when missing); without one up to the
+project root it is `. .` and the path is relative to the project root — the TypeScript indexer's `Packages` rules.
+
+Decision: for members with a predictable TypeScript symbol the UI5 symbol is **dropped** — the script document defines
+the TypeScript symbol at the member name (same range as the TypeScript index), and views/fragments, `core:require`d
+modules and `my.app.Module.fn` handlers reference it. The index stays self-contained (the symbol is defined here too)
+and merges with the TypeScript index without a join. The controller class keeps its UI5 symbol (`my/app/controller/Main#`,
+referenced by `controllerName`); for a TypeScript class it is also defined as the TypeScript class symbol with a
+`reference`/`definition` relationship to it. Members without a stable TypeScript symbol keep this indexer's symbols:
+object-literal methods (`onPress() {}` in an `extend` object — `local N` in the TypeScript index), accessors, members of
+classes nested in a `sap.ui.define` factory. `--no-typescript-links` restores the UI5 symbols for everything.
+`CrossIndexerTests` indexes the snapshot project, the corpora and `testdata/linking/tricky` with both indexers and checks
+that every linked symbol is defined by the TypeScript index at the same document and range.
 
 ### Event handlers
 
@@ -68,7 +119,9 @@ Arguments (`.onPress($event, ${ID})`) are parsed for bindings. Several handlers 
 | view / fragment | `… my/app/view/`App.view`#`, `… my/app/view/`Dialog.fragment`#` |
 | element id | `… my/app/view/`App.view`#saveButton.` |
 | controller / JS module | `… my/app/controller/Main#`, `… my/app/model/formatter#` |
-| controller method / module function | `… my/app/controller/Main#onPress().` |
+| controller method / module function | the TypeScript indexer's symbol when predictable (`scip-typescript npm <pkg> <ver> webapp/controller/`Main.controller.ts`/Main#onPress().`, `…/`Main.controller.js`/onPress0:`), else `… my/app/controller/Main#onPress().` |
+| member of a library control (declaring class) | `scip-ui5 ui5 sap.ui.core . sap/ui/core/Control#visible.` |
+| member of a custom control | `… my/app/control/Rating#value.` |
 | i18n text | `… my/app/i18n/i18n#appTitle.` (bundle module name; locale files `i18n_de.properties` map to the base bundle) |
 | OData type / container / association | `scip-odata odata <schema namespace> . Products#` |
 | property, navigation property, enum member, entity set, singleton, association set/end | `scip-odata odata CatalogService . Products#price.`, `… EntityContainer#Products.` |
@@ -88,14 +141,16 @@ Arguments (`.onPress($event, ${ID})`) are parsed for bindings. Several handlers 
 
 ## Known gaps
 
-* **No UI5 library metadata.** Without `api.json`/`.library` data, attributes are references to members of the
-  concrete class used (`sap/m/Button#visible.` rather than `sap/ui/core/Control#visible.`); properties, events and
-  associations are not distinguished; default aggregations are not named; unknown attributes are not flagged.
-* **Controllers are only scanned.** Methods are found by a line scan (object-literal functions, class methods, arrow
-  fields); symbols are this indexer's own (`my/app/controller/Main#onPress().`), not the TypeScript indexer's (which
-  are npm/file based) — a consumer must join them by name. `byId`, `navTo`, `getText` … are matched only with a string
-  literal first argument. `Fragment.load`/`loadFragment` link a fragment to a controller only when the controller file
-  contains the fragment name as a string.
+* **Library metadata is OpenUI5 1.136 only.** SAPUI5-only libraries (`sap.ui.comp`, `sap.fe.macros`, `sap.suite.*` …)
+  have no metadata (members of the concrete class, no diagnostics); controls/members added after 1.136 are unknown
+  (an `UNKNOWN_MEMBER` warning is possible for newer members); alternative types (`tooltip` as string) and binding
+  validity are not checked. Custom control metadata is read only from literal objects in the main container.
+* **Controllers are only scanned** (lexer + brace classification, no parser). TypeScript-symbol prediction assumes
+  the TypeScript indexer runs on the same project root and that the controller's object literal is not contextually
+  typed (the TypeScript indexer does not number properties of contextually typed literals; heuristic brace
+  classification can miscount in exotic code — generics containing object types, labelled blocks). `byId`, `navTo`,
+  `getText` … are matched only with a string literal first argument. `Fragment.load`/`loadFragment` link a fragment to
+  a controller only when the controller file contains the fragment name as a string.
 * **Binding contexts** come only from bindings in the view; contexts set in controllers (`bindElement` on route match),
   by the router, by Fiori elements templates or by `template:with` are unknown, so relative paths in such views stay
   unresolved. JSON/XML models are not resolved (only model names). `{meta>…}`/`##` metamodel paths are not resolved.
@@ -118,6 +173,11 @@ Arguments (`.onPress($event, ${ID})`) are parsed for bindings. Several handlers 
   expose attribute *value* positions and stops at the first error. The parser is cross-checked against `XmlReader` on
   all test data (`XmlCrossCheckTests`).
 * `Json/JsonParser` — position-preserving, lenient (comments, trailing commas), non-recursive.
+* `Controls/` — embedded OpenUI5 metadata (`Ui5Metadata`) and the class registry with custom controls
+  (`Ui5ClassRegistry`: bounded, cycle-safe base-class walks); `tools/generate-ui5-metadata.py` builds the resource.
+* `Scripts/JsLexer` (linear tokenizer, template substitutions on an explicit stack), `Scripts/ScriptStructure` (main
+  container, members, object-literal property counters, imports/`sap.ui.define` dependencies, custom control
+  metadata), `Scripts/TypeScriptSymbols` (the TypeScript indexer's package/file/member symbols).
 * `Binding/` — binding syntax (`BindingParser`) on top of a bounded object-literal parser (`JsLiteral`, depth ≤ 64).
 * `OData/` — EDM model registry (`EdmModel`), EDMX collection and emission (`EdmxDocument`), symbols (`ODataSymbols`).
 * `App/` — manifest model (`AppInfo`), project-wide name resolution (`Ui5Project`, `Ui5Libraries`), manifest and
