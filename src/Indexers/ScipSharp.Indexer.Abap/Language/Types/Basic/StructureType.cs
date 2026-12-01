@@ -100,11 +100,15 @@ public class StructureType : AbstractType
 
     public override bool ContainsVoid()
     {
-        return this.GetComponents().Any(c =>
+        // Not in abaplint: cached. Dictionary types are shared, so nested generated structures form a DAG whose expansion
+        // as a tree can be exponential; uncached, a structure without any void visited every path of it.
+        return this.containsVoid ??= this.GetComponents().Any(c =>
         {
             return c.Type.ContainsVoid();
         });
     }
+
+    private bool? containsVoid;
 
     public override string ToCDS()
     {

@@ -373,7 +373,46 @@ public class TypeUtils
         return this.IsAssignable(source, target);
     }
 
+    // Not in abaplint: results of comparing structures and tables, per (source, target) object pair. Dictionary types are
+    // shared, so generated nested structures form a DAG whose expansion as a tree can be exponential: comparing two such
+    // types component by component visited every path (10^12 for one CALL METHOD) and never finished. Without a node the
+    // check depends on the two types only, so its result is remembered for the lifetime of this TypeUtils.
+    private Dictionary<(AbstractType Source, AbstractType Target), bool>? strictResults;
+
     public bool IsAssignableStrict(AbstractType? source, AbstractType? target, ExpressionNode? node = null)
+    {
+        if (node != null || source is not (StructureType or TableType) || target is null)
+        {
+            return this.IsAssignableStrictCore(source, target, node);
+        }
+
+        this.strictResults ??= new Dictionary<(AbstractType, AbstractType), bool>(ReferencePairComparer.Instance);
+        if (this.strictResults.TryGetValue((source, target), out var known))
+        {
+            return known;
+        }
+
+        // assumed assignable while being compared: a pair reached again inside its own comparison adds no constraint
+        this.strictResults[(source, target)] = true;
+        var result = this.IsAssignableStrictCore(source, target, null);
+        this.strictResults[(source, target)] = result;
+        return result;
+    }
+
+    private sealed class ReferencePairComparer : IEqualityComparer<(AbstractType Source, AbstractType Target)>
+    {
+        public static readonly ReferencePairComparer Instance = new();
+
+        public bool Equals((AbstractType Source, AbstractType Target) x, (AbstractType Source, AbstractType Target) y) =>
+            ReferenceEquals(x.Source, y.Source) && ReferenceEquals(x.Target, y.Target);
+
+        public int GetHashCode((AbstractType Source, AbstractType Target) obj) =>
+            HashCode.Combine(
+                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj.Source),
+                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj.Target));
+    }
+
+    private bool IsAssignableStrictCore(AbstractType? source, AbstractType? target, ExpressionNode? node)
     {
         bool calculated = node != null ? this.IsCalculated(node) : false;
         /*

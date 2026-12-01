@@ -430,16 +430,20 @@ public class Registry : IRegistry
         // not in abaplint: where Parse is, readable from another thread while it runs (see ParseStep)
         ParseTotal = this.GetObjectCount().total;
         ParseIndex = 0;
+        AbapTrace.Phase("parse");
         foreach (var o in this.GetObjects())
         {
             ParseIndex++;
             ParseStep = "parsing a " + o.GetType();
             ParseSize = o.GetFiles().Sum(f => (long)f.GetRaw().Length);
+            AbapTrace.Item($"{o.GetType()} {o.GetName()} ({ParseSize} chars)", ParseIndex, ParseTotal);
             this.ParsePrivate(o);
         }
         ParseStep = "macros across includes";
+        AbapTrace.Phase("macros across includes");
         new CrossIncludeMacros(this).Run();
         ParseStep = "global class and interface definitions";
+        AbapTrace.Phase("global definitions");
         new FindGlobalDefinitions(this).Run();
         ParseStep = "parsed";
 

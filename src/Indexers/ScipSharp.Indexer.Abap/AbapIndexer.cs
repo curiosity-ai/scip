@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.Extensions.Logging;
 using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Abap;
@@ -6,7 +8,7 @@ namespace ScipSharp.Indexer.Abap;
 /// Native C# SCIP indexer for ABAP: indexes a folder of abapGit sources without an SAP system or any external tool.
 /// Built on a C# port of the abaplint parser and syntax check (see README.md in this project).
 /// </summary>
-public sealed class AbapIndexer : IIndexer
+public sealed partial class AbapIndexer : IIndexer
 {
     private const string Usage = """
         usage: scip index abap [options]
@@ -19,6 +21,8 @@ public sealed class AbapIndexer : IIndexer
              --config=<path>           abaplint.json to read (default: abaplint.json in the project root, if any)
              --project-name=<name>     package name of the symbols (default: name of the project folder)
              --project-version=<v>     package version of the symbols (default: .)
+             --trace                   log every phase, object and file (implies --watchdog=10; env SCIP_ABAP_TRACE=1)
+             --watchdog=<seconds>      report any step (phase/object/file/row) running longer than this (env SCIP_ABAP_WATCHDOG)
         """;
 
     public string Name => "abap";
@@ -29,7 +33,13 @@ public sealed class AbapIndexer : IIndexer
 
     public async Task<int> IndexAsync(IndexerOptions options, CancellationToken cancellationToken)
     {
-        var settings = new AbapIndexerSettings(Arguments: options.Arguments);
+        ArgumentNullException.ThrowIfNull(options);
+        var logger = options.Logger ?? new TextWriterLogger(Console.Error);
+        var settings = new AbapIndexerSettings(
+            Arguments: options.Arguments,
+            Logger: logger,
+            Trace: AbapTrace.VerboseFromEnvironment,
+            Watchdog: AbapTrace.WatchdogFromEnvironment);
         foreach (var arg in options.Arguments)
         {
             if (arg is "-h" or "--help")
@@ -40,6 +50,8 @@ public sealed class AbapIndexer : IIndexer
 
             settings = arg switch
             {
+                "--trace" => settings with { Trace = true },
+                _ when Value(arg, "--watchdog") is { } v => settings with { Watchdog = Seconds(v) },
                 _ when Value(arg, "--release") is { } v => settings with { Release = v },
                 _ when Value(arg, "--config") is { } v => settings with { ConfigPath = Path.GetFullPath(v) },
                 _ when Value(arg, "--project-name") is { } v => settings with { PackageName = v },
@@ -50,7 +62,7 @@ public sealed class AbapIndexer : IIndexer
 
         try
         {
-            var indexer = new AbapProjectIndexer(options.ProjectRoot, settings, Console.Error.WriteLine);
+            var indexer = new AbapProjectIndexer(options.ProjectRoot, settings, message => LogDiagnostic(logger, message));
             await using var stream = File.Create(options.OutputPath);
             using var writer = new IndexWriter(stream, leaveOpen: true);
             writer.WriteMetadata(indexer.CreateMetadata());
@@ -66,16 +78,28 @@ public sealed class AbapIndexer : IIndexer
                 writer.WriteExternalSymbol(external);
             }
 
-            Console.Error.WriteLine($"scip-abap: {count} documents indexed");
+            LogIndexed(logger, count);
             return 0;
         }
         catch (InvalidOperationException e)
         {
-            Console.Error.WriteLine(e.Message);
+            LogFailed(logger, e.Message);
             return 1;
         }
     }
 
     private static string? Value(string arg, string option) =>
         arg.StartsWith(option + "=", StringComparison.Ordinal) ? arg[(option.Length + 1)..] : null;
+
+    private static TimeSpan? Seconds(string value) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var s) && s > 0 ? TimeSpan.FromSeconds(s) : null;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Message}")]
+    private static partial void LogDiagnostic(ILogger logger, string message);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "scip-abap: {Count} documents indexed")]
+    private static partial void LogIndexed(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Message}")]
+    private static partial void LogFailed(ILogger logger, string message);
 }

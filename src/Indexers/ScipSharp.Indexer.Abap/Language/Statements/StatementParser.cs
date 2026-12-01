@@ -143,19 +143,27 @@ public sealed class StatementParser
 
         foreach (var w in wa)
         {
+            AbapTrace.File(w.File.GetFilename());
+            AbapTrace.Detail("statements: split");
             Process(w);
+            AbapTrace.Detail("statements: categorize");
             Categorize(w);
+            AbapTrace.Detail("statements: find macros");
             macros.Find(w.Statements, w.File);
         }
 
         foreach (var w in wa)
         {
+            AbapTrace.File(w.File.GetFilename());
+            AbapTrace.Detail("statements: expand macros");
             var res = macros.HandleMacros(w.Statements, w.File);
             w.Statements = res.Statements;
             if (res.ContainsUnknown)
             {
+                AbapTrace.Detail("statements: lazy unknown");
                 LazyUnknown(w);
             }
+            AbapTrace.Detail("statements: native SQL");
             NativeSQL(w);
         }
 
@@ -298,6 +306,10 @@ public sealed class StatementParser
 
         var length = input.GetChildren().Count;
         var lastToken = input.GetLastToken();
+        if (length > 0)
+        {
+            AbapTrace.Row(input.GetFirstToken().GetRow());
+        }
         var isPunctuation = lastToken is Punctuation;
 
         if (length == 1 && isPunctuation)

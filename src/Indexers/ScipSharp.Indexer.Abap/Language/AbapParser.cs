@@ -59,7 +59,12 @@ public sealed class ABAPParser
 
         // 1: lexing
         var b1 = Stopwatch.StartNew();
-        var lexerResult = files.Select(f => new Lexer.Lexer().Run(f)).ToList();
+        var lexerResult = files.Select(f =>
+        {
+            AbapTrace.File(f.GetFilename());
+            AbapTrace.Detail("lexing");
+            return new Lexer.Lexer().Run(f);
+        }).ToList();
         var lexingRuntime = b1.ElapsedMilliseconds;
 
         // 2: statements
@@ -71,7 +76,10 @@ public sealed class ABAPParser
         var b3 = Stopwatch.StartNew();
         foreach (var f in statementResult)
         {
+            AbapTrace.File(f.File.GetFilename());
+            AbapTrace.Detail("structure");
             var result = StructureParser.Run(f);
+            AbapTrace.Detail("file information");
 
             // 4: file information
             var parser = new ABAPFileInformationParser(f.File.GetFilename());

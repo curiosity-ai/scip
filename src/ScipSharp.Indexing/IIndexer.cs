@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace ScipSharp.Indexing;
 
 /// <summary>Options common to every language indexer.</summary>
@@ -7,6 +9,12 @@ namespace ScipSharp.Indexing;
 public sealed record IndexerOptions(string ProjectRoot, string OutputPath, IReadOnlyList<string> Arguments)
 {
     public static string DefaultOutputPath => "index.scip";
+
+    /// <summary>
+    /// Where the indexer writes its diagnostics and, when requested, trace output (e.g. <c>--trace</c> of the ABAP indexer).
+    /// Null keeps the indexer's default, normally stderr. Indexers that have not adopted it yet ignore it.
+    /// </summary>
+    public ILogger? Logger { get; init; }
 }
 
 /// <summary>A per-language SCIP indexer (the C# port of one of the upstream <c>scip-*</c> projects).</summary>
