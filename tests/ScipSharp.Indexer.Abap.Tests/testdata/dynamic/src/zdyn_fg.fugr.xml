@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_FUGR" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <AREAT>Dynamic</AREAT>
+   <INCLUDES>
+    <SOBJ_NAME>LZDYN_FGF01</SOBJ_NAME>
+    <SOBJ_NAME>LZDYN_FGTOP</SOBJ_NAME>
+    <SOBJ_NAME>SAPLZDYN_FG</SOBJ_NAME>
+   </INCLUDES>
+   <FUNCTIONS>
+    <item>
+     <FUNCNAME>Z_DYN_FM</FUNCNAME>
+     <SHORT_TEXT>Calls a form</SHORT_TEXT>
+    </item>
+   </FUNCTIONS>
+  </asx:values>
+ </asx:abap>
+</abapGit>

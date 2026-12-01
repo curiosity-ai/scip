@@ -1,0 +1,4 @@
+FUNCTION z_dyn_fm.
+  PERFORM fg_form.
+  PERFORM ('FG_FORM').
+ENDFUNCTION.

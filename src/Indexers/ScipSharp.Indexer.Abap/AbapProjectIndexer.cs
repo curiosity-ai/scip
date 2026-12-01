@@ -91,7 +91,9 @@ internal sealed partial class AbapProjectIndexer
 
             try
             {
-                results.Add(new SyntaxLogic(reg, abap).Run());
+                var result = new SyntaxLogic(reg, abap).Run();
+                results.Add(result);
+                _syntaxRuns.Add((abap, result));
             }
 #pragma warning disable CA1031 // one object the checker cannot handle must not stop the run
             catch (Exception e)
@@ -118,6 +120,8 @@ internal sealed partial class AbapProjectIndexer
             }
         }
 
+        ExternalMethodCalls();
+        LoadTableContents(_contentFiles);
         ReferenceCds();
         DeclareRapShapes();
         foreach (var f in _files.Values.Where(f => f.Abap != null))
@@ -162,11 +166,14 @@ internal sealed partial class AbapProjectIndexer
         }
 
         var reg = new Registry(new Config(conf));
-        foreach (var path in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)
-                     .Where(IsSource)
-                     .Select(p => Path.GetRelativePath(_root, p).Replace(Path.DirectorySeparatorChar, '/'))
-                     .Where(p => !p.Split('/').Any(part => part.StartsWith('.') || part is "node_modules" or "bin" or "obj"))
-                     .OrderBy(p => p, StringComparer.Ordinal))
+        var paths = Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)
+            .Where(p => IsSource(p) || IsTableContents(p))
+            .Select(p => Path.GetRelativePath(_root, p).Replace(Path.DirectorySeparatorChar, '/'))
+            .Where(p => !p.Split('/').Any(part => part.StartsWith('.') || part is "node_modules" or "bin" or "obj"))
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToList();
+        _contentFiles.AddRange(paths.Where(IsTableContents));
+        foreach (var path in paths.Where(IsSource))
         {
             var text = new UTF8Encoding(false, false).GetString(File.ReadAllBytes(Path.Combine(_root, path)));
             reg.AddFile(new MemoryFile(path, text));
@@ -627,6 +634,12 @@ internal sealed partial class AbapProjectIndexer
             return;
         }
 
+        if (r.ReferenceType == ReferenceType.MethodReference && r.Resolved == null)
+        {
+            _externalMethodCalls.Add((f, r, token)); // linked once the receivers are known
+            return;
+        }
+
         var (symbol, kind) = Resolve(r, token);
         if (symbol == null)
         {
@@ -756,6 +769,7 @@ internal sealed partial class AbapProjectIndexer
 
             RapStatementOccurrences(f, s);
             ComponentOccurrences(f, s);
+            DynamicOccurrences(f, s, currentClass);
             switch (s.Get())
             {
                 case St.ClassImplementation:
@@ -937,22 +951,15 @@ internal sealed partial class AbapProjectIndexer
 
     private void AddQuotedName(FileState f, AbstractToken token, Func<string, string> symbolOf, Kind kind)
     {
-        var text = token.GetStr();
-        if (token.GetStart() is VirtualPosition || text.Length < 3 || text[0] is not ('\'' or '`'))
+        if (token.GetStart() is VirtualPosition || Unquote(token.GetStr(), out var lead) is not { } name || !IsName(name))
         {
             return;
         }
 
-        var name = text[1..^1].Trim();
-        if (!IsName(name))
-        {
-            return;
-        }
-
-        var symbol = symbolOf(AbapSymbols.Upper(name));
+        var symbol = symbolOf(name);
         EnsureExternal(symbol, kind);
         var start = token.GetStart();
-        f.Add([start.GetRow() - 1, start.GetCol(), start.GetCol() + name.Length], symbol, SymbolRole.UnspecifiedSymbolRole);
+        f.Add([start.GetRow() - 1, start.GetCol() + lead, start.GetCol() + lead + name.Length], symbol, SymbolRole.UnspecifiedSymbolRole);
     }
 
     // ------------------------------------------------------------------ state
@@ -1183,6 +1190,7 @@ internal sealed partial class AbapProjectIndexer
             {
                 ".abap" => "abap",
                 ".xml" => "xml",
+                ".json" => "json",
                 ".asbdef" => "bdef",
                 _ => "cds",
             };

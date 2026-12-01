@@ -1,0 +1,42 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <abapGit version="v1.0.0" serializer="LCL_OBJECT_SCP1" serializer_version="v1.0.0">
+  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+   <asx:values>
+    <SCP1>
+     <SCPRATTR>
+      <ID>ZDT_ROUTES</ID>
+*         ^^^^^^^^^^ definition scip-abap abap dynamic-tables . ZDT_ROUTES#
+*                    kind Type
+*                    display_name ZDT_ROUTES
+*                    documentation
+*                    > ```abap
+*                    > SCP1 ZDT_ROUTES
+*                    > ```
+      <VERSION>N</VERSION>
+      <TYPE>A1S</TYPE>
+      <CATEGORY>CUS</CATEGORY>
+     </SCPRATTR>
+     <SCPRVALS>
+      <SCPRVALS>
+       <TABLENAME>ZDT_ROUTE</TABLENAME>
+*                 ^^^^^^^^^ reference scip-abap abap dynamic-tables . ZDT_ROUTE#
+       <RECNUMBER>1</RECNUMBER>
+       <FIELDNAME>ROUTE</FIELDNAME>
+*                 ^^^^^ reference scip-abap abap dynamic-tables . ZDT_ROUTE#ROUTE.
+       <VALUE>MAIL</VALUE>
+      </SCPRVALS>
+      <SCPRVALS>
+       <TABLENAME>ZDT_ROUTE</TABLENAME>
+*                 ^^^^^^^^^ reference scip-abap abap dynamic-tables . ZDT_ROUTE#
+       <RECNUMBER>1</RECNUMBER>
+       <FIELDNAME>TARGET_CLASS</FIELDNAME>
+*                 ^^^^^^^^^^^^ reference scip-abap abap dynamic-tables . ZDT_ROUTE#TARGET_CLASS.
+       <VALUE>ZCL_DT_HANDLER_B</VALUE>
+*             ^^^^^^^^^^^^^^^^ reference scip-abap abap dynamic-tables . ZCL_DT_HANDLER_B#
+      </SCPRVALS>
+     </SCPRVALS>
+    </SCP1>
+   </asx:values>
+  </asx:abap>
+ </abapGit>
+ 

@@ -569,6 +569,7 @@
    TRY.
        cl_numberrange_runtime=>number_get(
 *      ^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_NUMBERRANGE_RUNTIME#
+*                              ^^^^^^^^^^ reference scip-abap abap . . CL_NUMBERRANGE_RUNTIME#NUMBER_GET().
          EXPORTING
            nr_range_nr       = '01'
            object            = '/DMO/TRV_M'
@@ -995,6 +996,7 @@
 *         ^^^^^^ reference local 22
 *                ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                            ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
+*                                                  ^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#GET_SYSTEM_DATE().
 *                                                                         ^^^^^^ reference local 22
 *                                                                                ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
          APPEND VALUE #( %tky               = travel-%tky ) TO failed-travel.
@@ -1368,11 +1370,13 @@
 *      ^^^^^^^^^^^^ reference local 37
 *                   ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                                   ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
+*                                                         ^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#GET_SYSTEM_DATE().
        "" EndDate must be after BeginDate
        <new_travel>-EndDate       = cl_abap_context_info=>get_system_date( ) + 30.
 *      ^^^^^^^^^^^^ reference local 37
 *                   ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
 *                                   ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
+*                                                         ^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#GET_SYSTEM_DATE().
        "" OverallStatus of new instances must be set to open ('O')
        <new_travel>-OverallStatus = travel_status-open.
 *      ^^^^^^^^^^^^ reference local 37

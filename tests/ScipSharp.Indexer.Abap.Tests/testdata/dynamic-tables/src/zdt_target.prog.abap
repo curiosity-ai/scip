@@ -1,0 +1,7 @@
+REPORT zdt_target.
+
+START-OF-SELECTION.
+  PERFORM do_it.
+
+FORM do_it.
+ENDFORM.

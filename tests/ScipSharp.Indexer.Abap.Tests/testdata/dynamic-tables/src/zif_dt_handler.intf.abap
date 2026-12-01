@@ -1,0 +1,3 @@
+INTERFACE zif_dt_handler PUBLIC.
+  METHODS handle.
+ENDINTERFACE.

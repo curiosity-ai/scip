@@ -14,21 +14,21 @@ public class RobustnessTests
         <abapGit version="v1.0.0" serializer="LCL_OBJECT_PROG" serializer_version="v1.0.0"><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><PROGDIR><NAME>$NAME</NAME><SUBC>$SUBC</SUBC></PROGDIR></asx:values></asx:abap></abapGit>
         """;
 
-    private static string NewProject()
+    internal static string NewProject()
     {
         var root = Path.Combine(Path.GetTempPath(), "scip-abap-robustness-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(root, "src"));
         return root;
     }
 
-    private static void AddProgram(string root, string name, string source, bool include = false)
+    internal static void AddProgram(string root, string name, string source, bool include = false)
     {
         File.WriteAllText(Path.Combine(root, "src", name + ".prog.abap"), source);
         File.WriteAllText(Path.Combine(root, "src", name + ".prog.xml"), ProgXml.Replace("$NAME", name.ToUpperInvariant()).Replace("$SUBC", include ? "I" : "1"));
     }
 
     /// <summary>Indexes the project on a thread with the given stack, failing if that takes longer than the limit.</summary>
-    private static Index IndexWithin(string root, TimeSpan limit, int stackSize = 1024 * 1024)
+    internal static Index IndexWithin(string root, TimeSpan limit, int stackSize = 1024 * 1024)
     {
         Index? index = null;
         Exception? error = null;

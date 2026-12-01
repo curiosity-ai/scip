@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_SCP1" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <SCP1>
+    <SCPRATTR>
+     <ID>ZDT_ROUTES</ID>
+     <VERSION>N</VERSION>
+     <TYPE>A1S</TYPE>
+     <CATEGORY>CUS</CATEGORY>
+    </SCPRATTR>
+    <SCPRVALS>
+     <SCPRVALS>
+      <TABLENAME>ZDT_ROUTE</TABLENAME>
+      <RECNUMBER>1</RECNUMBER>
+      <FIELDNAME>ROUTE</FIELDNAME>
+      <VALUE>MAIL</VALUE>
+     </SCPRVALS>
+     <SCPRVALS>
+      <TABLENAME>ZDT_ROUTE</TABLENAME>
+      <RECNUMBER>1</RECNUMBER>
+      <FIELDNAME>TARGET_CLASS</FIELDNAME>
+      <VALUE>ZCL_DT_HANDLER_B</VALUE>
+     </SCPRVALS>
+    </SCPRVALS>
+   </SCP1>
+  </asx:values>
+ </asx:abap>
+</abapGit>

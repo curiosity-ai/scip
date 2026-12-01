@@ -1,0 +1,61 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
+  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+   <asx:values>
+    <DD02V>
+     <TABNAME>ZDT_LOG</TABNAME>
+*             ^^^^^^^ definition scip-abap abap dynamic-tables . ZDT_LOG#
+*                     kind Struct
+*                     display_name ZDT_LOG
+*                     documentation
+*                     > ```abap
+*                     > TABL ZDT_LOG
+*                     > ```
+*                     documentation
+*                     > Log
+     <DDLANGUAGE>E</DDLANGUAGE>
+     <TABCLASS>TRANSP</TABCLASS>
+     <DDTEXT>Log</DDTEXT>
+     <CONTFLAG>C</CONTFLAG>
+     <EXCLASS>1</EXCLASS>
+    </DD02V>
+    <DD03P_TABLE>
+     <DD03P>
+      <FIELDNAME>ID</FIELDNAME>
+*                ^^ definition scip-abap abap dynamic-tables . ZDT_LOG#ID.
+*                   kind Field
+*                   display_name ID
+*                   documentation
+*                   > ```abap
+*                   > ZDT_LOG-ID TYPE char(30) KEY
+*                   > ```
+      <KEYFLAG>X</KEYFLAG>
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000060</INTLEN>
+      <NOTNULL>X</NOTNULL>
+      <DATATYPE>CHAR</DATATYPE>
+      <LENG>000030</LENG>
+      <MASK>  CHAR</MASK>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>TEXT</FIELDNAME>
+*                ^^^^ definition scip-abap abap dynamic-tables . ZDT_LOG#TEXT.
+*                     kind Field
+*                     display_name TEXT
+*                     documentation
+*                     > ```abap
+*                     > ZDT_LOG-TEXT TYPE char(30)
+*                     > ```
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000060</INTLEN>
+      <DATATYPE>CHAR</DATATYPE>
+      <LENG>000030</LENG>
+      <MASK>  CHAR</MASK>
+     </DD03P>
+    </DD03P_TABLE>
+   </asx:values>
+  </asx:abap>
+ </abapGit>
+ 

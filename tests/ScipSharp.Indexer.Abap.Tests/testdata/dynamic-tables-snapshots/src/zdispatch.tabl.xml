@@ -1,0 +1,159 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
+  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+   <asx:values>
+    <DD02V>
+     <TABNAME>ZDISPATCH</TABNAME>
+*             ^^^^^^^^^ definition scip-abap abap dynamic-tables . ZDISPATCH#
+*                       kind Struct
+*                       display_name ZDISPATCH
+*                       documentation
+*                       > ```abap
+*                       > TABL ZDISPATCH
+*                       > ```
+*                       documentation
+*                       > Event dispatch
+     <DDLANGUAGE>E</DDLANGUAGE>
+     <TABCLASS>TRANSP</TABCLASS>
+     <DDTEXT>Event dispatch</DDTEXT>
+     <CONTFLAG>C</CONTFLAG>
+     <EXCLASS>1</EXCLASS>
+    </DD02V>
+    <DD03P_TABLE>
+     <DD03P>
+      <FIELDNAME>MANDT</FIELDNAME>
+*                ^^^^^ definition scip-abap abap dynamic-tables . ZDISPATCH#MANDT.
+*                      kind Field
+*                      display_name MANDT
+*                      documentation
+*                      > ```abap
+*                      > ZDISPATCH-MANDT TYPE clnt(3) KEY
+*                      > ```
+      <KEYFLAG>X</KEYFLAG>
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000006</INTLEN>
+      <NOTNULL>X</NOTNULL>
+      <DATATYPE>CLNT</DATATYPE>
+      <LENG>000003</LENG>
+      <MASK>  CLNT</MASK>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>EVENT</FIELDNAME>
+*                ^^^^^ definition scip-abap abap dynamic-tables . ZDISPATCH#EVENT.
+*                      kind Field
+*                      display_name EVENT
+*                      documentation
+*                      > ```abap
+*                      > ZDISPATCH-EVENT TYPE char(30) KEY
+*                      > ```
+      <KEYFLAG>X</KEYFLAG>
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000060</INTLEN>
+      <NOTNULL>X</NOTNULL>
+      <DATATYPE>CHAR</DATATYPE>
+      <LENG>000030</LENG>
+      <MASK>  CHAR</MASK>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>HANDLER_CLASS</FIELDNAME>
+*                ^^^^^^^^^^^^^ definition scip-abap abap dynamic-tables . ZDISPATCH#HANDLER_CLASS.
+*                              kind Field
+*                              display_name HANDLER_CLASS
+*                              documentation
+*                              > ```abap
+*                              > ZDISPATCH-HANDLER_CLASS TYPE char(30)
+*                              > ```
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000060</INTLEN>
+      <DATATYPE>CHAR</DATATYPE>
+      <LENG>000030</LENG>
+      <MASK>  CHAR</MASK>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>METHOD_NAME</FIELDNAME>
+*                ^^^^^^^^^^^ definition scip-abap abap dynamic-tables . ZDISPATCH#METHOD_NAME.
+*                            kind Field
+*                            display_name METHOD_NAME
+*                            documentation
+*                            > ```abap
+*                            > ZDISPATCH-METHOD_NAME TYPE char(30)
+*                            > ```
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000060</INTLEN>
+      <DATATYPE>CHAR</DATATYPE>
+      <LENG>000030</LENG>
+      <MASK>  CHAR</MASK>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>PROGRAM</FIELDNAME>
+*                ^^^^^^^ definition scip-abap abap dynamic-tables . ZDISPATCH#PROGRAM.
+*                        kind Field
+*                        display_name PROGRAM
+*                        documentation
+*                        > ```abap
+*                        > ZDISPATCH-PROGRAM TYPE char(30)
+*                        > ```
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000060</INTLEN>
+      <DATATYPE>CHAR</DATATYPE>
+      <LENG>000030</LENG>
+      <MASK>  CHAR</MASK>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>FORM_NAME</FIELDNAME>
+*                ^^^^^^^^^ definition scip-abap abap dynamic-tables . ZDISPATCH#FORM_NAME.
+*                          kind Field
+*                          display_name FORM_NAME
+*                          documentation
+*                          > ```abap
+*                          > ZDISPATCH-FORM_NAME TYPE char(30)
+*                          > ```
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000060</INTLEN>
+      <DATATYPE>CHAR</DATATYPE>
+      <LENG>000030</LENG>
+      <MASK>  CHAR</MASK>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>FUNCTION_NAME</FIELDNAME>
+*                ^^^^^^^^^^^^^ definition scip-abap abap dynamic-tables . ZDISPATCH#FUNCTION_NAME.
+*                              kind Field
+*                              display_name FUNCTION_NAME
+*                              documentation
+*                              > ```abap
+*                              > ZDISPATCH-FUNCTION_NAME TYPE char(30)
+*                              > ```
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000060</INTLEN>
+      <DATATYPE>CHAR</DATATYPE>
+      <LENG>000030</LENG>
+      <MASK>  CHAR</MASK>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>TABLE_NAME</FIELDNAME>
+*                ^^^^^^^^^^ definition scip-abap abap dynamic-tables . ZDISPATCH#TABLE_NAME.
+*                           kind Field
+*                           display_name TABLE_NAME
+*                           documentation
+*                           > ```abap
+*                           > ZDISPATCH-TABLE_NAME TYPE char(30)
+*                           > ```
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>C</INTTYPE>
+      <INTLEN>000060</INTLEN>
+      <DATATYPE>CHAR</DATATYPE>
+      <LENG>000030</LENG>
+      <MASK>  CHAR</MASK>
+     </DD03P>
+    </DD03P_TABLE>
+   </asx:values>
+  </asx:abap>
+ </abapGit>
+ 
