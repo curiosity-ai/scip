@@ -35,6 +35,7 @@ public class FindGlobalDefinitions
                 watched.ParseIndex = position;
                 watched.ParseStep = "dictionary types, on a " + o.GetType();
             }
+            AbapTrace.Item($"dictionary types: {o.GetType()} {o.GetName()}", position, watched?.ParseTotal ?? 0);
             if ((o is global::ScipSharp.Indexer.Abap.Objects.Interface || o is Class) && GetDefinition((ABAPObject)o) == null)
             {
                 candidates.Add(((ABAPObject)o));
@@ -68,6 +69,7 @@ public class FindGlobalDefinitions
                     watched.ParseStep = "class and interface definitions, pass " + i + " of at most " + MAX_PASSES + ", on a " + o.GetType();
                     System.Threading.Interlocked.Exchange(ref watched.ParseSize, o.GetFiles().Sum(f => (long)f.GetRaw().Length));
                 }
+                AbapTrace.Item($"OO definitions pass {i}: {o.GetType()} {o.GetName()}", at, candidates.Count);
                 progress?.TickSync("Global OO types(pass " + i + "), next pass: " + next.Count);
                 this.Update(o);
                 var untypedCount = this.CountUntyped(o);
@@ -97,39 +99,44 @@ public class FindGlobalDefinitions
             return 1;
         }
 
-        int count = 0;
+        // Not in abaplint: the count is per type object, remembered for this call. DDIC types are cached and shared, so
+        // generated structures (e.g. an XML schema mapped to nested table types) form a DAG whose expansion as a tree can
+        // be exponential: 237 distinct types expanding to 1.3 * 10^12 nodes hung the walk. Memoized, it is linear in the
+        // distinct types. Totals are summed as long and saturated, as a large expansion can overflow an int.
+        var memo = new Dictionary<object, long>(ReferenceEqualityComparer.Instance);
+        long count = 0;
         foreach (var t in def.GetTypeDefinitions().GetAll())
         {
-            count = count + this.Count(t.Type.GetType());
+            count = Add(count, this.Count(t.Type.GetType(), memo));
         }
         foreach (var a in def.GetAttributes().GetAll())
         {
-            count = count + this.Count(a.GetType());
+            count = Add(count, this.Count(a.GetType(), memo));
         }
         foreach (var a in def.GetAttributes().GetConstants())
         {
-            count = count + this.Count(a.GetType());
+            count = Add(count, this.Count(a.GetType(), memo));
         }
 
         foreach (var m in def.GetMethodDefinitions().GetAll())
         {
             foreach (var p in m.GetParameters().GetAll())
             {
-                count = count + this.Count(p.GetType());
+                count = Add(count, this.Count(p.GetType(), memo));
             }
         }
         foreach (var e in def.GetEvents() ?? new List<IEventDefinition>())
         {
             foreach (var p in e.GetParameters())
             {
-                count = count + this.Count(p.GetType());
+                count = Add(count, this.Count(p.GetType(), memo));
             }
         }
 
-        return count;
+        return (int)Math.Min(count, int.MaxValue);
     }
 
-    private int Count(object type)
+    private long Count(object type, Dictionary<object, long> memo)
     {
         if (type is UnknownType || type is VoidType)
         {
@@ -137,23 +144,33 @@ public class FindGlobalDefinitions
         }
         else if (type is global::ScipSharp.Indexer.Abap.Types.Basic.TableType)
         {
-            return this.Count(((global::ScipSharp.Indexer.Abap.Types.Basic.TableType)type).GetRowType());
+            return this.Count(((global::ScipSharp.Indexer.Abap.Types.Basic.TableType)type).GetRowType(), memo);
         }
         else if (type is DataReference)
         {
-            return this.Count(((DataReference)type).GetType());
+            return this.Count(((DataReference)type).GetType(), memo);
         }
         else if (type is StructureType)
         {
-            int count = 0;
+            if (memo.TryGetValue(type, out var known))
+            {
+                return known;
+            }
+            // Not in abaplint: a structure reached again while it is still being counted adds nothing (no endless recursion)
+            memo[type] = 0;
+            long count = 0;
             foreach (var c in ((StructureType)type).GetComponents())
             {
-                count = count + this.Count(c.Type);
+                count = Add(count, this.Count(c.Type, memo));
             }
+            memo[type] = count;
             return count;
         }
         return 0;
     }
+
+    // saturating: both operands are at most long.MaxValue / 2, so the sum cannot overflow
+    private static long Add(long a, long b) => Math.Min(a + b, long.MaxValue / 2);
 
     private void Update(ABAPObject obj)
     {

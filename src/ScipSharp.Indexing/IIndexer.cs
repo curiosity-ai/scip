@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace ScipSharp.Indexing;
 
 /// <summary>Options common to every language indexer.</summary>
@@ -13,6 +15,12 @@ public sealed record IndexerOptions(string ProjectRoot, string OutputPath, IRead
     /// which writes the messages to standard error as the indexers always did; a host that shows its own log passes its own.
     /// </summary>
     public IIndexingProgress Progress { get; init; } = IndexingProgress.Console;
+
+    /// <summary>
+    /// Where the indexer writes its diagnostics and, when requested, trace output (e.g. <c>--trace</c> of the ABAP indexer).
+    /// Null sends them to <see cref="Progress"/> as messages. Indexers that have not adopted it yet ignore it.
+    /// </summary>
+    public ILogger? Logger { get; init; }
 }
 
 /// <summary>What an indexer reports while it runs. Called from the indexer's own threads, possibly several at once.</summary>

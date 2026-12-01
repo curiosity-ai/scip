@@ -188,6 +188,73 @@ public class RobustnessTests
     }
 
     [Test]
+    public async Task SharedNestedDictionaryTypesAreComparedInLinearTime()
+    {
+        // Generated dictionary types (an XML schema mapped to DDIC) share their sub-types: here level i is a structure of
+        // two tables of level i - 1, 41 distinct types expanding to 2^40 nodes as a tree. Walking that tree never finished,
+        // in the global definitions (counting untyped components of a method parameter) and in the syntax check
+        // (comparing argument and parameter types of a CALL METHOD).
+        const int depth = 40;
+        var root = NewProject();
+        var src = Path.Combine(root, "src");
+        File.WriteAllText(Path.Combine(src, "zs_dag0.tabl.xml"), Structure("ZS_DAG0", """
+            <DD03P><FIELDNAME>VALUE</FIELDNAME><ADMINFIELD>0</ADMINFIELD><INTTYPE>C</INTTYPE><INTLEN>000002</INTLEN><DATATYPE>CHAR</DATATYPE><LENG>000001</LENG><MASK>  CHAR</MASK></DD03P>
+            """));
+        File.WriteAllText(Path.Combine(src, "zt_dag0.ttyp.xml"), TableTypeOf("ZT_DAG0", "ZS_DAG0"));
+        for (var i = 1; i <= depth; i++)
+        {
+            var below = $"ZT_DAG{i - 1}";
+            var fields = $"""
+                <DD03P><FIELDNAME>LEFT</FIELDNAME><ROLLNAME>{below}</ROLLNAME><ADMINFIELD>0</ADMINFIELD><DATATYPE>TTYP</DATATYPE><MASK>  TTYPL</MASK><COMPTYPE>L</COMPTYPE></DD03P>
+                <DD03P><FIELDNAME>RIGHT</FIELDNAME><ROLLNAME>{below}</ROLLNAME><ADMINFIELD>0</ADMINFIELD><DATATYPE>TTYP</DATATYPE><MASK>  TTYPL</MASK><COMPTYPE>L</COMPTYPE></DD03P>
+                """;
+            File.WriteAllText(Path.Combine(src, $"zs_dag{i}.tabl.xml"), Structure($"ZS_DAG{i}", fields));
+            File.WriteAllText(Path.Combine(src, $"zt_dag{i}.ttyp.xml"), TableTypeOf($"ZT_DAG{i}", $"ZS_DAG{i}"));
+        }
+
+        File.WriteAllText(Path.Combine(src, "zcl_dag.clas.xml"), """
+            <?xml version="1.0" encoding="utf-8"?>
+            <abapGit version="v1.0.0" serializer="LCL_OBJECT_CLAS" serializer_version="v1.0.0"><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><VSEOCLASS><CLSNAME>ZCL_DAG</CLSNAME><LANGU>E</LANGU><STATE>1</STATE><CLSCCINCL>X</CLSCCINCL><FIXPT>X</FIXPT><UNICODE>X</UNICODE></VSEOCLASS></asx:values></asx:abap></abapGit>
+            """);
+        File.WriteAllText(Path.Combine(src, "zcl_dag.clas.abap"), $"""
+            CLASS zcl_dag DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS copy IMPORTING it_in TYPE zt_dag{depth} EXPORTING et_out TYPE zt_dag{depth}.
+            ENDCLASS.
+
+            CLASS zcl_dag IMPLEMENTATION.
+              METHOD copy.
+                DATA lt_copy TYPE zt_dag{depth}.
+                CALL METHOD copy
+                  EXPORTING
+                    it_in  = it_in
+                  IMPORTING
+                    et_out = lt_copy.
+                et_out = lt_copy.
+              ENDMETHOD.
+            ENDCLASS.
+            """);
+
+        var index = IndexWithin(root, TimeSpan.FromSeconds(30));
+        await Assert.That(Occurrences(index, "zcl_dag.clas.abap")).IsGreaterThan(0);
+
+        static string Structure(string name, string fields) => $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0"><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values>
+            <DD02V><TABNAME>{name}</TABNAME><DDLANGUAGE>E</DDLANGUAGE><TABCLASS>INTTAB</TABCLASS><EXCLASS>4</EXCLASS></DD02V>
+            <DD03P_TABLE>{fields}</DD03P_TABLE>
+            </asx:values></asx:abap></abapGit>
+            """;
+
+        static string TableTypeOf(string name, string row) => $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <abapGit version="v1.0.0" serializer="LCL_OBJECT_TTYP" serializer_version="v1.0.0"><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values>
+            <DD40V><TYPENAME>{name}</TYPENAME><DDLANGUAGE>E</DDLANGUAGE><ROWTYPE>{row}</ROWTYPE><ROWKIND>S</ROWKIND><DATATYPE>STRU</DATATYPE><ACCESSMODE>T</ACCESSMODE><KEYDEF>D</KEYDEF><KEYKIND>N</KEYKIND></DD40V>
+            </asx:values></asx:abap></abapGit>
+            """;
+    }
+
+    [Test]
     public async Task ManyComponentsAreLinkedInLinearTime()
     {
         // a structure of 3000 components, each read and written once, and a table of it read with 3000 keys

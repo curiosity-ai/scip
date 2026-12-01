@@ -16,12 +16,18 @@ namespace ScipSharp.Indexer.Abap;
 /// <summary>Settings of one indexing run.</summary>
 /// <param name="Release">abaplint release name (e.g. <c>v740sp08</c>); null keeps the configured or default one.</param>
 /// <param name="ConfigPath">An <c>abaplint.json</c> to read; null looks for one in the project root.</param>
+/// <param name="Logger">Where diagnostics and trace output go; null writes them to stderr.</param>
+/// <param name="Trace">Log every phase, object and file of the run (see <see cref="AbapTrace"/>); implies a 10 second watchdog.</param>
+/// <param name="Watchdog">Report any step (phase, object, file, row) running longer than this; null for none.</param>
 public sealed record AbapIndexerSettings(
     string? Release = null,
     string? ConfigPath = null,
     string? PackageName = null,
     string PackageVersion = ".",
-    IReadOnlyList<string>? Arguments = null);
+    IReadOnlyList<string>? Arguments = null,
+    Microsoft.Extensions.Logging.ILogger? Logger = null,
+    bool Trace = false,
+    TimeSpan? Watchdog = null);
 
 /// <summary>
 /// Indexes a folder of ABAP sources in abapGit layout (<c>zcl_foo.clas.abap</c>, <c>zprog.prog.abap</c>,
@@ -80,18 +86,23 @@ internal sealed partial class AbapProjectIndexer
     /// <summary>Indexes the project: every document goes to <paramref name="onDocument"/>; returns the external symbols.</summary>
     public List<SymbolInformation> Run(Action<Document> onDocument, CancellationToken cancellationToken = default)
     {
+        using var trace = AbapTrace.Start(_settings.Logger ?? new ProgressLogger(_progress), _settings.Trace, _settings.Watchdog);
         var reg = LoadRegistry();
         var objects = reg.GetObjects().OrderBy(o => o.GetType(), StringComparer.Ordinal).ThenBy(o => o.GetName(), StringComparer.Ordinal).ToList();
 
         var results = new List<ISyntaxResult>();
+        AbapTrace.Phase("syntax check");
+        var objectIndex = 0;
         foreach (var o in objects)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            objectIndex++;
             if (o is not ABAPObject abap)
             {
                 continue;
             }
 
+            AbapTrace.Item($"{o.GetType()} {o.GetName()}", objectIndex, objects.Count);
             try
             {
                 var result = new SyntaxLogic(reg, abap).Run();
@@ -107,15 +118,31 @@ internal sealed partial class AbapProjectIndexer
             }
         }
 
+        AbapTrace.Phase("declare objects");
         DeclareObjects(objects);
+        AbapTrace.Phase("declare CDS");
         DeclareCds(reg, objects);
+        AbapTrace.Phase("collect scopes");
         var scopes = results.SelectMany(r => AllScopes(r.Spaghetti.GetTop(), [])).ToList();
+        AbapTrace.Phase("declare object-oriented");
         DeclareObjectOriented(objects, scopes);
+        AbapTrace.Phase("declare scopes");
         DeclareScopes(scopes);
+        AbapTrace.Phase("declare components");
         DeclareComponents();
+        AbapTrace.Phase("add relationships");
         AddRelationships();
+        AbapTrace.Phase("add references");
+        var scopeIndex = 0;
         foreach (var (node, _) in scopes)
         {
+            scopeIndex++;
+            if (AbapTrace.Verbose || (AbapTrace.Enabled && scopeIndex % 100 == 0))
+            {
+                var id = node.GetIdentifier();
+                AbapTrace.Item($"scope {id.Stype} {id.Sname} in {id.Filename}", scopeIndex, scopes.Count);
+            }
+
             foreach (var r in node.GetData().References)
             {
                 AddReference(r);
@@ -123,22 +150,31 @@ internal sealed partial class AbapProjectIndexer
             }
         }
 
+        AbapTrace.Phase("external method calls");
         ExternalMethodCalls();
+        AbapTrace.Phase("table contents");
         LoadTableContents(_contentFiles);
+        AbapTrace.Phase("reference CDS");
         ReferenceCds();
+        AbapTrace.Phase("declare RAP shapes");
         DeclareRapShapes();
+        AbapTrace.Phase("statement occurrences");
         foreach (var f in _files.Values.Where(f => f.Abap != null))
         {
+            AbapTrace.File(f.Path);
             StatementOccurrences(f);
         }
 
+        AbapTrace.Phase("implementation relationships");
         AddImplementationRelationships();
 
         // grouped once: picking each file's symbols out of all symbols made writing the documents quadratic
+        AbapTrace.Phase("write documents");
         var symbolsByFile = _symbolStates.Values.ToLookup(s => s.File, StringComparer.Ordinal);
         foreach (var f in _files.Values.OrderBy(f => f.Path, StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            AbapTrace.File(f.Path);
             var doc = f.Build(_symbolStates, symbolsByFile[f.Path], _external);
             if (doc.Occurrences.Count > 0 || doc.Symbols.Count > 0 || f.Abap != null)
             {
@@ -176,8 +212,10 @@ internal sealed partial class AbapProjectIndexer
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToList();
         _contentFiles.AddRange(paths.Where(IsTableContents));
+        AbapTrace.Phase($"read files ({paths.Count})");
         foreach (var path in paths.Where(IsSource))
         {
+            AbapTrace.File(path);
             var text = new UTF8Encoding(false, false).GetString(File.ReadAllBytes(Path.Combine(_root, path)));
             reg.AddFile(new MemoryFile(path, text));
             _files[path] = new FileState(path, text);
@@ -193,6 +231,7 @@ internal sealed partial class AbapProjectIndexer
                 _progress.File(file.GetFilename(), done++, total);
             }
         });
+        AbapTrace.Phase("attach parsed files");
         foreach (var o in reg.GetObjects())
         {
             foreach (var file in o.GetFiles())

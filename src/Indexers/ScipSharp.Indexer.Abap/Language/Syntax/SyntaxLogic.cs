@@ -219,6 +219,7 @@ public class SyntaxLogic
         this.TraverseObject();
 
         // the FORM definitions are now all traversed, ie. their parameters are typed
+        AbapTrace.Detail("deferred FORM typing");
         foreach (var d in this.deferred)
         {
             d();
@@ -280,6 +281,7 @@ public class SyntaxLogic
         foreach (var file in traversal)
         {
             this.currentFile = file;
+            AbapTrace.File(file.GetFilename());
             var structure = this.currentFile.GetStructure();
             if (structure == null)
             {
@@ -448,6 +450,7 @@ public class SyntaxLogic
     {
         var filename = this.currentFile.GetFilename();
         var s = node.Get();
+        AbapTrace.Row(node.GetStart().GetRow());
 
         this.UpdateSelectionEventScope(node);
 

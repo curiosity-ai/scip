@@ -4,7 +4,7 @@ A SCIP indexer for ABAP. It reads a folder of abapGit sources and needs no SAP s
 
 ```
 scip index abap --project-root <dir> --output index.scip [--release=v740sp08] [--config=abaplint.json]
-                [--project-name=<name>] [--project-version=<v>]
+                [--project-name=<name>] [--project-version=<v>] [--trace] [--watchdog=<seconds>]
 ```
 
 The folder holds abapGit files: `zcl_foo.clas.abap`, `zcl_foo.clas.locals_imp.abap`, `zif_bar.intf.abap`,
@@ -13,6 +13,16 @@ and the CDS and RAP sources: data definitions (`zi_travel.ddls.asddls`), metadat
 controls (`.dcls.asdcls`), behavior definitions (`.bdef.asbdef`), service definitions (`.srvd.srvdsrv`) and bindings
 (`.srvb.xml`).
 If the root has an `abaplint.json`, its syntax settings (release, error namespace, …) are used.
+
+### Tracing a slow or hanging run
+
+Tracing is off by default. `--watchdog=<seconds>` (or `SCIP_ABAP_WATCHDOG`) reports any step that runs longer than that,
+with the phase, object, file and source row it is on, again each time its run time doubles (`STILL` when it has not moved
+on to another row). `--trace` (or `SCIP_ABAP_TRACE=1`) also logs every phase, object and file, and watches with 10 seconds
+unless `--watchdog` says otherwise. Steps are logged at `Debug`, slow steps at `Warning`.
+
+Hosts embedding the indexer pass their own `ILogger` in `IndexerOptions.Logger` and turn tracing on with `--trace` /
+`--watchdog=<seconds>` among `IndexerOptions.Arguments`; all diagnostics then go to that logger instead of stderr.
 
 ## How it works
 
