@@ -43,6 +43,20 @@
 --           > ```sql
 --           > customer STRUCT<id INT64, name STRING>
 --           > ```
+--                  ^^ definition scip-sql . bigquery . my-project/sales/orders#customer.id.
+--                     kind Field
+--                     display_name id
+--                     documentation
+--                     > ```sql
+--                     > id INT64
+--                     > ```
+--                            ^^^^ definition scip-sql . bigquery . my-project/sales/orders#customer.name.
+--                                 kind Field
+--                                 display_name name
+--                                 documentation
+--                                 > ```sql
+--                                 > name STRING
+--                                 > ```
 --                                       ⌃ enclosing_range_end scip-sql . bigquery . my-project/sales/orders#customer.
 --  ⌄ enclosing_range_start scip-sql . bigquery . my-project/sales/orders#items.
     items ARRAY<STRUCT<sku STRING, qty INT64>>,
@@ -53,6 +67,20 @@
 --        > ```sql
 --        > items ARRAY<STRUCT<sku STRING, qty INT64>>
 --        > ```
+--                     ^^^ definition scip-sql . bigquery . my-project/sales/orders#items.sku.
+--                         kind Field
+--                         display_name sku
+--                         documentation
+--                         > ```sql
+--                         > sku STRING
+--                         > ```
+--                                 ^^^ definition scip-sql . bigquery . my-project/sales/orders#items.qty.
+--                                     kind Field
+--                                     display_name qty
+--                                     documentation
+--                                     > ```sql
+--                                     > qty INT64
+--                                     > ```
 --                                           ⌃ enclosing_range_end scip-sql . bigquery . my-project/sales/orders#items.
 --  ⌄ enclosing_range_start scip-sql . bigquery . my-project/sales/orders#ordered_at.
     ordered_at TIMESTAMP
@@ -93,6 +121,7 @@
 --                  > ```
 --                  relationship scip-sql . bigquery . my-project/sales/orders#order_id. reference
 --                   ^^^^ reference local 1
+--                        ^^^ reference scip-sql . bigquery . my-project/sales/orders#items.sku.
 --                        ^^^ definition scip-sql . bigquery . my-project/sales/order_lines#sku.
 --                            kind Field
 --                            display_name sku
@@ -100,7 +129,9 @@
 --                            > ```sql
 --                            > sku (column of my-project.sales.order_lines)
 --                            > ```
+--                            relationship scip-sql . bigquery . my-project/sales/orders#items.sku. reference
 --                             ^^^^ reference local 1
+--                                  ^^^ reference scip-sql . bigquery . my-project/sales/orders#items.qty.
 --                                  ^^^ definition scip-sql . bigquery . my-project/sales/order_lines#qty.
 --                                      kind Field
 --                                      display_name qty
@@ -108,6 +139,7 @@
 --                                      > ```sql
 --                                      > qty (column of my-project.sales.order_lines)
 --                                      > ```
+--                                      relationship scip-sql . bigquery . my-project/sales/orders#items.qty. reference
 --                                       ^^^ definition scip-sql . bigquery . my-project/sales/order_lines#pos.
 --                                           kind Field
 --                                           display_name pos

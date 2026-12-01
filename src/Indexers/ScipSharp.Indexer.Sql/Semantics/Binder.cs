@@ -145,6 +145,7 @@ internal sealed partial class Binder
         _defaultSchemaOption = defaultSchema;
         _final = catalogPass?._cat;
         _finalEver = catalogPass?._ever;
+        _finalTypes = catalogPass?._types;
         _emit = catalogPass is not null;
     }
 
@@ -165,6 +166,7 @@ internal sealed partial class Binder
         _lastBatch = -1;
         _lastSpan = -1;
         _package = null;
+        _localTypes.Clear();
         foreach (var s in script.Statements)
         {
             // T-SQL variables live for a batch, BigQuery script variables for the whole script, others per statement/block.
@@ -418,11 +420,15 @@ internal sealed partial class Binder
 
     private string Sym(DbObject parent, SymbolDescriptor leaf) => _names.Format([.. parent.Descriptors, leaf]);
 
-    /// <summary>Splits a qualified object name into (database, schema, name) identifiers.</summary>
-    private static (Ident? Db, Ident? Schema, Ident Name) Split(QName q)
+    /// <summary>
+    /// Splits a qualified object name into (database, schema, name) identifiers. BigQuery compares project, dataset and
+    /// (with <paramref name="relation"/>) table names case-sensitively, while columns stay case-insensitive: those keys
+    /// keep their spelling.
+    /// </summary>
+    private (Ident? Db, Ident? Schema, Ident Name) Split(QName q, bool relation = false)
     {
         var p = q.Parts;
-        var name = p[^1];
+        var name = relation ? ExactKey(p[^1]) : p[^1];
         if (p.Count == 1)
         {
             return (null, null, name);
@@ -430,10 +436,44 @@ internal sealed partial class Binder
 
         if (p.Count == 2)
         {
-            return (null, p[0], name);
+            return (null, ExactKey(p[0]), name);
         }
 
-        return (p[^3], p[^2], name);
+        return (ExactKey(p[^3]), ExactKey(p[^2]), name);
+    }
+
+    /// <summary>True where dataset and table names are case-sensitive although columns are not (BigQuery).</summary>
+    private bool CaseSensitiveObjects => _v == SqlDialect.BigQuery;
+
+    /// <summary>The identifier with a case-preserving key for a case-sensitive object name (BigQuery datasets and tables).</summary>
+    private Ident ExactKey(Ident id) => CaseSensitiveObjects && id.Key != id.Text && id.Token.Kind != TokenKind.Template ? id with { Key = id.Text } : id;
+
+    /// <summary>A source's qualifier key: table names qualify columns case-insensitively even where they are case-sensitive objects.</summary>
+    private string SourceKey(string key) => CaseSensitiveObjects ? _v.Normalize(key, quoted: false) : key;
+
+    /// <summary>
+    /// BigQuery: the project of a dataset created earlier as <c>`project.dataset`</c>, for objects named <c>dataset.t</c>
+    /// (when exactly one project has a dataset of that name).
+    /// </summary>
+    private string? InferDatabase(Ident? schema)
+    {
+        if (!CaseSensitiveObjects || schema is null || _db.Length > 0)
+        {
+            return null;
+        }
+
+        string? db = null;
+        foreach (var o in _cat.Candidates(ObjectKind.Schema, schema.Key))
+        {
+            if (o.Kind != ObjectKind.Schema || o.DbKey.Length == 0 || (db is not null && db != o.DbKey))
+            {
+                return null;
+            }
+
+            db = o.DbKey;
+        }
+
+        return db;
     }
 
     private IReadOnlyList<string> SearchPath => _searchPath;
@@ -485,7 +525,7 @@ internal sealed partial class Binder
 
     private DbObject? FindRelation(QName q, out (Ident? Db, Ident? Schema, Ident Name) parts)
     {
-        parts = Split(q);
+        parts = Split(q, relation: true);
         return Lookup(ObjectKind.Table, parts.Db?.Key, parts.Schema?.Key, parts.Name.Key);
     }
 
@@ -518,7 +558,7 @@ internal sealed partial class Binder
 
     private DbObject Unresolved((Ident? Db, Ident? Schema, Ident Name) parts)
     {
-        var db = parts.Db?.Key ?? _db;
+        var db = parts.Db?.Key ?? InferDatabase(parts.Schema) ?? _db;
         var schema = parts.Schema?.Key ?? _searchPath.FirstOrDefault(s => !s.StartsWith('$')) ?? _defaultSchema;
         var name = parts.Name.Key;
         var descriptors = (SymbolDescriptor[])[.. SchemaDescriptors(db, schema), SymbolNames.Type(name)];
@@ -712,19 +752,23 @@ internal sealed partial class Binder
     {
         if (e is null)
         {
+            _exprType = null;
             return null;
         }
 
         string? single = null;
+        FieldType? type = null;
         foreach (var item in e.Items)
         {
             var s = BindItem(item, scope);
             if (e.Items.Count == 1)
             {
                 single = s;
+                type = _itemType;
             }
         }
 
+        _exprType = type;
         return single;
     }
 
@@ -739,10 +783,30 @@ internal sealed partial class Binder
     private string? BindItem(ExprItem item, Scope scope)
     {
         EnsureStack();
+        _itemType = null;
         switch (item)
         {
             case NameRef n:
-                return ResolveName(n.Name, scope);
+                {
+                    var sym = ResolveName(n.Name, scope);
+                    _itemType = TypeOf(sym);
+                    return sym;
+                }
+
+            case FieldAccess fa:
+                {
+                    var sym = WalkPath(BindItem(fa.Target, scope), fa.Path, 0);
+                    _itemType = TypeOf(sym);
+                    return sym;
+                }
+
+            case StructLiteral sl:
+                {
+                    var type = BindStructLiteral(sl, scope);
+                    _itemType = type;
+                    return null;
+                }
+
             case StarRef s:
                 if (s.Qualifier is { } q)
                 {
@@ -752,12 +816,17 @@ internal sealed partial class Binder
                 return null;
             case FuncCall f:
                 BindCall(f, scope, returnRoutine: false);
+                _itemType = _callType;
                 return null;
             case SubqueryExpr sq:
                 BindQuery(sq.Query, new Scope(scope), definer: null);
                 return null;
             case VarRef v:
-                return ResolveVarRef(v);
+                {
+                    var sym = ResolveVarRef(v);
+                    _itemType = TypeOf(sym);
+                    return sym;
+                }
             case TypeRef t:
                 ResolveTypeRef(t.Name);
                 return null;
@@ -790,6 +859,8 @@ internal sealed partial class Binder
 
     private DbObject? BindCall(FuncCall f, Scope scope, bool returnRoutine)
     {
+        _callType = null;
+        _callFirstArg = null;
         if (BindCeCall(f, scope))
         {
             return null;
@@ -802,9 +873,14 @@ internal sealed partial class Binder
             ResolveStringObject(str, ObjectKind.Sequence);
         }
 
-        foreach (var a in f.Args)
+        FieldType? firstArg = null;
+        for (var i = 0; i < f.Args.Count; i++)
         {
-            BindExpr(a, scope);
+            BindExpr(f.Args[i], scope);
+            if (i == 0)
+            {
+                firstArg = _exprType;
+            }
         }
 
         foreach (var a in f.Extra)
@@ -812,6 +888,8 @@ internal sealed partial class Binder
             BindExpr(a, scope);
         }
 
+        _callFirstArg = firstArg;
+        _callType = routine is null ? CallType(f, firstArg) : null;
         return returnRoutine ? routine : null;
     }
 
@@ -894,10 +972,12 @@ internal sealed partial class Binder
                 Ref(v.Token, bind.Symbol, Kind.Variable);
                 if (v.Field is { } bf)
                 {
-                    var fsym = bind.Fields?.FirstOrDefault(c => c.Key == bf.Key)?.Symbol ?? (bind.Row is { } row ? ColumnSymbol(row, bf, synthesize: false) : null);
+                    var fsym = bind.Fields?.FirstOrDefault(c => c.Key == bf.Key)?.Symbol ?? (bind.Row is { } row ? ColumnSymbol(row, bf, synthesize: false) : null)
+                               ?? (bind.Fields is null && bind.Row is null ? FieldSymbol(bind.Symbol, bf.Key) : null);
                     if (fsym is not null)
                     {
                         Ref(bf.Token, fsym, Kind.Field, bf.Text);
+                        return fsym;
                     }
                 }
 
@@ -930,9 +1010,11 @@ internal sealed partial class Binder
         }
 
         Ref(v.Token, info.Symbol, Kind.Variable);
-        if (v.Field is { } field && info.Fields?.FirstOrDefault(c => c.Key == field.Key) is { Symbol: { } fs })
+        if (v.Field is { } field && (info.Fields?.FirstOrDefault(c => c.Key == field.Key)?.Symbol
+                                     ?? (info.Fields is null && info.Row is null ? FieldSymbol(info.Symbol, field.Key) : null)) is { } fs)
         {
             Ref(field.Token, fs, Kind.Field, field.Text);
+            return fs;
         }
 
         return info.Symbol;
@@ -1044,12 +1126,7 @@ internal sealed partial class Binder
         {
             EmitSourceQualifier(src, qual);
             var sym = EmitColumn(src, col);
-            if (parts.Count > 2 && sym is not null)
-            {
-                return null; // composite field access: col.field
-            }
-
-            return sym;
+            return parts.Count > 2 ? WalkPath(sym, parts, 2) : sym; // alias.col.field.sub
         }
 
         if (IsTriggerAlias(qual.Key) && TriggerTable() is { } table)
@@ -1057,7 +1134,7 @@ internal sealed partial class Binder
             if (ColumnSymbol(table, col, synthesize: true) is { } cs)
             {
                 Ref(col.Token, cs, Kind.Field, col.Text);
-                return cs;
+                return parts.Count > 2 ? WalkPath(cs, parts, 2) : cs;
             }
 
             return null;
@@ -1072,8 +1149,12 @@ internal sealed partial class Binder
             {
                 Ref(col.Token, field, Kind.Field, col.Text);
             }
+            else if (v.Fields is null && v.Row is null && TypeOf(v.Symbol) is not null)
+            {
+                return WalkPath(v.Symbol, parts, 1); // a STRUCT / composite-typed variable: v.a.b
+            }
 
-            return field;
+            return parts.Count > 2 ? WalkPath(field, parts, 2) : field;
         }
 
         // Routine parameter qualified by the routine name (PL/pgSQL fn.param).
@@ -1082,6 +1163,12 @@ internal sealed partial class Binder
             Ref(qual.Token, routine.Symbol, KindOf(routine), routine.Name);
             Ref(col.Token, pv.Symbol, Kind.Parameter, col.Text);
             return pv.Symbol;
+        }
+
+        // A column of a source in scope followed by fields: struct_col.a.b (BigQuery, Spark, Trino, ...).
+        if (ResolveColumnPath(parts, scope, out var pathSym))
+        {
+            return pathSym;
         }
 
         // Package variable: pkg.var
@@ -1116,6 +1203,30 @@ internal sealed partial class Binder
         }
 
         return null;
+    }
+
+    /// <summary><c>col.field...</c> where <c>col</c> is a known column of a source in scope (not a qualifier).</summary>
+    private bool ResolveColumnPath(IReadOnlyList<Ident> parts, Scope scope, out string? symbol)
+    {
+        symbol = null;
+        var id = parts[0];
+        for (var s = scope; s is not null; s = s.Parent)
+        {
+            foreach (var src in s.Sources)
+            {
+                if (src.Object is not { Unresolved: true } && SourceColumn(src, id, qualified: false) is { } sym
+                    && (TypeOf(sym) is not null || _v is SqlDialect.BigQuery or SqlDialect.Snowflake or SqlDialect.Databricks or SqlDialect.SparkSql
+                        or SqlDialect.Hive or SqlDialect.Trino or SqlDialect.ClickHouse or SqlDialect.DuckDb or SqlDialect.Redshift or SqlDialect.Flink))
+                {
+                    // Without a declared type, only where col.field is valid syntax for semi-structured values (SUPER, VARIANT, ...).
+                    Ref(id.Token, sym, Kind.Field, id.Text);
+                    symbol = WalkPath(sym, parts, 1);
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private string? EmitColumn(Source src, Ident col)

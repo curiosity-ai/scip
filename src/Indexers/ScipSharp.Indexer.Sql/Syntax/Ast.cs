@@ -132,6 +132,9 @@ public sealed class SelectItem(Expr expr, Ident? alias, StarRef? star)
 
     /// <summary>T-SQL <c>SELECT @v = expr</c> or <c>SELECT alias = expr</c>.</summary>
     public Token? AssignTarget { get; init; }
+
+    /// <summary>The alias names an element of the (array) expression: ClickHouse <c>ARRAY JOIN arr AS x</c>.</summary>
+    public bool Element { get; init; }
 }
 
 public sealed class SelectQuery : Query
@@ -330,6 +333,9 @@ public sealed class ColumnDef(Ident name) : Stmt
 
     public QName? TypeName { get; set; }
 
+    /// <summary>The structure of the declared type (STRUCT fields, array elements, a named type); null for scalar types.</summary>
+    public TypeSpec? Type { get; set; }
+
     public List<ConstraintDef> Constraints { get; } = [];
 
     public List<Expr> Exprs { get; } = [];
@@ -446,6 +452,9 @@ public sealed class CreateTypeStmt(QName name, ObjectKind kind) : Stmt
 
     public string BaseType { get; set; } = "";
 
+    /// <summary>The element type of a collection type (<c>AS TABLE OF obj</c>, <c>VARRAY(n) OF obj</c>).</summary>
+    public TypeSpec? ElementType { get; set; }
+
     public List<Expr> Exprs { get; } = [];
 }
 
@@ -458,6 +467,9 @@ public sealed class ParamDef(Ident? name, string typeText, string mode) : Stmt
     public string Mode { get; } = mode;
 
     public QName? TypeName { get; set; }
+
+    /// <summary>The structure of the declared type (STRUCT fields, array elements, a named type); null for scalar types.</summary>
+    public TypeSpec? Type { get; set; }
 
     public Expr? Default { get; set; }
 
@@ -472,6 +484,9 @@ public sealed class VarDecl(Ident name) : Stmt
     public string TypeText { get; set; } = "";
 
     public QName? TypeName { get; set; }
+
+    /// <summary>The structure of the declared type (STRUCT fields, array elements, a named type); null for scalar types.</summary>
+    public TypeSpec? Type { get; set; }
 
     public Expr? Default { get; set; }
 
@@ -550,6 +565,9 @@ public sealed class CreatePackageStmt(QName name, bool isBody) : Stmt
 
     /// <summary>A SAP HANA SQLScript <c>LIBRARY</c> (members are its public and private routines and variables).</summary>
     public bool IsLibrary { get; init; }
+
+    /// <summary>An Oracle <c>CREATE TYPE BODY</c>: the members are the object type's method implementations.</summary>
+    public bool IsTypeBody { get; init; }
 }
 
 public enum AlterKind
@@ -732,6 +750,9 @@ public sealed class CallStmt(QName name, List<Expr> args) : Stmt
 
     /// <summary>T-SQL named arguments (<c>@param = value</c>).</summary>
     public List<Token> NamedArgs { get; } = [];
+
+    /// <summary>T-SQL arguments that are a single string literal, in order (<c>sp_rename 'a.b', 'c', 'COLUMN'</c>).</summary>
+    public List<Token> Literals { get; } = [];
 }
 
 /// <summary><c>FOR r IN query LOOP</c> (PL/pgSQL, PL/SQL cursor FOR loops).</summary>

@@ -323,7 +323,7 @@ public sealed partial class SqlParser
                 break;
             }
 
-            s.Items.Add(new SelectItem(e, alias, null));
+            s.Items.Add(new SelectItem(e, alias, null) { Element = true });
             if (!AcceptOp(","))
             {
                 break;

@@ -53,10 +53,14 @@ scip lint index.scip
    names, in a flat AST:
    - DDL: `CREATE`, `ALTER`, `DROP` and `COMMENT ON` for schemas and databases, tables (columns, constraints,
      `INHERITS`, `LIKE`, `PARTITION OF`, CTAS), views and materialized views, indexes, sequences, types (enum,
-     composite, Oracle object/collection, T-SQL table/alias types), domains, functions and procedures, triggers, and
-     PL/SQL packages (spec and body).
+     composite, Oracle object/collection, T-SQL table/alias types), domains, functions and procedures, triggers
+     (including Oracle compound triggers), PL/SQL packages (spec and body) and Oracle `CREATE TYPE BODY`.
    - Rename statements: `ALTER TABLE ADD/DROP/RENAME/ALTER/MODIFY/CHANGE COLUMN`, `RENAME TABLE`,
-     `ALTER … RENAME TO`, `SET SCHEMA`, and `ALTER TYPE … ADD VALUE`.
+     `ALTER … RENAME TO`, `SET SCHEMA`, `ALTER TYPE … ADD VALUE`, and T-SQL `[EXEC] sp_rename 'a.b', 'c'[, 'COLUMN']`.
+   - Structured column types (`Syntax/SqlParser.Types.cs`): the fields of `STRUCT<a INT64, b STRUCT<…>>` (BigQuery),
+     `STRUCT<a: INT>` (Spark family), `ROW(a INT)` (Trino), `STRUCT(a INT)` (DuckDB), `Tuple(a Int32)` /
+     `Nested(a Int32)` (ClickHouse) and `OBJECT(a INT)` (Snowflake), the element of `ARRAY<T>`, `Array(T)`, `T[]` and
+     the value of `MAP<K, V>`, and named composite / object types.
    - DML: `SELECT` with joins, subqueries, CTEs (including `RECURSIVE` and data-modifying CTEs), set operations,
      windows, `LATERAL`/`APPLY`, `PIVOT`, `VALUES` and `TABLE t`. Also `INSERT`, `UPDATE`, `DELETE` and `MERGE` with
      `ON CONFLICT`, `ON DUPLICATE KEY`, `RETURNING` and `OUTPUT`, and the T-SQL/MySQL multi-table forms.
@@ -94,6 +98,7 @@ scip-sql . <package> <version> [<database>/]<schema>/<object>#<member>.
 | schema (MySQL databases are schemas) | namespace | `public/` |
 | table, view, materialized view, sequence, type, domain, dbt model | type | `public/orders#` |
 | column, view output column, composite-type attribute | term | `public/orders#customer_id.` |
+| field of a structured column type (array elements are transparent) | term below the column | `ds/orders#customer.address.city.`, `ds/orders#items.sku.` |
 | enum label | term | `public/mood#happy.` |
 | named constraint, index, trigger (owned by their table) | meta | `public/orders#orders_pkey:` |
 | function or procedure (overloads disambiguated by normalized `IN` parameter types in PostgreSQL, PL/SQL and ANSI) | method | ``public/area(`integer,integer`).`` |
@@ -105,6 +110,18 @@ scip-sql . <package> <version> [<database>/]<schema>/<object>#<member>.
   and keeps quoted names exact (also Greenplum, Materialize, Informix). Oracle, SAP HANA, Snowflake, Db2, Exasol and
   Firebird fold to upper case. ClickHouse and Flink compare exactly. The other dialects compare case-insensitively (also
   quoted names), so their keys are lower case. The definition's spelling is kept as `display_name`.
+- **Fields.** Fields declared inline in a column type are terms below the column (below the parameter for routine
+  parameters, locals for variables and struct literals). Fields of a named type are its attributes
+  (`public/address#city.`, `default/ADDR_T#CITY.`), reached through the column's type. Paths are resolved one part at a
+  time through aliases, CTEs, views, CTAS, `UNNEST(arr) AS x` / `FROM t, t.arr AS x` / `LATERAL VIEW explode(arr) t
+  AS x` / ClickHouse `ARRAY JOIN` (the alias names the element; a struct element's fields are also columns of the
+  source), subscripts (`arr[OFFSET(0)].a`), `(rec).field` and `%ROWTYPE`/record variables. A part that is not a
+  declared field stops the path without attributing anything, so semi-structured paths (Snowflake `v:a.b`, JSON
+  operators, BigQuery JSON, Redshift `SUPER`) resolve only the column. Unqualified `col.field` is resolved when `col`
+  has a declared structured type, or in the dialects where `col.field` navigates semi-structured values.
+- **BigQuery** compares project, dataset and table names case-sensitively (columns, aliases and CTE names stay
+  case-insensitive), so its symbols keep the spelling of those names. An object created as `dataset.t` is placed under
+  the project of an earlier `` CREATE SCHEMA `project.dataset` `` when exactly one project has such a dataset.
 - **Renames.** Rename-in-place keeps column identities: after `ALTER TABLE users RENAME TO accounts`,
   `accounts.email` still resolves to `users#email.`. The new table symbol has a `reference` relationship to the old
   one. A renamed column gets a new symbol, with a relationship to the old one.
@@ -308,15 +325,18 @@ include their quotes, as for the other dialects. Documents get the language `SQL
 
 ## Known gaps
 
-- **No expression typing.** Overload resolution goes by argument count only, and composite field access such as
-  `(rec).field` or `col.field` is not resolved.
+- **No expression typing.** Overload resolution goes by argument count only. Field types flow only through names,
+  aliases, struct literals (BigQuery `STRUCT(1 AS a)`, DuckDB `{'a': 1}`) and a few pass-through functions (`UNNEST`,
+  `explode`, `element_at`, `ARRAY_AGG`, `COALESCE`, `ANY_VALUE`, ...): the fields of other computed values (`CAST(x AS
+  ROW(…))`, `named_struct`, `struct_pack`, `OBJECT_CONSTRUCT`, typed `STRUCT<…>(…)` constructors, method calls on object
+  types) are not resolved. Unnamed tuple elements (`t.1`) and MAP keys are not resolved.
 - **Ambiguous unqualified columns** resolve to the first source in FROM order instead of being reported.
 - **Search paths are per file.** `SET search_path` and `USE` apply from that point to the end of the file; session
   state does not carry over between files.
 - **Dynamic SQL is not analysed:** `EXECUTE 'sql'`, `sp_executesql`, `EXECUTE IMMEDIATE`.
 - **Unsupported statements and object kinds:**
-  - T-SQL `sp_rename`, Oracle `CREATE TYPE BODY` and compound triggers. These are skipped. Synonyms to remote
-    objects (`@dblink`, linked servers) resolve only to an unresolved target.
+  - `sp_rename` of indexes, constraints and routines only references the table. Synonyms to remote objects
+    (`@dblink`, linked servers) resolve only to an unresolved target.
   - MySQL events, rules, policies and roles, and `GRANT` on routines. These produce no symbols.
 - **PL/SQL nested blocks** share one variable scope per routine, so shadowing inside inner `DECLARE` blocks is not
   modelled.
@@ -335,10 +355,9 @@ include their quotes, as for the other dialects. Documents get the language `SQL
   - Overloads are not disambiguated (HANA has no overloading) and `"lib":"member"` calls inside expressions are not
     resolved (only `CALL`).
 - **Newer dialects.**
-  - BigQuery compares table names case-insensitively, like columns (BigQuery itself is case-sensitive for table and
-    dataset names). Objects created as `dataset.t` are not placed under the project of a schema created earlier as
-    `` `project.dataset` `` (references still resolve to it).
-  - Semi-structured paths (`v:a.b`, `s.attrs.tags`), `STRUCT` fields and `MAP` keys are not resolved below the column.
+  - BigQuery routine names are compared case-insensitively.
+  - Semi-structured paths without a declared schema (`v:a.b`, `s.attrs.tags`, JSON operators) are not resolved below
+    the column.
   - Snowflake stages, file formats, warehouses, tasks, pipes, alerts, policies and tags, Databricks widgets and
     volumes, ClickHouse settings profiles, and Materialize sources, sinks and connections get no symbols; `CREATE
     TASK`/`PIPE` index only their statement. JavaScript/Python/Java/Scala bodies are opaque.
@@ -363,6 +382,10 @@ The tests are in `tests/ScipSharp.Indexer.Sql.Tests`:
   module with tables, a table type, a view, procedures, functions, synonyms, a sequence, an index, a constraint, a
   trigger, a role, grants, table data, a CDS file and a calculation view, plus an ad-hoc SQLScript file). To regenerate them, run
   `SCIP_UPDATE_SNAPSHOTS=1 dotnet test --project tests/ScipSharp.Indexer.Sql.Tests`.
+- **Fields and objects** (`FieldTests`, `RenameAndPlSqlObjectTests`): STRUCT / ROW / Tuple / Nested / OBJECT fields,
+  composite and object types, UNNEST / LATERAL VIEW / ARRAY JOIN, struct literals, semi-structured paths, BigQuery
+  case-sensitive names, `sp_rename`, `CREATE TYPE BODY`, compound triggers, and pathological inputs (3,000-deep STRUCT
+  nesting, 5,000-deep `ARRAY<…>`, 50,000-field structs, 20,000-part paths).
 - **Lint check:** every fixture must produce a lint-clean index.
 - **Robustness corpus:** about 1,080 files from the sqlfluff dialect fixtures (MIT) and the PostgreSQL regression
   tests (PostgreSQL Licence), plus about 165 HDI artefacts from SAP samples (`hana-opensap-cloud-2020` and a subset

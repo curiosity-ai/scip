@@ -29,6 +29,9 @@ public sealed partial class SqlParser
     /// <summary>Extra clause-level stop condition for <see cref="ParseExpr"/> (column constraints after DEFAULT).</summary>
     private Func<Token, bool>? _stop;
 
+    /// <summary>Declaration sections end at a compound trigger's timing point (<c>BEFORE STATEMENT IS</c>).</summary>
+    private bool _timingPoints;
+
     private SqlParser(string text, List<Token> tokens, SqlDialect dialect, bool procedural)
     {
         _text = text;
@@ -557,6 +560,8 @@ public sealed partial class SqlParser
                 return ParseDeclare();
             case "EXEC" or "EXECUTE" when !IsAt(1, "IMMEDIATE"):
                 return ParseExec();
+            case "SP_RENAME" when _d == SqlDialect.TSql && At(1).Kind is TokenKind.String or TokenKind.Variable:
+                return ParseExec(keyword: false); // a procedure call without EXEC (first statement of a batch)
             case "CALL":
                 return ParseCall();
             case "PERFORM":

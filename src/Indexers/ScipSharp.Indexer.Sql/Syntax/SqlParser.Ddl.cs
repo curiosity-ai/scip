@@ -165,8 +165,7 @@ public sealed partial class SqlParser
             case "SEQUENCE":
                 return ParseCreateSequence();
             case "TYPE" when IsAt(1, "BODY"):
-                SkipToStatementEnd();
-                return null;
+                return ParseCreateTypeBody();
             case "TYPE":
                 return ParseCreateType();
             case "DOMAIN":
@@ -422,7 +421,9 @@ public sealed partial class SqlParser
         else if (!StmtEnd && !IsOp(",") && !IsOp(")") && !IsColumnConstraintStart(Cur) && (Cur.IsName || Cur.Kind == TokenKind.Variable))
         {
             var items = new List<ExprItem>();
+            var typeStart = _p;
             col.TypeText = ParseType(items, IsColumnConstraintStart);
+            col.Type = ScanTypeSpec(typeStart, _p);
             col.TypeName = items.OfType<TypeRef>().FirstOrDefault()?.Name;
         }
 
@@ -898,8 +899,10 @@ public sealed partial class SqlParser
                 if (Accept("OF"))
                 {
                     var items = new List<ExprItem>();
+                    var ofStart = _p;
                     ty.BaseType = TextOf(start, _p) + " " + ParseType(items);
                     ty.Exprs.Add(new Expr(items));
+                    ty.ElementType = ScanTypeSpec(ofStart, _p);
                 }
             }
         }
@@ -1075,6 +1078,13 @@ public sealed partial class SqlParser
             {
                 _p++;
                 ParseReturns(r);
+                continue;
+            }
+
+            if (u == "RETURN" && _d == SqlDialect.PlSql && IsAt(1, "SELF") && IsAt(2, "AS") && IsAt(3, "RESULT"))
+            {
+                _p += 4; // object type constructor
+                r.ReturnsText = "SELF AS RESULT";
                 continue;
             }
 
@@ -1294,6 +1304,7 @@ public sealed partial class SqlParser
         Accept("AS");
         var items = new List<ExprItem>();
         List<ColumnDef>? tableColumns = null;
+        TypeSpec? spec = null;
         string typeText;
         if (_d == SqlDialect.Hana && Is("TABLE") && At(1).IsOp("("))
         {
@@ -1305,10 +1316,12 @@ public sealed partial class SqlParser
         }
         else
         {
+            var typeStart = _p;
             typeText = ParseType(items, t => t.Is("DEFAULT"));
+            spec = ScanTypeSpec(typeStart, _p);
         }
 
-        var p = new ParamDef(name, typeText, mode) { TypeName = items.OfType<TypeRef>().FirstOrDefault()?.Name };
+        var p = new ParamDef(name, typeText, mode) { TypeName = items.OfType<TypeRef>().FirstOrDefault()?.Name, Type = spec };
         if (tableColumns is not null)
         {
             p.TableColumns.AddRange(tableColumns);
@@ -1326,7 +1339,7 @@ public sealed partial class SqlParser
 
         if (Cur.IsWord && Cur.Upper is "OUT" or "OUTPUT" or "READONLY")
         {
-            p = new ParamDef(name, typeText, Cur.Upper == "READONLY" ? mode : "OUT") { TypeName = p.TypeName, Default = p.Default };
+            p = new ParamDef(name, typeText, Cur.Upper == "READONLY" ? mode : "OUT") { TypeName = p.TypeName, Type = p.Type, Default = p.Default };
             _p++;
         }
 
@@ -1430,7 +1443,8 @@ public sealed partial class SqlParser
         while (!StmtEnd)
         {
             var u = Cur.IsWord ? Cur.Upper : "";
-            if (u is "BEFORE" or "AFTER" || (u == "FOR" && _d == SqlDialect.TSql && tr.Table is not null))
+            if (u is "BEFORE" or "AFTER" || (u == "FOR" && _d == SqlDialect.TSql && tr.Table is not null)
+                || (u == "FOR" && _d == SqlDialect.PlSql && tr.Table is null && At(1).Upper is "INSERT" or "UPDATE" or "DELETE"))
             {
                 _p++;
                 expectEvent = true;
@@ -1537,6 +1551,14 @@ public sealed partial class SqlParser
                 continue;
             }
 
+            if (u == "COMPOUND" && IsAt(1, "TRIGGER") && _d == SqlDialect.PlSql)
+            {
+                _p += 2;
+                tr.Body = ParseCompoundTriggerBody();
+                SkipToStatementEnd();
+                break;
+            }
+
             if (u == "COMPOUND")
             {
                 SkipToStatementEnd();
@@ -1566,6 +1588,76 @@ public sealed partial class SqlParser
         }
 
         return tr;
+    }
+
+    /// <summary>Oracle <c>CREATE TYPE BODY t AS MEMBER FUNCTION … END;</c>: the method implementations.</summary>
+    private CreatePackageStmt? ParseCreateTypeBody()
+    {
+        _p += 2; // TYPE BODY
+        if (ParseQName(allowReserved: true) is not { } name)
+        {
+            SkipToStatementEnd();
+            return null;
+        }
+
+        var body = new CreatePackageStmt(name, isBody: true) { IsTypeBody = true };
+        while (!StmtEnd && !Is("IS") && !Is("AS"))
+        {
+            SkipBalanced();
+        }
+
+        if (Accept("IS") || Accept("AS"))
+        {
+            body.Members.AddRange(ParsePlSqlBlockAfterIs());
+        }
+
+        SkipToStatementEnd();
+        return body;
+    }
+
+    /// <summary>
+    /// Oracle compound trigger (after <c>COMPOUND TRIGGER</c>): shared declarations, then timing-point sections
+    /// (<c>BEFORE STATEMENT IS BEGIN … END BEFORE STATEMENT;</c>), up to the final <c>END</c>.
+    /// </summary>
+    private List<Stmt> ParseCompoundTriggerBody()
+    {
+        var body = new List<Stmt>();
+        var start = _p;
+        _timingPoints = true;
+        try
+        {
+            body.Add(Finish(ParseDeclSection(), start));
+        }
+        finally
+        {
+            _timingPoints = false;
+        }
+
+        while (!AtEnd && Cur.IsWord && Cur.Upper is "BEFORE" or "AFTER" or "INSTEAD")
+        {
+            while (!AtEnd && !Is("IS") && !Cur.IsSemi)
+            {
+                _p++;
+            }
+
+            if (!Accept("IS"))
+            {
+                break;
+            }
+
+            body.AddRange(ParsePlSqlBlockAfterIs());
+            while (!AtEnd && !Cur.IsSemi && Cur.Kind is not (TokenKind.BatchSeparator or TokenKind.EndOfFile))
+            {
+                _p++; // END BEFORE STATEMENT ;
+            }
+
+            if (Cur.IsSemi)
+            {
+                _p++;
+            }
+        }
+
+        return body;
     }
 
     private CreatePackageStmt? ParseCreatePackage()
@@ -1610,6 +1702,26 @@ public sealed partial class SqlParser
             if (Cur.Kind is TokenKind.BatchSeparator or TokenKind.EndOfFile || Is("BEGIN") || Is("END"))
             {
                 break;
+            }
+
+            if (_timingPoints && Cur.IsWord && Cur.Upper is "BEFORE" or "AFTER" or "INSTEAD")
+            {
+                break; // compound trigger timing point
+            }
+
+            if (_d == SqlDialect.PlSql && IsMethodModifier(Cur))
+            {
+                // Object type methods: MEMBER / STATIC / CONSTRUCTOR / MAP MEMBER / OVERRIDING ... FUNCTION
+                var k = 0;
+                while (IsMethodModifier(At(k)))
+                {
+                    k++;
+                }
+
+                if (At(k).Is("FUNCTION") || At(k).Is("PROCEDURE"))
+                {
+                    _p += k;
+                }
             }
 
             var start = _p;
@@ -1683,6 +1795,9 @@ public sealed partial class SqlParser
 
         return decl;
     }
+
+    private static bool IsMethodModifier(Token t) =>
+        t.IsWord && t.Upper is "MEMBER" or "STATIC" or "CONSTRUCTOR" or "MAP" or "ORDER" or "OVERRIDING" or "FINAL" or "INSTANTIABLE" or "NOT";
 
     private void SkipToSemi()
     {
@@ -1763,6 +1878,7 @@ public sealed partial class SqlParser
                 _p = start;
                 ParseType(items, t => t.Is("DEFAULT") || t.Is("NOT") || t.Is("COLLATE"));
                 v.TypeName = items.OfType<TypeRef>().FirstOrDefault()?.Name;
+                v.Type = ScanTypeSpec(start, _p);
             }
         }
 

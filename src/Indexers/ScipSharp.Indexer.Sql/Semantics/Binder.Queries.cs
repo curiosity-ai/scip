@@ -132,6 +132,7 @@ internal sealed partial class Binder
                 for (var i = 0; i < declared.Count && i < shape.Columns.Count; i++)
                 {
                     declared[i] = new OutCol(declared[i].Key, declared[i].Name, declared[i].Symbol) { Source = shape.Columns[i].Symbol };
+                    CopyType(declared[i].Symbol, shape.Columns[i].Symbol);
                 }
             }
 
@@ -154,7 +155,9 @@ internal sealed partial class Binder
             var id = names[i];
             var local = NewLocal();
             Def(id.Token, local, Kind.Variable, id.Text, [Code("column alias " + id.Text)]);
-            result.Add(new OutCol(id.Key, id.Text, local) { Source = baseCols is not null && i < baseCols.Count ? baseCols[i].Symbol : null });
+            var source = baseCols is not null && i < baseCols.Count ? baseCols[i].Symbol : null;
+            CopyType(local, source);
+            result.Add(new OutCol(id.Key, id.Text, local) { Source = source });
         }
 
         return result;
@@ -205,6 +208,7 @@ internal sealed partial class Binder
             }
 
             var sym = BindExpr(item.Expr, scope);
+            var type = item.Element ? ElementOf(_exprType) : _exprType;
             if (item.AssignTarget is { Kind: TokenKind.Variable } target)
             {
                 ResolveVarRef(new VarRef(target, null));
@@ -214,6 +218,7 @@ internal sealed partial class Binder
             if (item.Alias is { } alias)
             {
                 var aliasSym = definer(alias, sym);
+                SetType(aliasSym, type);
                 var oc = new OutCol(alias.Key, alias.Text, aliasSym) { Source = sym, Aliased = true, At = alias.Token };
                 cols.Add(oc);
                 scope.SelectAliases.Add(oc);
@@ -221,6 +226,10 @@ internal sealed partial class Binder
             else if (item.Expr.Items is [NameRef nr])
             {
                 cols.Add(new OutCol(nr.Name.Last.Key, nr.Name.Last.Text, sym) { Source = sym, At = nr.Name.Last.Token });
+            }
+            else if (item.Expr.Items is [FieldAccess fa])
+            {
+                cols.Add(new OutCol(fa.Path[^1].Key, fa.Path[^1].Text, sym) { Source = sym, At = fa.Path[^1].Token });
             }
             else if (item.Expr.Items is [VarRef vr] && vr.Field is { } field)
             {
@@ -372,13 +381,17 @@ internal sealed partial class Binder
                         && FindRelation(name) is null)
                     {
                         // Redshift PartiQL / BigQuery: FROM t AS s, s.items AS i navigates (unnests) a column of an earlier source.
-                        ResolveName(name, scope);
+                        var navigated = ResolveName(name, scope);
                         var navAlias = DefineAlias(r, name.ToString());
+                        var element = ElementOf(TypeOf(navigated));
+                        SetType(navAlias, element);
+                        List<OutCol> navCols = r.Alias is { } na ? [new OutCol(na.Key, na.Text, navAlias)] : [];
+                        navCols.AddRange(ElementFields(element) ?? []);
                         scope.Sources.Add(new Source
                         {
                             Key = r.Alias?.Key ?? key,
                             AliasSymbol = navAlias,
-                            Columns = r.Alias is { } na ? [new OutCol(na.Key, na.Text, navAlias)] : [],
+                            Columns = navCols,
                         });
                         _ = outer;
                         break;
@@ -397,9 +410,9 @@ internal sealed partial class Binder
                     var aliasCols = r.ColumnAliases is { } cas ? DefineColumnAliases(cas, ColumnsOf(obj)) : null;
                     scope.Sources.Add(new Source
                     {
-                        Key = r.Alias?.Key ?? obj.NameKey,
-                        TableKey = obj.NameKey,
-                        SchemaKey = obj.SchemaKey,
+                        Key = r.Alias?.Key ?? SourceKey(obj.NameKey),
+                        TableKey = SourceKey(obj.NameKey),
+                        SchemaKey = SourceKey(obj.SchemaKey),
                         AliasSymbol = aliasSym,
                         Object = obj,
                         Columns = aliasCols,
@@ -435,7 +448,7 @@ internal sealed partial class Binder
                         cols = [.. rc.Select(c => new OutCol(c.Key, c.Name, c.Symbol) { Source = c.Symbol })];
                         opaque = false;
                     }
-                    else if (routine is null && UnnestColumns(f.Call, r, aliasSym) is { } unnested)
+                    else if (routine is null && UnnestColumns(f.Call, r, aliasSym, _callFirstArg) is { } unnested)
                     {
                         cols = unnested;
                         opaque = false;
@@ -483,12 +496,27 @@ internal sealed partial class Binder
     /// </summary>
     private static readonly string[] FlattenColumns = ["SEQ", "KEY", "PATH", "INDEX", "VALUE", "THIS"];
 
-    private List<OutCol>? UnnestColumns(FuncCall call, TableRef r, string? aliasSym)
+    private List<OutCol>? UnnestColumns(FuncCall call, TableRef r, string? aliasSym, FieldType? argType)
     {
         var name = call.Name.Last.Text.ToUpperInvariant();
         if (name == "TABLE" && call.Args is [{ Items: [FuncCall inner] }])
         {
             name = inner.Name.Last.Text.ToUpperInvariant();
+        }
+
+        if (IsUnnestFunction(call) && ElementOf(argType) is { } element && ElementFields(element) is { } fields)
+        {
+            // UNNEST(array of STRUCT / composite): the element's fields are columns. BigQuery / Trino / DuckDB / Spark also
+            // name the element itself by the alias (x.a); PostgreSQL's alias names the row (a table alias).
+            SetType(aliasSym, element);
+            if (r.ColumnAliases is not null)
+            {
+                return fields; // Trino UNNEST(rows) AS u(a, b): positional names for the fields
+            }
+
+            List<OutCol> cols = r.Alias is { } a && _d != SqlDialect.Postgres ? [new OutCol(a.Key, a.Text, aliasSym)] : [];
+            cols.AddRange(fields);
+            return cols;
         }
 
         switch (name)

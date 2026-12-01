@@ -137,9 +137,18 @@ internal sealed partial class Binder
             }
         }
 
+        FieldType? defaultType = null;
         if (v.Default is { } def)
         {
             BindExpr(def, new Scope(null));
+            defaultType = _exprType;
+        }
+
+        if (info.Fields is null && info.Row is null)
+        {
+            // STRUCT / ROW / array variables (BigQuery DECLARE x STRUCT<a INT64>, DECLARE x DEFAULT STRUCT(1 AS a)): fields are
+            // locals (terms of package members).
+            SetType(sym, BuildType(v.Type, member is not null ? [.. member.Descriptors] : null) ?? defaultType);
         }
 
         if (!packageMember)

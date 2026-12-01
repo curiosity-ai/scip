@@ -229,20 +229,22 @@ internal sealed partial class Binder
     {
         var kind = cs.IsDatabase ? ObjectKind.Database : ObjectKind.Schema;
         var db = _db;
-        if (cs.Database is { } database)
+        var name = ExactKey(cs.Name);
+        if (cs.Database is { } dbName)
         {
+            var database = ExactKey(dbName);
             db = database.Key;
             var dbObj = Lookup(ObjectKind.Database, null, null, database.Key);
             Ref(database.Token, dbObj?.Symbol ?? Sym([SymbolNames.Namespace(database.Key)]), Kind.Namespace, database.Text);
         }
 
-        var descriptors = cs.IsDatabase ? [SymbolNames.Namespace(cs.Name.Key)] : SchemaDescriptors(db, cs.Name.Key);
-        var obj = new DbObject(kind, cs.IsDatabase ? "" : db, cs.IsDatabase ? "" : cs.Name.Key, cs.Name.Key, cs.Name.Text, descriptors, Sym(descriptors));
+        var descriptors = cs.IsDatabase ? [SymbolNames.Namespace(name.Key)] : SchemaDescriptors(db, name.Key);
+        var obj = new DbObject(kind, cs.IsDatabase ? "" : db, cs.IsDatabase ? "" : name.Key, name.Key, name.Text, descriptors, Sym(descriptors));
         _cat.Add(obj);
         _ever.Add(obj);
-        Def(cs.Name.Token, obj.Symbol, Kind.Namespace, cs.Name.Text, StmtDocs((cs.IsDatabase ? "DATABASE " : "SCHEMA ") + cs.Name.Text), Range(_stmt));
+        Def(name.Token, obj.Symbol, Kind.Namespace, name.Text, StmtDocs((cs.IsDatabase ? "DATABASE " : "SCHEMA ") + name.Text), Range(_stmt));
         var saved = _searchPath;
-        _searchPath = [cs.Name.Key, .. saved];
+        _searchPath = [name.Key, .. saved];
         BindStatements(cs.Elements);
         _searchPath = saved;
     }
@@ -298,8 +300,8 @@ internal sealed partial class Binder
 
     private DbObject CreateRelation(QName name, ObjectKind kind, string what, string? comment = null)
     {
-        var (dbId, schemaId, nameId) = Split(name);
-        var db = dbId is not null && _d != SqlDialect.MySql ? dbId.Key : _db;
+        var (dbId, schemaId, nameId) = Split(name, relation: true);
+        var db = dbId is not null && _d != SqlDialect.MySql ? dbId.Key : InferDatabase(schemaId) ?? _db;
         var schema = schemaId?.Key ?? CurrentSchema;
         var descriptors = (SymbolDescriptor[])[.. SchemaDescriptors(db, schema), SymbolNames.Type(nameId.Key)];
         var obj = new DbObject(kind, db, schema, nameId.Key, nameId.Text, descriptors, Sym(descriptors));
@@ -384,6 +386,8 @@ internal sealed partial class Binder
             ResolveRelationRef(tn, Kind.Type);
             Relate(sym, type.Symbol, typeDefinition: true);
         }
+
+        DefineColumnType(obj, col.Name, sym, col.Type);
 
         foreach (var cons in col.Constraints)
         {
@@ -493,6 +497,7 @@ internal sealed partial class Binder
                 if (i < shape.Columns.Count && (shape.Columns[i].Source ?? shape.Columns[i].Symbol) is { } source)
                 {
                     Relate(sym, source, reference: true);
+                    CopyType(sym, shape.Columns[i].Symbol);
                 }
             }
 
@@ -549,6 +554,8 @@ internal sealed partial class Binder
             {
                 Relate(sym, source, reference: true);
             }
+
+            CopyType(sym, col.Symbol);
         }
 
         obj.Opaque |= shape.Opaque;
@@ -623,6 +630,12 @@ internal sealed partial class Binder
         }
 
         BindExprs(ty.Exprs, new Scope(null));
+        if (ty.ElementType is { } element)
+        {
+            // Oracle / Db2 collection types (AS TABLE OF obj, VARRAY(n) OF obj): elements of a named object type.
+            SetType(obj.Symbol, BuildType(element, [.. obj.Descriptors]) is { } et ? new FieldType { Element = et } : null);
+        }
+
         if (!ty.IsEnum && ty.Attributes.Count == 0)
         {
             obj.Opaque = true;
@@ -787,6 +800,12 @@ internal sealed partial class Binder
                 BindAnchoredType(tn, p.TypeText, vi);
             }
 
+            if (vi.Fields is null && vi.Row is null && p.Type is { } ptype)
+            {
+                // STRUCT / ROW parameter: fields below the parameter (locals for local routines).
+                SetType(psym, BuildType(ptype, isLocal ? null : [.. obj.Descriptors, SymbolNames.Parameter(pn.Key.TrimStart('@'))]));
+            }
+
             ctx.Vars[pn.Key] = vi;
             ctx.Positional.Add(vi);
             if (p.Default is { } def)
@@ -906,7 +925,7 @@ internal sealed partial class Binder
         else
         {
             var q = parts[^2];
-            var qSchema = parts.Count >= 3 ? parts[^3].Key : null;
+            var qSchema = parts.Count >= 3 ? ExactKey(parts[^3]).Key : null;
             pkg = Lookup(ObjectKind.Package, null, qSchema, q.Key);
             if (pkg is not null)
             {
@@ -916,7 +935,7 @@ internal sealed partial class Binder
             if (found is null)
             {
                 pkg = null;
-                found = Find(parts.Count >= 3 ? parts[^3].Key : null, q.Key, null);
+                found = Find(parts.Count >= 3 ? ExactKey(parts[^3]).Key : null, ExactKey(q).Key, null);
             }
         }
 
@@ -941,6 +960,11 @@ internal sealed partial class Binder
     private void BindCallStmt(CallStmt call)
     {
         var routine = ResolveRoutineRef(call.Name, -1);
+        if (routine is null && _d == SqlDialect.TSql && BindSpRename(call))
+        {
+            return;
+        }
+
         foreach (var named in call.NamedArgs)
         {
             var k = named.Kind == TokenKind.QuotedIdent ? _v.Normalize(named.Value, quoted: true) : _v.Normalize(named.Text, quoted: false);
@@ -951,6 +975,119 @@ internal sealed partial class Binder
         }
 
         BindExprs(call.Args, new Scope(null));
+    }
+
+    /// <summary>
+    /// T-SQL <c>EXEC sp_rename 'schema.table', 'new'</c> and <c>sp_rename 'table.col', 'new', 'COLUMN'</c>: a rename
+    /// like <c>ALTER TABLE … RENAME</c> (the names inside the strings get occurrences).
+    /// </summary>
+    private bool BindSpRename(CallStmt call)
+    {
+        if (!call.Name.Last.Token.Is("SP_RENAME") || call.Literals.Count < 2 || StringNameParts(call.Literals[0]) is not { } from
+            || StringNameParts(call.Literals[1]) is not [var to])
+        {
+            return false;
+        }
+
+        var type = call.Literals.Count > 2 ? call.Literals[2].Value.Trim().ToUpperInvariant() : "OBJECT";
+        switch (type)
+        {
+            case "COLUMN" when from.Count >= 2:
+                {
+                    var table = ResolveRelationRef(new QName(from[..^1]));
+                    var oldSym = EmitColumn(TableSource(table), from[^1]);
+                    if (table.Unresolved || table.Kind is not (ObjectKind.Table or ObjectKind.View or ObjectKind.MaterializedView))
+                    {
+                        return true;
+                    }
+
+                    var sym = Sym(table, SymbolNames.Term(to.Key));
+                    table.Columns.RemoveAll(c => c.Key == from[^1].Key);
+                    table.AddColumn(new ColumnInfo(to.Key, to.Text, sym));
+                    Def(to.Token, sym, Kind.Field, to.Text, [Code(StmtText(_stmt)), "Renamed from " + from[^1].Text + "."], Range(_stmt));
+                    if (oldSym is not null)
+                    {
+                        Relate(sym, oldSym, reference: true);
+                        CopyType(sym, oldSym);
+                    }
+
+                    return true;
+                }
+
+            case "OBJECT" or "":
+                {
+                    var name = new QName(from);
+                    if (FindRelation(name) is not { } rel || rel.Kind is not (ObjectKind.Table or ObjectKind.View or ObjectKind.MaterializedView or ObjectKind.Synonym))
+                    {
+                        return true; // constraints and routines are not modelled here
+                    }
+
+                    ResolveRelationRef(name);
+                    RenameRelation(rel, new QName([to]));
+                    return true;
+                }
+
+            case "INDEX" when from.Count >= 2:
+                ResolveRelationRef(new QName(from[..^1]));
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    /// <summary>The dotted name inside a string literal (<c>'dbo.t'</c>, <c>N'[dbo].[t].[c]'</c>), with tokens at the name parts.</summary>
+    private List<Ident>? StringNameParts(Token str)
+    {
+        var content = str.Value;
+        var start = str.End - 1 - content.Length;
+        var text = _script.Source.Text;
+        if (content.Length == 0 || start < str.Start || string.CompareOrdinal(text, start, content, 0, content.Length) != 0)
+        {
+            return null;
+        }
+
+        var parts = new List<Ident>();
+        var i = 0;
+        while (i <= content.Length)
+        {
+            var pieceStart = i;
+            var quoted = i < content.Length && content[i] is '[' or '"';
+            if (quoted)
+            {
+                var close = content.IndexOf(content[i] == '[' ? ']' : '"', i + 1);
+                if (close < 0)
+                {
+                    return null;
+                }
+
+                i = close + 1;
+            }
+            else
+            {
+                while (i < content.Length && content[i] != '.')
+                {
+                    i++;
+                }
+            }
+
+            var piece = content[pieceStart..i];
+            var name = quoted ? piece[1..^1] : piece.Trim();
+            if (name.Length == 0 || (!quoted && name.Any(ch => char.IsWhiteSpace(ch) || ch is '(' or ')' or '\'')))
+            {
+                return null;
+            }
+
+            var tok = new Token(quoted ? TokenKind.QuotedIdent : TokenKind.Word, start + pieceStart, start + i, piece, name);
+            parts.Add(new Ident(tok, name, _v.Normalize(name, quoted), quoted));
+            if (i < content.Length && content[i] != '.')
+            {
+                return null;
+            }
+
+            i++;
+        }
+
+        return parts.Count is > 0 and <= 4 ? parts : null;
     }
 
     // ------------------------------------------------------------ triggers & packages
@@ -997,6 +1134,12 @@ internal sealed partial class Binder
 
     private void BindCreatePackage(CreatePackageStmt p)
     {
+        if (p.IsTypeBody)
+        {
+            BindTypeBody(p);
+            return;
+        }
+
         var (dbId, schemaId, nameId) = Split(p.Name);
         var db = dbId?.Key ?? _db;
         var schema = schemaId?.Key ?? CurrentSchema;
@@ -1010,6 +1153,54 @@ internal sealed partial class Binder
         var savedCtx = _ctx;
         _package = obj;
         _ctx = new RoutineContext(_ctx);
+        var saved = _stmt;
+        foreach (var m in p.Members)
+        {
+            _stmt = m;
+            if (m is DeclareStmt d)
+            {
+                BindDeclare(d, packageLevel: true);
+            }
+            else
+            {
+                BindStmt(m);
+            }
+        }
+
+        _stmt = saved;
+        _ctx = savedCtx;
+        _package = savedPkg;
+    }
+
+    /// <summary>
+    /// Oracle <c>CREATE TYPE BODY</c>: methods are members of the object type (<c>schema/t#m().</c>); inside them
+    /// <c>SELF</c> and the bare attribute names refer to the type's attributes.
+    /// </summary>
+    private void BindTypeBody(CreatePackageStmt p)
+    {
+        var type = FindRelation(p.Name) is { Kind: ObjectKind.Type } t ? t : null;
+        var owner = type ?? ResolveRelationRef(p.Name, Kind.Type);
+        if (type is not null)
+        {
+            ResolveRelationRef(p.Name, Kind.Type);
+        }
+
+        var savedPkg = _package;
+        var savedCtx = _ctx;
+        _package = owner;
+        _ctx = new RoutineContext(_ctx);
+        if (type is not null)
+        {
+            _ctx.Vars["SELF"] = new VarInfo(type.Symbol) { Row = type };
+            foreach (var c in ColumnsOf(type))
+            {
+                if (c.Symbol is { } cs)
+                {
+                    _ctx.Vars.TryAdd(c.Key, new VarInfo(cs));
+                }
+            }
+        }
+
         var saved = _stmt;
         foreach (var m in p.Members)
         {
@@ -1059,6 +1250,7 @@ internal sealed partial class Binder
                         if (oldSym is not null)
                         {
                             Relate(sym, oldSym, reference: true);
+                            CopyType(sym, oldSym);
                         }
 
                         if (a.Column?.TypeName is { } tn)
@@ -1138,7 +1330,7 @@ internal sealed partial class Binder
 
     private void RenameRelation(DbObject obj, QName to, bool emitDefinition = true)
     {
-        var (dbId, schemaId, nameId) = Split(to);
+        var (dbId, schemaId, nameId) = Split(to, relation: true);
         var db = dbId?.Key ?? obj.DbKey;
         var schema = schemaId?.Key ?? obj.SchemaKey;
         var descriptors = (SymbolDescriptor[])[.. SchemaDescriptors(db, schema), SymbolNames.Type(nameId.Key)];
