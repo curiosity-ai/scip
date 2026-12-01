@@ -49,9 +49,11 @@ public sealed class Packages
 {
     private readonly Dictionary<string, ScipSymbol> _cache = new(StringComparer.Ordinal);
     private readonly string _projectRoot;
+    private readonly Action<string>? _warn;
 
-    public Packages(string projectRoot)
+    public Packages(string projectRoot, Action<string>? warn = null)
     {
+        _warn = warn;
         var absolute = Path.GetFullPath(projectRoot);
         if (File.Exists(absolute)) { absolute = Path.GetDirectoryName(absolute)!; }
         _projectRoot = absolute.Replace('\\', '/').TrimEnd('/');
@@ -88,7 +90,7 @@ public sealed class Packages
         }
         catch (JsonException)
         {
-            Console.Error.WriteLine($"error parsing {packageJsonPath}");
+            _warn?.Invoke($"error parsing {packageJsonPath}");
             return Cache(directory, ScipSymbol.AnonymousPackage());
         }
 

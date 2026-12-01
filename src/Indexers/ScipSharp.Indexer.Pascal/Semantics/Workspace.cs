@@ -1,6 +1,7 @@
 using System.Text;
 using ScipSharp.Indexer.Pascal.Project;
 using ScipSharp.Indexer.Pascal.Syntax;
+using ScipSharp.Indexing;
 using ScipKind = ScipSharp.SymbolInformation.Types.Kind;
 
 namespace ScipSharp.Indexer.Pascal.Semantics;
@@ -39,6 +40,9 @@ internal sealed class Workspace
 
     private readonly PascalOptions _options;
     private readonly Action<string>? _warn;
+    private readonly IIndexingProgress _progress;
+    private int _started;
+    private int _projectUnitCount = -1;
     private readonly Dictionary<string, CompileUnit> _builtins;
     private readonly Dictionary<string, List<CompileUnit>> _units = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, CompileUnit> _byPath = new(StringComparer.Ordinal);
@@ -52,8 +56,9 @@ internal sealed class Workspace
     private readonly List<string> _lfmFiles = [];
     private readonly Dictionary<string, Dictionary<string, string>> _dirListing = new(StringComparer.Ordinal);
 
-    public Workspace(PascalOptions options, Action<string>? warn = null)
+    public Workspace(PascalOptions options, Action<string>? warn = null, IIndexingProgress? progress = null)
     {
+        _progress = progress ?? IndexingProgress.None;
         _options = options with { Root = Path.GetFullPath(options.Root).TrimEnd(Path.DirectorySeparatorChar) };
         _warn = warn;
         _builtins = Builtins.Build(Types);
@@ -463,6 +468,12 @@ internal sealed class Workspace
             return;
         }
 
+        // Units are compiled on demand (a unit compiles the units it uses first), so this is where a project file is first read.
+        if (unit.InProject)
+        {
+            _progress.File(IndexingProgress.Relative(Root, unit.Path!), _started++, _projectUnitCount);
+        }
+
         var compiler = CreateCompiler(unit);
         if (compiler is null)
         {
@@ -617,7 +628,9 @@ internal sealed class Workspace
     public (List<Document> Documents, List<SymbolInformation> External) Run()
     {
         Discover();
-        foreach (var unit in ProjectUnits)
+        var units = ProjectUnits;
+        _projectUnitCount = units.Count;
+        foreach (var unit in units)
         {
             EnsureDone(unit);
         }

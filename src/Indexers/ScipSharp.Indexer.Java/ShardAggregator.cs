@@ -1,11 +1,13 @@
 using System.IO.Compression;
 using Google.Protobuf;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Java;
 
 /// <summary>Callbacks of the aggregator. It never fails fast; errors are collected and surfaced via the exit code.</summary>
-public class AggregatorReporter
+public class AggregatorReporter(IIndexingProgress? progress = null)
 {
+    private readonly IIndexingProgress _progress = progress ?? IndexingProgress.Console;
     private int _errors;
 
     public bool HasErrors => _errors > 0;
@@ -13,12 +15,12 @@ public class AggregatorReporter
     public virtual void ReportError(string message)
     {
         Interlocked.Increment(ref _errors);
-        Console.Error.WriteLine("error: " + message);
+        _progress.Message("error: " + message);
     }
 
-    public virtual void Warning(string message) => Console.Error.WriteLine("warning: " + message);
+    public virtual void Warning(string message) => _progress.Message("warning: " + message);
 
-    public virtual void Info(string message) => Console.WriteLine(message);
+    public virtual void Info(string message) => _progress.Message(message);
 }
 
 /// <summary>Configuration of <see cref="ShardAggregator"/> (port of <c>ScipAggregatorOptions</c>).</summary>

@@ -42,18 +42,18 @@ public sealed class DartIndexer : IIndexer
         var root = Path.GetFullPath(options.ProjectRoot);
         if (!File.Exists(Path.Combine(root, "pubspec.yaml")))
         {
-            Console.Error.WriteLine("ERROR: Unable to locate pubspec.yaml");
+            options.Progress.Message("ERROR: Unable to locate pubspec.yaml");
             return 1;
         }
 
         DartIndex index;
         try
         {
-            index = Build(root, indexPubspec, verbose ? Console.Error.WriteLine : null);
+            index = Build(root, indexPubspec, verbose ? options.Progress.Message : null, options.Progress);
         }
         catch (Exception e) when (e is InvalidOperationException or InvalidDataException or IOException)
         {
-            Console.Error.WriteLine($"ERROR: {e.Message}");
+            options.Progress.Message($"ERROR: {e.Message}");
             return 1;
         }
 
@@ -72,8 +72,8 @@ public sealed class DartIndexer : IIndexer
     }
 
     /// <summary>Indexes the Dart package rooted at <paramref name="root"/> in memory.</summary>
-    public static DartIndex Build(string root, bool indexPubspec = false, Action<string>? log = null) =>
-        new ProjectIndexer(Path.GetFullPath(root), log).Build(indexPubspec);
+    public static DartIndex Build(string root, bool indexPubspec = false, Action<string>? log = null, IIndexingProgress? progress = null) =>
+        new ProjectIndexer(Path.GetFullPath(root), log, progress).Build(indexPubspec);
 
     /// <summary>Streams <paramref name="index"/> with <see cref="IndexWriter"/>.</summary>
     public static void Write(DartIndex index, Stream output)

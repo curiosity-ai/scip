@@ -64,7 +64,7 @@ public sealed class CapIndexer : IIndexer
             }
             else
             {
-                await Console.Error.WriteLineAsync($"error: unknown option '{arg}'\n{Usage}".AsMemory(), cancellationToken);
+                options.Progress.Message($"error: unknown option '{arg}'\n{Usage}");
                 return 1;
             }
         }
@@ -73,16 +73,16 @@ public sealed class CapIndexer : IIndexer
         var root = Path.GetFullPath(options.ProjectRoot).TrimEnd(Path.DirectorySeparatorChar);
         if (!Directory.Exists(root) && !File.Exists(root))
         {
-            await Console.Error.WriteLineAsync($"error: project root not found: {root}".AsMemory(), cancellationToken);
+            options.Progress.Message($"error: project root not found: {root}");
             return 1;
         }
 
-        return await LargeStackThread.Run(() => Index(root, opts, options.OutputPath, cancellationToken));
+        return await LargeStackThread.Run(() => Index(root, opts, options.OutputPath, options.Progress, cancellationToken));
     }
 
-    private static async Task<int> Index(string root, CapIndexerOptions opts, string outputPath, CancellationToken cancellationToken)
+    private static async Task<int> Index(string root, CapIndexerOptions opts, string outputPath, IIndexingProgress progress, CancellationToken cancellationToken)
     {
-        var indexer = new CapProjectIndexer(root, opts, Console.Error.WriteLine);
+        var indexer = new CapProjectIndexer(root, opts, progress.Message, progress);
         await using var stream = File.Create(outputPath);
         using var writer = new IndexWriter(stream, leaveOpen: true);
         var count = 0;
@@ -99,7 +99,7 @@ public sealed class CapIndexer : IIndexer
             writer.WriteExternalSymbol(s);
         }
 
-        await Console.Error.WriteLineAsync($"scip-cap: indexed {count} file(s), {external.Count} external symbol(s)".AsMemory(), cancellationToken);
+        progress.Message($"scip-cap: indexed {count} file(s), {external.Count} external symbol(s)");
         return 0;
     }
 

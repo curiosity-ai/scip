@@ -43,7 +43,7 @@ public sealed partial class ClangIndexer : IIndexer
         else
         {
             commands = DiscoverSources(root);
-            Console.Error.WriteLine($"scip-clang: no compile_commands.json found; indexing {commands.Count} discovered source files with default flags.");
+            options.Progress.Message($"scip-clang: no compile_commands.json found; indexing {commands.Count} discovered source files with default flags.");
         }
 
         var merged = new Dictionary<string, DocumentAccumulator>();
@@ -52,13 +52,15 @@ public sealed partial class ClangIndexer : IIndexer
         var gate = new object();
         var seen = new HashSet<string>();
         var work = commands.Where(c => seen.Add(c.FullPath + "\0" + string.Join('\0', c.Arguments))).ToList();
+        var started = 0;
 
         await Parallel.ForEachAsync(work, new ParallelOptions { MaxDegreeOfParallelism = jobs, CancellationToken = cancellationToken }, async (cmd, ct) =>
         {
             try
             {
                 ct.ThrowIfCancellationRequested();
-                var tu = await Task.Run(() => TranslationUnitIndexer.Index(root, cmd), ct);
+                options.Progress.File(IndexingProgress.Relative(root, cmd.FullPath), Interlocked.Increment(ref started) - 1, work.Count);
+                var tu = await Task.Run(() => TranslationUnitIndexer.Index(root, cmd, options.Progress.Message), ct);
                 lock (gate)
                 {
                     Merge(merged, external, tu);
@@ -67,7 +69,7 @@ public sealed partial class ClangIndexer : IIndexer
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 Interlocked.Increment(ref failures);
-                Console.Error.WriteLine($"scip-clang: failed to index {cmd.File}: {e.Message}");
+                options.Progress.Message($"scip-clang: failed to index {cmd.File}: {e.Message}");
             }
         });
 

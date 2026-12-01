@@ -160,11 +160,11 @@ public sealed class DelphiIndexer : IIndexer
 
         if (!Directory.Exists(options.ProjectRoot))
         {
-            await Console.Error.WriteLineAsync($"error: project root does not exist: {options.ProjectRoot}".AsMemory(), cancellationToken);
+            options.Progress.Message($"error: project root does not exist: {options.ProjectRoot}");
             return 1;
         }
 
-        var indexer = new DelphiProjectIndexer(options.ProjectRoot, parsed, options.Arguments, Console.Error.WriteLine);
+        var indexer = new DelphiProjectIndexer(options.ProjectRoot, parsed, options.Arguments, options.Progress.Message, options.Progress);
         await using var stream = File.Create(options.OutputPath);
         using var writer = new IndexWriter(stream, leaveOpen: true);
         var documents = 0;
@@ -177,7 +177,7 @@ public sealed class DelphiIndexer : IIndexer
                 documents++;
             },
             writer.WriteExternalSymbol);
-        await Console.Error.WriteLineAsync($"scip-delphi: indexed {documents} documents into {options.OutputPath}".AsMemory(), cancellationToken);
+        options.Progress.Message($"scip-delphi: indexed {documents} documents into {options.OutputPath}");
         return 0;
     }
 }

@@ -1,7 +1,9 @@
+using ScipSharp.Indexing;
+
 namespace ScipSharp.Indexer.Dart;
 
 /// <summary>Indexes one Dart package: parses every file, resolves references by name, emits documents.</summary>
-internal sealed class ProjectIndexer(string root, Action<string>? log)
+internal sealed class ProjectIndexer(string root, Action<string>? log, IIndexingProgress? progress = null)
 {
     private const string Scheme = "scip-dart";
     private const string Manager = "pub";
@@ -72,8 +74,12 @@ internal sealed class ProjectIndexer(string root, Action<string>? log)
         }
 
         var documents = new List<Document>();
+        var report = progress ?? IndexingProgress.Console;
+        var done = 0;
         foreach (var rel in _files.Keys.Order(StringComparer.Ordinal))
         {
+            // Resolving a file's references is what takes the time; parsing above is quick.
+            report.File(rel, done++, _files.Count);
             try
             {
                 documents.Add(BuildDocument(_files[rel], sources[rel]));
@@ -82,7 +88,7 @@ internal sealed class ProjectIndexer(string root, Action<string>? log)
                 or KeyNotFoundException or InsufficientExecutionStackException)
             {
                 // One malformed file must not abort the whole index.
-                Console.Error.WriteLine($"WARNING: {rel}: indexing failed: {e.Message}");
+                report.Message($"WARNING: {rel}: indexing failed: {e.Message}");
             }
         }
 

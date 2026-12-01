@@ -34,7 +34,7 @@ public sealed partial class AbapIndexer : IIndexer
     public async Task<int> IndexAsync(IndexerOptions options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var logger = options.Logger ?? new TextWriterLogger(Console.Error);
+        var logger = options.Logger ?? new ProgressLogger(options.Progress);
         var settings = new AbapIndexerSettings(
             Arguments: options.Arguments,
             Logger: logger,
@@ -62,7 +62,7 @@ public sealed partial class AbapIndexer : IIndexer
 
         try
         {
-            var indexer = new AbapProjectIndexer(options.ProjectRoot, settings, message => LogDiagnostic(logger, message));
+            var indexer = new AbapProjectIndexer(options.ProjectRoot, settings, message => LogDiagnostic(logger, message), options.Progress);
             await using var stream = File.Create(options.OutputPath);
             using var writer = new IndexWriter(stream, leaveOpen: true);
             writer.WriteMetadata(indexer.CreateMetadata());

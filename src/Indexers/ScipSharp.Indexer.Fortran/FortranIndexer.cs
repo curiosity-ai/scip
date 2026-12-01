@@ -209,7 +209,7 @@ public sealed class FortranIndexer : IIndexer
 
         try
         {
-            var indexer = new FortranProjectIndexer(options.ProjectRoot, parsed, options.Arguments, Console.Error.WriteLine);
+            var indexer = new FortranProjectIndexer(options.ProjectRoot, parsed, options.Arguments, options.Progress.Message, options.Progress);
             await using var stream = File.Create(options.OutputPath);
             using var writer = new IndexWriter(stream, leaveOpen: true);
             indexer.Run(
@@ -224,7 +224,7 @@ public sealed class FortranIndexer : IIndexer
         }
         catch (InvalidOperationException e)
         {
-            await Console.Error.WriteLineAsync(e.Message.AsMemory(), CancellationToken.None);
+            options.Progress.Message(e.Message);
             return 1;
         }
     }

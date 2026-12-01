@@ -11,7 +11,7 @@ public abstract class NotImplementedIndexer(string name, string languages, strin
 
     public Task<int> IndexAsync(IndexerOptions options, CancellationToken cancellationToken)
     {
-        Console.Error.WriteLine($"The '{Name}' indexer ({Languages}) is not ported yet. See TODO.md and .reference/{UpstreamProject}.");
+        options.Progress.Message($"The '{Name}' indexer ({Languages}) is not ported yet. See TODO.md and .reference/{UpstreamProject}.");
         return Task.FromResult(2);
     }
 }

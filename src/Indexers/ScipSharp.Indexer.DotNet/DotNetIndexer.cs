@@ -33,7 +33,8 @@ public sealed class DotNetIndexer : IIndexer
             return 1;
         }
 
-        var projects = parsed.Projects.Count > 0 ? parsed.Projects : FindSolutionOrProjectFiles(parsed.WorkingDirectory);
+        parsed = parsed with { Progress = options.Progress };
+        var projects = parsed.Projects.Count > 0 ? parsed.Projects : FindSolutionOrProjectFiles(parsed.WorkingDirectory, options.Progress);
         if (projects.Count == 0)
         {
             return 1;
@@ -43,7 +44,7 @@ public sealed class DotNetIndexer : IIndexer
 
         if (!parsed.WithoutMSBuild && !MSBuildAvailable())
         {
-            Console.Error.WriteLine(
+            options.Progress.Message(
                 "info: no .NET SDK found; loading the projects from their project files against bundled reference assemblies. " +
                 "Nothing is restored, so types from NuGet packages stay unresolved.");
             parsed = parsed with { WithoutMSBuild = true };
@@ -88,6 +89,7 @@ public sealed class DotNetIndexer : IIndexer
     {
         var stopwatch = Stopwatch.StartNew();
         var indexer = new ScipProjectIndexer();
+        var progress = options.Progress;
 
         var outputDirectory = options.Output.Directory;
         if (outputDirectory is { Exists: false })
@@ -144,25 +146,25 @@ public sealed class DotNetIndexer : IIndexer
 
         foreach (var project in indexer.FailedProjects.Order(StringComparer.Ordinal))
         {
-            Console.Error.WriteLine($"error: failed to load project '{project}'; its sources were not indexed.");
+            progress.Message($"error: failed to load project '{project}'; its sources were not indexed.");
         }
 
         foreach (var group in indexer.OtherFailures.GroupBy(message => message))
         {
-            Console.Error.WriteLine($"error: {group.Key} (occurred {group.Count()} times)");
+            progress.Message($"error: {group.Key} (occurred {group.Count()} times)");
         }
 
         if (documentCount == 0)
         {
-            Console.Error.WriteLine("error: no documents were indexed. Check that the project builds (`dotnet build`) and restored successfully.");
+            progress.Message("error: no documents were indexed. Check that the project builds (`dotnet build`) and restored successfully.");
             return 1;
         }
 
-        Console.Error.WriteLine($"done: {options.Output} ({documentCount} documents) {stopwatch.Elapsed}");
+        progress.Message($"done: {options.Output} ({documentCount} documents) {stopwatch.Elapsed}");
         return indexer.FailedProjects.Count > 0 ? 1 : 0;
     }
 
-    private static List<FileInfo> FindSolutionOrProjectFiles(DirectoryInfo workingDirectory)
+    private static List<FileInfo> FindSolutionOrProjectFiles(DirectoryInfo workingDirectory, IIndexingProgress progress)
     {
         string[] extensions = [".sln", ".slnx", ".csproj", ".vbproj"];
         var paths = Directory.GetFiles(workingDirectory.FullName)
@@ -171,7 +173,7 @@ public sealed class DotNetIndexer : IIndexer
             .ToList();
         if (paths.Count == 0)
         {
-            Console.Error.WriteLine(
+            progress.Message(
                 $"error: No solution (.sln/.slnx) or .csproj/.vbproj file detected in the working directory '{workingDirectory.FullName}'. " +
                 "To fix this problem, pass the path of a solution (.sln/.slnx) or project (.csproj/.vbproj) file to the " +
                 "`scip-dotnet index` command. For example, run: scip-dotnet index SOLUTION_FILE");

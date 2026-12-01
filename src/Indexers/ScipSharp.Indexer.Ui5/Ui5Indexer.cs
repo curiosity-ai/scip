@@ -74,13 +74,13 @@ public sealed class Ui5Indexer : IIndexer
         var root = Path.GetFullPath(options.ProjectRoot).TrimEnd(Path.DirectorySeparatorChar);
         if (!Directory.Exists(root))
         {
-            Console.Error.WriteLine($"error: project root not found: {root}");
+            options.Progress.Message($"error: project root not found: {root}");
             return 1;
         }
 
         return await LargeStackThread.Run(async () =>
         {
-            var indexer = new Ui5ProjectIndexer(root, opts, Console.Error.WriteLine);
+            var indexer = new Ui5ProjectIndexer(root, opts, options.Progress.Message, options.Progress);
             await using var stream = File.Create(options.OutputPath);
             using var writer = new IndexWriter(stream, leaveOpen: true);
             var externals = indexer.Run(

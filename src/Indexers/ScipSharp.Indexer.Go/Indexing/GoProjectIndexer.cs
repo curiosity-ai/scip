@@ -2,6 +2,7 @@ namespace ScipSharp.Indexer.Go.Indexing;
 
 using ScipSharp.Indexer.Go.Loading;
 using ScipSharp.Indexer.Go.Syntax;
+using ScipSharp.Indexing;
 using Suffix = ScipSharp.SymbolDescriptor.Types.Suffix;
 
 /// <summary>Options of a Go indexing run (scip-go's <c>config.IndexOpts</c> plus native toolchain settings).</summary>
@@ -39,6 +40,9 @@ internal sealed class GoIndexOptions
     public bool EmitExternalSymbols { get; init; } = true;
 
     public Action<string>? Warn { get; init; }
+
+    /// <summary>Told which file is being read; <see cref="IndexingProgress.None"/> when null.</summary>
+    public IIndexingProgress? Progress { get; init; }
 }
 
 /// <summary>Indexes a Go module (port of <c>index.Index</c>).</summary>
@@ -84,6 +88,7 @@ internal sealed class GoProjectIndexer(GoIndexOptions options)
             UniformModule = options.UniformModule,
             Build = build,
             Warn = options.Warn,
+            Progress = options.Progress,
         });
         Loader = loader;
         loader.LoadProject();

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Abap;
 
@@ -378,5 +379,27 @@ internal sealed class TextWriterLogger(TextWriter writer, LogLevel minimum = Log
 
         ArgumentNullException.ThrowIfNull(formatter);
         writer.WriteLine(exception == null ? formatter(state, exception) : formatter(state, exception) + Environment.NewLine + exception);
+    }
+}
+
+/// <summary>Hands each log line to <see cref="IIndexingProgress.Message"/>: the default when the host passed no logger, so trace output reaches the host's log.</summary>
+internal sealed class ProgressLogger(IIndexingProgress progress) : ILogger
+{
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        if (!IsEnabled(logLevel))
+        {
+            return;
+        }
+
+        ArgumentNullException.ThrowIfNull(formatter);
+        var message = formatter(state, exception);
+
+        progress.Message(exception is null ? message : message + ": " + exception.Message);
     }
 }

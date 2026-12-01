@@ -47,7 +47,9 @@ public static class RustAnalysis
     /// <param name="isExternalPackage">Packages whose sources are outside the project (their documents are not emitted).</param>
     /// <returns>SymbolInformation of referenced symbols defined outside the index (std, external path deps).</returns>
     /// <param name="log">Receives a line per file whose references could not be resolved completely.</param>
-    public static IReadOnlyList<SymbolInformation> Analyze(IReadOnlyList<ScanUnit> units, Func<CargoPackage, bool>? isExternalPackage = null, TextWriter? log = null)
+    /// <param name="beforeFile">Told about each file before its references are resolved, which is the step that takes the time.</param>
+    public static IReadOnlyList<SymbolInformation> Analyze(
+        IReadOnlyList<ScanUnit> units, Func<CargoPackage, bool>? isExternalPackage = null, TextWriter? log = null, Action<SourceFileResult>? beforeFile = null)
     {
         var world = new RustWorld();
         Dictionary<ScanUnit, CrateData> crates = [];
@@ -89,6 +91,7 @@ public static class RustAnalysis
         {
             foreach (var file in crate.Files)
             {
+                beforeFile?.Invoke(file);
                 try
                 {
                     new RustResolver(world, world.Files[file], externals).Run();

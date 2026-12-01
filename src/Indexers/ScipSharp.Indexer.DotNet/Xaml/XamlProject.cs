@@ -58,12 +58,12 @@ internal sealed class XamlProject
         IReadOnlyList<string> paths;
         try
         {
-            model = ProjectFileWorkspace.ProjectModel.Read(projectPath);
+            model = ProjectFileWorkspace.ProjectModel.Read(projectPath, options.Progress.Message);
             paths = model.XamlFiles();
         }
         catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)
         {
-            Console.Error.WriteLine($"warning: could not list the XAML files of {projectPath}: {e.Message}");
+            options.Progress.Message($"warning: could not list the XAML files of {projectPath}: {e.Message}");
             return null;
         }
 
@@ -81,7 +81,7 @@ internal sealed class XamlProject
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Console.Error.WriteLine($"warning: Skipping XAML file {path}: {e.Message}");
+                options.Progress.Message($"warning: Skipping XAML file {path}: {e.Message}");
             }
         }
 

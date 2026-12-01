@@ -30,7 +30,7 @@ internal static partial class ProjectFileWorkspace
     /// <summary>The loaded solution, the projects to index (those the inputs name) and what could not be read.</summary>
     public sealed record Loaded(Solution Solution, IReadOnlyList<ProjectId> Roots, IReadOnlyList<string> FailedProjects);
 
-    public static Loaded Load(IReadOnlyList<FileInfo> inputs, AdhocWorkspace workspace)
+    public static Loaded Load(IReadOnlyList<FileInfo> inputs, AdhocWorkspace workspace, Action<string>? warn = null)
     {
         var rootPaths = new List<string>();
 
@@ -61,21 +61,21 @@ internal static partial class ProjectFileWorkspace
 
             if (!File.Exists(path))
             {
-                Console.Error.WriteLine($"warning: project '{path}' does not exist");
+                warn?.Invoke($"warning: project '{path}' does not exist");
                 failed.Add(path);
                 continue;
             }
 
             try
             {
-                var model = ProjectModel.Read(path);
+                var model = ProjectModel.Read(path, warn);
                 models[path] = model;
 
                 foreach (var reference in model.ProjectReferences) queue.Enqueue(reference);
             }
             catch (XmlException e)
             {
-                Console.Error.WriteLine($"error: could not read project '{path}': {e.Message}");
+                warn?.Invoke($"error: could not read project '{path}': {e.Message}");
                 failed.Add(path);
             }
         }
@@ -163,7 +163,7 @@ internal static partial class ProjectFileWorkspace
 
         public string? Property(string name) => _properties.TryGetValue(name, out var value) && value.Length > 0 ? value : null;
 
-        public static ProjectModel Read(string path)
+        public static ProjectModel Read(string path, Action<string>? warn = null)
         {
             var model = new ProjectModel(path);
             var project = XDocument.Load(path).Root ?? throw new XmlException("The project file has no root element.");
@@ -180,7 +180,7 @@ internal static partial class ProjectFileWorkspace
                 }
                 catch (XmlException e)
                 {
-                    Console.Error.WriteLine($"warning: ignoring '{props}': {e.Message}");
+                    warn?.Invoke($"warning: ignoring '{props}': {e.Message}");
                 }
             }
 

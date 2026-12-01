@@ -5,6 +5,7 @@ using ScipSharp.Indexer.Vb6.Project;
 using ScipSharp.Indexer.Vb6.Semantics;
 using ScipSharp.Indexer.Vb6.Syntax;
 using ScipSharp.Indexer.Vb6.Text;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Vb6;
 
@@ -12,7 +13,7 @@ namespace ScipSharp.Indexer.Vb6;
 /// Indexes every VB6 project and loose VBA module below a root directory. Pure managed code: VB6, VBA and COM are never
 /// used. Documents are handed out one at a time (<see cref="Run"/>) so a large code base is never held as one index.
 /// </summary>
-public sealed class Vb6ProjectIndexer(string projectRoot, Vb6Options? options = null, Action<string>? warn = null, IReadOnlyList<string>? arguments = null)
+public sealed class Vb6ProjectIndexer(string projectRoot, Vb6Options? options = null, Action<string>? warn = null, IReadOnlyList<string>? arguments = null, IIndexingProgress? progress = null)
 {
     public const string ToolName = "scip-vb6";
 
@@ -45,7 +46,7 @@ public sealed class Vb6ProjectIndexer(string projectRoot, Vb6Options? options = 
         onMetadata?.Invoke(metadata);
 
         var ws = Workspace.Load(_root, _options, warn);
-        var binder = new Binder(_options, warn);
+        var binder = new Binder(_options, warn, progress);
         binder.Bind(ws);
         var context = new ResolverContext(binder, ws.Projects);
 

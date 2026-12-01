@@ -53,7 +53,7 @@ internal static partial class Workspace
         {
             var solutions = Directory.EnumerateFiles(root).Where(f => Path.GetExtension(f).ToLowerInvariant() is ".sln" or ".slnx").Order(StringComparer.Ordinal).ToList();
             projectPaths.AddRange(solutions.Count > 0
-                ? solutions.SelectMany(SolutionProjects)
+                ? solutions.SelectMany(s => SolutionProjects(s, warn))
                 : EnumerateFiles(root, "*.fsproj"));
             scripts.AddRange(EnumerateFiles(root, "*.fsx"));
             if (projectPaths.Count == 0)
@@ -67,7 +67,7 @@ internal static partial class Workspace
             {
                 switch (Path.GetExtension(input).ToLowerInvariant())
                 {
-                    case ".sln" or ".slnx": projectPaths.AddRange(SolutionProjects(input)); break;
+                    case ".sln" or ".slnx": projectPaths.AddRange(SolutionProjects(input, warn)); break;
                     case ".fsproj": projectPaths.Add(input); break;
                     case ".fsx" or ".fsscript": scripts.Add(input); break;
                     case ".fs" or ".fsi": looseFiles.Add(input); break;
@@ -107,7 +107,7 @@ internal static partial class Workspace
 
             try
             {
-                var model = FsProjectFile.Read(path);
+                var model = FsProjectFile.Read(path, warn);
                 models[path] = model;
                 foreach (var reference in model.ProjectReferences.Where(r => r.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase))) queue.Enqueue(reference);
             }
@@ -167,7 +167,7 @@ internal static partial class Workspace
     }
 
     /// <summary>The F# projects a <c>.sln</c> or <c>.slnx</c> lists.</summary>
-    internal static IEnumerable<string> SolutionProjects(string solution)
+    internal static IEnumerable<string> SolutionProjects(string solution, Action<string>? warn = null)
     {
         var directory = Path.GetDirectoryName(solution)!;
         IEnumerable<string> paths;
@@ -179,7 +179,7 @@ internal static partial class Workspace
         }
         catch (Exception e) when (e is XmlException or IOException)
         {
-            Console.Error.WriteLine($"warning: could not read solution '{solution}': {e.Message}");
+            warn?.Invoke($"could not read solution '{solution}': {e.Message}");
             return [];
         }
 

@@ -1,6 +1,7 @@
 using System.Reflection;
 using ScipSharp.Indexer.Pli.Semantics;
 using ScipSharp.Indexer.Pli.Syntax;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Pli;
 
@@ -16,11 +17,13 @@ internal sealed class PliProjectIndexer
     private readonly PliOptions _options;
     private readonly IReadOnlyList<string> _arguments;
     private readonly Action<string>? _warn;
+    private readonly IIndexingProgress _progress;
     private readonly FileTable _files = new();
     private IncludeResolver _includes = null!;
 
-    public PliProjectIndexer(string root, PliOptions options, IReadOnlyList<string>? arguments = null, Action<string>? warn = null)
+    public PliProjectIndexer(string root, PliOptions options, IReadOnlyList<string>? arguments = null, Action<string>? warn = null, IIndexingProgress? progress = null)
     {
+        _progress = progress ?? IndexingProgress.None;
         _root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _options = options;
         _arguments = arguments ?? [];
@@ -69,8 +72,11 @@ internal sealed class PliProjectIndexer
 
         var parser = new UnitParser(_options.CaseSensitive, LoadInclude);
         var units = new List<Unit>();
+
+        // Include members parsed on their own are only known after the sources, so the total is not known up front.
         foreach (var path in sources)
         {
+            _progress.File(IndexingProgress.Relative(_root, path), units.Count, -1);
             units.Add(parser.Parse(Load(path)));
         }
 
@@ -81,6 +87,7 @@ internal sealed class PliProjectIndexer
             var entry = Load(path);
             if (!included.Contains(entry.Id))
             {
+                _progress.File(IndexingProgress.Relative(_root, path), units.Count, -1);
                 units.Add(parser.Parse(entry));
             }
         }

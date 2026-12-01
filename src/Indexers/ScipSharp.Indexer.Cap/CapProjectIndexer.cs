@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using ScipSharp.Indexer.Cap.Model;
 using ScipSharp.Indexer.Cap.Semantics;
 
@@ -30,7 +31,7 @@ public sealed record CapIndexerOptions
 /// file (and per i18n <c>.properties</c> file). Definitions of files outside the project (node_modules,
 /// <c>@sap/cds/common</c>, built-in types) become external symbols.
 /// </summary>
-public sealed class CapProjectIndexer(string root, CapIndexerOptions options, Action<string>? warn = null)
+public sealed class CapProjectIndexer(string root, CapIndexerOptions options, Action<string>? warn = null, IIndexingProgress? progress = null)
 {
     public const string ToolName = "scip-cap";
 
@@ -57,7 +58,7 @@ public sealed class CapProjectIndexer(string root, CapIndexerOptions options, Ac
     {
         onMetadata?.Invoke(CreateMetadata());
         var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
-        var loader = new ModelLoader(fullRoot, options, warn);
+        var loader = new ModelLoader(fullRoot, options, warn, progress);
         loader.Load();
         var model = new CapModel(loader, warn);
         model.Build();

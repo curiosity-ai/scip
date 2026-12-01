@@ -25,7 +25,13 @@ public sealed class TranslationUnitIndexer : IOccurrenceSink
     private readonly TranslationUnitResult _result = new();
     private readonly Dictionary<int, CommentIndex?> _comments = [];
 
-    private TranslationUnitIndexer(string root) => _files = new FileTable(root);
+    private readonly Action<string>? _warn;
+
+    private TranslationUnitIndexer(string root, Action<string>? warn)
+    {
+        _files = new FileTable(root);
+        _warn = warn;
+    }
 
     public static string FileSymbol(string relativePath)
     {
@@ -34,9 +40,9 @@ public sealed class TranslationUnitIndexer : IOccurrenceSink
         return SymbolFormatter.Verbose.Format(s);
     }
 
-    public static TranslationUnitResult Index(string root, CompileCommand cmd)
+    public static TranslationUnitResult Index(string root, CompileCommand cmd, Action<string>? warn = null)
     {
-        var indexer = new TranslationUnitIndexer(Path.GetFullPath(root));
+        var indexer = new TranslationUnitIndexer(Path.GetFullPath(root), warn);
         TranslationUnitResult? result = null;
         Exception? error = null;
         // The parser recurses over nested statements; give it room.
@@ -95,7 +101,7 @@ public sealed class TranslationUnitIndexer : IOccurrenceSink
         pp.Run(cmd.FullPath, forced);
         if (pp.IncludeBudgetExceeded)
         {
-            Console.Error.WriteLine($"scip-clang: {cmd.File}: more than {Preprocessor.MaxFileEntries} file entries (recursive includes without guards?); further includes skipped.");
+            _warn?.Invoke($"scip-clang: {cmd.File}: more than {Preprocessor.MaxFileEntries} file entries (recursive includes without guards?); further includes skipped.");
         }
 
         var parser = new CppParser(pp.Output, _files, this);

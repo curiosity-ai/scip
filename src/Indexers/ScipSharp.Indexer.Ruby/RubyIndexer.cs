@@ -49,12 +49,12 @@ public sealed class RubyIndexer : IIndexer
             gem = inferred;
             foreach (var e in errors)
             {
-                await Console.Error.WriteLineAsync($"{(e.Kind == GemMetadataErrorKind.Error ? "error" : "warning")}: {e.Message}".AsMemory(), cancellationToken);
+                options.Progress.Message($"{(e.Kind == GemMetadataErrorKind.Error ? "error" : "warning")}: {e.Message}");
             }
         }
 
         var files = EnumerateRubyFiles(root).ToList();
-        var documents = Index(root, files, gem, cancellationToken, out _, out var externals);
+        var documents = Index(root, files, gem, cancellationToken, out _, out var externals, options.Progress);
 
         var output = Path.GetFullPath(options.OutputPath);
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
@@ -85,13 +85,18 @@ public sealed class RubyIndexer : IIndexer
         => Index(root, relativePaths, gem, ct, out symbolCount, out _);
 
     /// <summary>As above, also returning <c>external_symbols</c> for referenced symbols defined in no document (core/stdlib/unresolved).</summary>
-    public static List<Document> Index(string root, IEnumerable<string> relativePaths, GemMetadata gem, CancellationToken ct, out int symbolCount, out List<SymbolInformation> externals)
+    public static List<Document> Index(
+        string root, IEnumerable<string> relativePaths, GemMetadata gem, CancellationToken ct, out int symbolCount, out List<SymbolInformation> externals, IIndexingProgress? progress = null)
     {
+        progress ??= IndexingProgress.Console;
         var project = new RubyProject(gem);
         var models = new List<DocModel>();
-        foreach (var rel in relativePaths)
+        var paths = relativePaths as IReadOnlyCollection<string> ?? [.. relativePaths];
+        var done = 0;
+        foreach (var rel in paths)
         {
             ct.ThrowIfCancellationRequested();
+            progress.File(IndexingProgress.Relative(root, rel), done++, paths.Count);
             try
             {
                 var text = File.ReadAllText(Path.Combine(root, rel));
@@ -101,7 +106,7 @@ public sealed class RubyIndexer : IIndexer
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                Console.Error.WriteLine($"warning: skipping {rel}: {ex.GetType().Name}: {ex.Message}");
+                progress.Message($"warning: skipping {rel}: {ex.GetType().Name}: {ex.Message}");
             }
         }
 
@@ -127,7 +132,7 @@ public sealed class RubyIndexer : IIndexer
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                Console.Error.WriteLine($"warning: skipping {path}: {ex.GetType().Name}: {ex.Message}");
+                IndexingProgress.Console.Message($"warning: skipping {path}: {ex.GetType().Name}: {ex.Message}");
             }
         }
 

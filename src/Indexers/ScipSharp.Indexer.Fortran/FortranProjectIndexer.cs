@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using ScipSharp.Indexer.Fortran.Semantics;
 using ScipSharp.Indexer.Fortran.Syntax;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Fortran;
 
@@ -10,7 +11,7 @@ namespace ScipSharp.Indexer.Fortran;
 /// external procedures and COMMON blocks are known program-wide regardless of file order), then names are resolved
 /// and one document per file is streamed out. Pure managed code: no compiler, preprocessor or language server.
 /// </summary>
-public sealed partial class FortranProjectIndexer(string projectRoot, FortranOptions? options = null, IReadOnlyList<string>? arguments = null, Action<string>? warn = null)
+public sealed partial class FortranProjectIndexer(string projectRoot, FortranOptions? options = null, IReadOnlyList<string>? arguments = null, Action<string>? warn = null, IIndexingProgress? progress = null)
 {
     public const string ToolName = "scip-fortran";
 
@@ -67,12 +68,16 @@ public sealed partial class FortranProjectIndexer(string projectRoot, FortranOpt
         var ws = new Workspace();
         var collector = new Collector(ws, ResolveInclude, ReadStatements);
         var units = new List<(SourceDoc Doc, List<Stmt> Statements)>();
+        var total = files.Count(f => !included.Contains(f.Abs));
+        var done = 0;
         foreach (var (abs, rel) in files)
         {
             if (included.Contains(abs))
             {
                 continue;
             }
+
+            progress?.File(IndexingProgress.Relative(_root, rel), done++, total);
 
             var doc = LoadDoc(abs, rel, null);
             if (doc is null)

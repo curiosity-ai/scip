@@ -61,7 +61,7 @@ internal sealed partial class FsProjectFile
 
     public string AssemblyName => Property("AssemblyName") ?? Name;
 
-    public static FsProjectFile Read(string path)
+    public static FsProjectFile Read(string path, Action<string>? warn = null)
     {
         var model = new FsProjectFile(path);
         var project = XDocument.Load(path).Root ?? throw new XmlException("The project file has no root element.");
@@ -69,20 +69,20 @@ internal sealed partial class FsProjectFile
                     ?? project.Elements().Where(e => e.Name.LocalName == "Sdk").Select(e => (string?)e.Attribute("Name")).FirstOrDefault()
                     ?? project.Elements().Where(e => e.Name.LocalName == "Import").Select(e => (string?)e.Attribute("Sdk")).FirstOrDefault(s => s is not null);
 
-        if (FindAbove(model.Directory, "Directory.Build.props") is { } props) model.EvaluateFile(props);
+        if (FindAbove(model.Directory, "Directory.Build.props") is { } props) model.EvaluateFile(props, warn);
 
         model.Evaluate(project, model.Directory);
 
         if (string.Equals(model.Property("ManagePackageVersionsCentrally"), "true", StringComparison.OrdinalIgnoreCase)
             && FindAbove(model.Directory, "Directory.Packages.props") is { } central)
         {
-            model.EvaluateFile(central);
+            model.EvaluateFile(central, warn);
         }
 
         return model;
     }
 
-    private void EvaluateFile(string file)
+    private void EvaluateFile(string file, Action<string>? warn)
     {
         try
         {
@@ -90,7 +90,7 @@ internal sealed partial class FsProjectFile
         }
         catch (XmlException e)
         {
-            Console.Error.WriteLine($"warning: ignoring '{file}': {e.Message}");
+            warn?.Invoke($"ignoring '{file}': {e.Message}");
         }
     }
 

@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using System.Text;
 using ScipSharp.Indexer.Abap.Files;
 using ScipSharp.Indexer.Abap.Lexer.Tokens;
@@ -40,6 +41,7 @@ internal sealed partial class AbapProjectIndexer
     private readonly string _root;
     private readonly AbapIndexerSettings _settings;
     private readonly Action<string> _log;
+    private readonly IIndexingProgress _progress;
     private readonly AbapSymbols _symbols;
 
     private readonly Dictionary<string, FileState> _files = new(StringComparer.Ordinal);
@@ -56,8 +58,9 @@ internal sealed partial class AbapProjectIndexer
     private Dictionary<string, IInterfaceDefinition>? _ooBySymbol;
     private int _localCounter;
 
-    public AbapProjectIndexer(string root, AbapIndexerSettings settings, Action<string> log)
+    public AbapProjectIndexer(string root, AbapIndexerSettings settings, Action<string> log, IIndexingProgress? progress = null)
     {
+        _progress = progress ?? IndexingProgress.None;
         _root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
         _settings = settings;
         _log = log;
@@ -83,7 +86,7 @@ internal sealed partial class AbapProjectIndexer
     /// <summary>Indexes the project: every document goes to <paramref name="onDocument"/>; returns the external symbols.</summary>
     public List<SymbolInformation> Run(Action<Document> onDocument, CancellationToken cancellationToken = default)
     {
-        using var trace = AbapTrace.Start(_settings.Logger ?? new TextWriterLogger(Console.Error), _settings.Trace, _settings.Watchdog);
+        using var trace = AbapTrace.Start(_settings.Logger ?? new ProgressLogger(_progress), _settings.Trace, _settings.Watchdog);
         var reg = LoadRegistry();
         var objects = reg.GetObjects().OrderBy(o => o.GetType(), StringComparer.Ordinal).ThenBy(o => o.GetName(), StringComparer.Ordinal).ToList();
 
@@ -218,7 +221,16 @@ internal sealed partial class AbapProjectIndexer
             _files[path] = new FileState(path, text);
         }
 
-        reg.Parse();
+        // Parsing is the per-file step that takes the time; an object's files are parsed together, so each is reported then.
+        var total = reg.GetObjects().Sum(o => o.GetFiles().Count);
+        var done = 0;
+        reg.Parse(o =>
+        {
+            foreach (var file in o.GetFiles())
+            {
+                _progress.File(file.GetFilename(), done++, total);
+            }
+        });
         AbapTrace.Phase("attach parsed files");
         foreach (var o in reg.GetObjects())
         {

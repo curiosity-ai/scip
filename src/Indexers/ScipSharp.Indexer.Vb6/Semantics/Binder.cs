@@ -2,12 +2,13 @@ using System.Text;
 using ScipSharp.Indexer.Vb6.Project;
 using ScipSharp.Indexer.Vb6.Syntax;
 using ScipSharp.Indexer.Vb6.Text;
+using ScipSharp.Indexing;
 using Suffix = ScipSharp.SymbolDescriptor.Types.Suffix;
 
 namespace ScipSharp.Indexer.Vb6.Semantics;
 
 /// <summary>Parses every module of a workspace and declares the global symbols (projects, modules, members, controls).</summary>
-internal sealed class Binder(Vb6Options options, Action<string>? warn)
+internal sealed class Binder(Vb6Options options, Action<string>? warn, IIndexingProgress? progress = null)
 {
     /// <summary>External type-library classes and events, by SCIP symbol.</summary>
     public Dictionary<string, Sym> Externals { get; } = new(StringComparer.Ordinal);
@@ -53,8 +54,10 @@ internal sealed class Binder(Vb6Options options, Action<string>? warn)
             }
         }
 
+        var done = 0;
         foreach (var module in ws.Modules)
         {
+            progress?.File(module.RelativePath ?? IndexingProgress.Relative(ws.Root, module.AbsolutePath), done++, ws.Modules.Count);
             try
             {
                 Parse(module);

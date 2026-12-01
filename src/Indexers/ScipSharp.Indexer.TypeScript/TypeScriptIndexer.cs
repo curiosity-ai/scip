@@ -27,14 +27,18 @@ public sealed class TypeScriptIndexer : IIndexer
         var parsed = TypeScriptOptions.Parse(options.ProjectRoot, options.OutputPath, options.Arguments, out var error);
         if (parsed is null)
         {
-            await Console.Error.WriteLineAsync("error: " + error);
+            options.Progress.Message("error: " + error);
             return 1;
         }
 
-        return await IndexAsync(parsed, Console.Out, Console.Error, cancellationToken);
+        return await Index(parsed, options.Progress.Message, options.Progress.Message, options.Progress, cancellationToken);
     }
 
-    public Task<int> IndexAsync(TypeScriptOptions options, TextWriter stdout, TextWriter stderr, CancellationToken cancellationToken)
+    public Task<int> IndexAsync(TypeScriptOptions options, TextWriter stdout, TextWriter stderr, CancellationToken cancellationToken) =>
+        Index(options, stdout.WriteLine, stderr.WriteLine, IndexingProgress.None, cancellationToken);
+
+    /// <summary>Indexes with what upstream prints to stdout going to <paramref name="stdout"/>, and its stderr to <paramref name="stderr"/>.</summary>
+    private static Task<int> Index(TypeScriptOptions options, Action<string> stdout, Action<string> stderr, IIndexingProgress progress, CancellationToken cancellationToken)
     {
         var projects = new List<string>(options.Projects);
         try
@@ -46,7 +50,7 @@ public sealed class TypeScriptIndexer : IIndexer
         }
         catch (Exception e) when (e is IOException or JsonException)
         {
-            stderr.WriteLine($"error: cannot list workspaces: {e.Message}");
+            stderr($"error: cannot list workspaces: {e.Message}");
             return Task.FromResult(1);
         }
 
@@ -68,7 +72,7 @@ public sealed class TypeScriptIndexer : IIndexer
             foreach (var project in projects)
             {
                 var root = Path.GetFullPath(project, options.Cwd).Replace('\\', '/');
-                IndexSingleProject(options, root, project == "." ? options.Cwd : project, indexedProjects, indexedFiles, writer, stdout, stderr, ref documentCount, definedSymbols, referencedSymbols, cancellationToken);
+                IndexSingleProject(options, root, project == "." ? options.Cwd : project, indexedProjects, indexedFiles, writer, stdout, stderr, progress, ref documentCount, definedSymbols, referencedSymbols, cancellationToken);
             }
 
             // Global symbols referenced but never defined in this index (e.g. unresolved externals) need an external
@@ -83,17 +87,17 @@ public sealed class TypeScriptIndexer : IIndexer
         {
             File.Delete(options.Output);
             var shown = JsonSerializer.Serialize(projects);
-            stdout.WriteLine($"error: no files got indexed. To fix this problem, make sure that the TypeScript projects {shown} contain input files or reference other projects.");
+            stdout($"error: no files got indexed. To fix this problem, make sure that the TypeScript projects {shown} contain input files or reference other projects.");
             return Task.FromResult(1);
         }
 
-        stdout.WriteLine($"done {options.Output}");
+        stdout($"done {options.Output}");
         return Task.FromResult(0);
     }
 
     private static void IndexSingleProject(
         TypeScriptOptions options, string projectRoot, string displayName, HashSet<string> indexedProjects, HashSet<string> indexedFiles,
-        IndexWriter writer, TextWriter stdout, TextWriter stderr, ref int documentCount,
+        IndexWriter writer, Action<string> stdout, Action<string> stderr, IIndexingProgress progress, ref int documentCount,
         HashSet<string> definedSymbols, HashSet<string> referencedSymbols, CancellationToken ct)
     {
         if (!indexedProjects.Add(projectRoot)) { return; }
@@ -105,12 +109,12 @@ public sealed class TypeScriptIndexer : IIndexer
             {
                 if (options.InferTsconfig || options.Projects.Count == 0 && !options.NpmWorkspaces && !options.YarnWorkspaces && !options.YarnBerryWorkspaces && !options.PnpmWorkspaces)
                 {
-                    if (!options.InferTsconfig) { stderr.WriteLine($"info: no tsconfig.json in {displayName}; inferring one (equivalent to --infer-tsconfig)"); }
+                    if (!options.InferTsconfig) { stderr($"info: no tsconfig.json in {displayName}; inferring one (equivalent to --infer-tsconfig)"); }
                     File.WriteAllText(configFile, TsConfig.InferTsconfig(projectRoot));
                 }
                 else
                 {
-                    stderr.WriteLine($"- {displayName} (missing tsconfig.json)");
+                    stderr($"- {displayName} (missing tsconfig.json)");
                     return;
                 }
             }
@@ -120,7 +124,7 @@ public sealed class TypeScriptIndexer : IIndexer
             configFile = projectRoot;
             if (!File.Exists(configFile))
             {
-                stderr.WriteLine($"- {displayName} (missing tsconfig.json)");
+                stderr($"- {displayName} (missing tsconfig.json)");
                 return;
             }
         }
@@ -128,20 +132,20 @@ public sealed class TypeScriptIndexer : IIndexer
         var config = TsConfig.Load(configFile, out var error);
         if (config is null)
         {
-            stdout.WriteLine(error);
+            stdout(error ?? "");
             return;
         }
 
         foreach (var reference in config.References)
         {
-            IndexSingleProject(options, reference, reference, indexedProjects, indexedFiles, writer, stdout, stderr, ref documentCount, definedSymbols, referencedSymbols, ct);
+            IndexSingleProject(options, reference, reference, indexedProjects, indexedFiles, writer, stdout, stderr, progress, ref documentCount, definedSymbols, referencedSymbols, ct);
         }
 
         if (config.FileNames.Count == 0) { return; }
         var started = DateTime.UtcNow;
-        var program = new TsProgram { Warn = stderr.WriteLine, Libs = LibStore.For(config), CustomConditions = config.CustomConditions ?? [], Paths = config.Paths, PathsBase = config.PathsBase };
+        var program = new TsProgram { Warn = stderr, Libs = LibStore.For(config), CustomConditions = config.CustomConditions ?? [], Paths = config.Paths, PathsBase = config.PathsBase };
         var checker = new Checker(program);
-        var packages = new Packages(projectRoot);
+        var packages = new Packages(projectRoot, stderr);
         var symbolCache = new Dictionary<Node, ScipSymbol>();
         var constructors = new Dictionary<Node, bool>();
         var projectFileCount = 0;
@@ -150,11 +154,15 @@ public sealed class TypeScriptIndexer : IIndexer
         var projectFiles = new HashSet<string>(config.FileNames.Select(TsProgram.Normalize), StringComparer.Ordinal);
         var ordered = program.ProgramOrder(config.FileNames).Where(projectFiles.Contains).ToList();
         var orderedSet = new HashSet<string>(ordered, StringComparer.Ordinal);
-        foreach (var fileName in ordered.Concat(config.FileNames.Select(TsProgram.Normalize).Where(f => !orderedSet.Contains(f))))
+        var fileNames = ordered.Concat(config.FileNames.Select(TsProgram.Normalize).Where(f => !orderedSet.Contains(f))).ToList();
+        var total = fileNames.Count(f => !indexedFiles.Contains(f));
+        var done = 0;
+        foreach (var fileName in fileNames)
         {
             ct.ThrowIfCancellationRequested();
             projectFileCount++;
             if (indexedFiles.Contains(fileName)) { continue; }
+            progress.File(IndexingProgress.Relative(options.Cwd, fileName), done++, total);
             var sourceFile = program.GetFile(fileName);
             if (sourceFile is null) { continue; }
             var document = new Document
@@ -164,14 +172,14 @@ public sealed class TypeScriptIndexer : IIndexer
             };
             var language = LanguageForFileName(fileName);
             if (language is not null) { document.Language = language; }
-            var visitor = new FileIndexer(checker, options.Cwd, options.MaxFileByteSize, document, symbolCache, constructors, packages, sourceFile, stdout.WriteLine);
+            var visitor = new FileIndexer(checker, options.Cwd, options.MaxFileByteSize, document, symbolCache, constructors, packages, sourceFile, stdout);
             try
             {
                 visitor.Index();
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                stderr.WriteLine($"unexpected error indexing {fileName}: {e}");
+                stderr($"unexpected error indexing {fileName}: {e}");
             }
 
             if (document.Occurrences.Count > 0)
@@ -207,10 +215,10 @@ public sealed class TypeScriptIndexer : IIndexer
 
         if (emitted == 0 && projectFileCount > 0 && indexedFiles.Count == 0)
         {
-            stderr.WriteLine($"error: no indexable files in project '{displayName}'");
+            stderr($"error: no indexable files in project '{displayName}'");
         }
 
-        stdout.WriteLine($"+ {displayName} ({(int)(DateTime.UtcNow - started).TotalMilliseconds}ms)");
+        stdout($"+ {displayName} ({(int)(DateTime.UtcNow - started).TotalMilliseconds}ms)");
     }
 
     /// <summary>Port of <c>languageForFileName</c>: exact names of SCIP's Language enum.</summary>

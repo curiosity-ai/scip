@@ -45,7 +45,7 @@ public sealed class PhpIndexer : IIndexer
         var root = Path.GetFullPath(options.ProjectRoot).TrimEnd(Path.DirectorySeparatorChar);
         try
         {
-            var indexer = new PhpProjectIndexer(root, "0.0.1", options.Arguments, phpVersion, Console.Error.WriteLine);
+            var indexer = new PhpProjectIndexer(root, "0.0.1", options.Arguments, phpVersion, options.Progress.Message, options.Progress);
             await using var stream = File.Create(options.OutputPath);
             using var writer = new IndexWriter(stream, leaveOpen: true);
             var (_, ext) = indexer.Run(
@@ -64,7 +64,7 @@ public sealed class PhpIndexer : IIndexer
         }
         catch (InvalidOperationException e)
         {
-            await Console.Error.WriteLineAsync(e.Message);
+            options.Progress.Message(e.Message);
             return 1;
         }
     }
