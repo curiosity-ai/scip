@@ -9,5 +9,6 @@
 | `corpus/chi.upstream.scip` | Index of `corpus/chi` produced by the real scip-go v0.2.10 (`.reference/scip-go` @ `e44a76b2`, built with Go 1.26.0) on linux/amd64 with `--module-version=v0 --go-version=go1.26` | derived from the above |
 
 The upstream goldens were generated on macOS (e.g. `testdata/conflicting_test_symbols` contains a file constrained to
-`!linux && !windows && !freebsd`), so the snapshot harness indexes with `GOOS=darwin GOARCH=arm64`, and with Go 1.26's
-standard library (only the set of standard library interfaces implemented by local types depends on that).
+`!linux && !windows && !freebsd`), so the snapshot harness indexes with `GOOS=darwin GOARCH=arm64`. They were produced with Go 1.26's standard library;
+the harness uses whichever GOROOT is installed (Go 1.24 in the development container) and still matches, since the cases only depend on
+stable standard library APIs.
