@@ -2,12 +2,12 @@
 
 A C# / .NET 11 port of [SCIP](https://github.com/scip-code/scip), the Code Intelligence Protocol — the protocol
 library, the `scip` CLI, and the per-language indexers
-(Java, TypeScript, Rust, C/C++, Ruby, Python, C#, Dart, PHP, ABAP incl. CDS/RAP), plus native indexers for languages without an
-upstream SCIP indexer (COBOL, Visual Basic 6, PL/I, Fortran, Delphi, Pascal, SQL in 25+ dialects incl. SAP HANA, Snowflake and BigQuery, SAP CAP CDS, SAP UI5/Fiori).
+(Java, TypeScript, Rust, C/C++, Ruby, Python, C#/VB incl. XAML, Dart, PHP, ABAP incl. CDS/RAP), plus native indexers for languages without an
+upstream SCIP indexer (COBOL, Visual Basic 6, PL/I, Fortran, Delphi, Pascal, SQL in 25+ dialects incl. SAP HANA, Snowflake and BigQuery, SAP CAP CDS, SAP UI5/Fiori, F#).
 
-> **Status: working port, partial fidelity.** The core library, the `scip` CLI commands and all nineteen indexers are implemented
-> and tested: nine pure-C# ports of the upstream `scip-*` indexers, an ABAP indexer built on a C# port of abaplint, and nine
-> original native indexers, all of varying completeness. See [TODO.md](TODO.md) for the roadmap.
+> **Status: working port, partial fidelity.** The core library, the `scip` CLI commands and all twenty indexers are implemented
+> and tested: nine pure-C# ports of the upstream `scip-*` indexers, an ABAP indexer built on a C# port of abaplint, and ten
+> original indexers (F# on FSharp.Compiler.Service), all of varying completeness. See [TODO.md](TODO.md) for the roadmap.
 
 ## Layout
 
@@ -25,7 +25,7 @@ tests/ScipSharp.Tests      TUnit tests
 ```bash
 dotnet tool install -g ScipSharp.Cli  # the `scip` command
 scip index python --project-root .   # also: dotnet, java, typescript, rust, clang, ruby, dart, php, abap,
-                                     #       cobol, vb6, pli, fortran, delphi, pascal, sql, cap, ui5
+                                     #       cobol, vb6, pli, fortran, delphi, pascal, sql, cap, ui5, fsharp
 scip print index.scip
 ```
 
@@ -37,7 +37,7 @@ NuGet packages (all published from `main` by `.azure-devops/build-nuget.yml`):
 | `ScipSharp` | core library: protobuf types, symbols, positions, index writer (namespace `ScipSharp`) |
 | `ScipSharp.Indexing` | indexer abstractions (`IIndexer`) |
 | `ScipSharp.Indexer.DotNet` / `.Java` / `.TypeScript` / `.Python` / `.Ruby` / `.Rust` / `.Clang` / `.Dart` / `.Php` / `.Abap` | one package per language indexer |
-| `ScipSharp.Indexer.Cobol` / `.Vb6` / `.Pli` / `.Fortran` / `.Delphi` / `.Pascal` / `.Sql` / `.Cap` / `.Ui5` | one package per native language indexer |
+| `ScipSharp.Indexer.Cobol` / `.Vb6` / `.Pli` / `.Fortran` / `.Delphi` / `.Pascal` / `.Sql` / `.Cap` / `.Ui5` / `.FSharp` | one package per native language indexer |
 
 ## Build & test
 

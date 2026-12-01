@@ -27,6 +27,7 @@
 | abaplint (`packages/core`, via an existing C# port; no upstream SCIP indexer) | `src/Indexers/ScipSharp.Indexer.Abap` | new indexer (see its README) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Cap` | new indexer (see TODO.md for gaps) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Ui5` | new indexer (see TODO.md for gaps) |
+| (none — FSharp.Compiler.Service) | `src/Indexers/ScipSharp.Indexer.FSharp` | new indexer (see TODO.md for gaps) |
 
 ## Key differences from the Go implementation
 
@@ -55,6 +56,28 @@ indexer, so there are two loaders:
   is restored, so types from NuGet packages stay unresolved. This keeps the indexer within the no-toolchain rule.
 
 The snapshot fixtures run through both loaders and must produce the same output, except for the references to NuGet types.
+
+**XAML.** XAML files of the indexed projects (Page/ApplicationDefinition/MauiXaml/AvaloniaXaml/None/Content items and
+`**/*.xaml`/`**/*.axaml`) are parsed by a hand-written, position-preserving, iterative tokenizer and markup-extension
+parser, then resolved against the project's Roslyn compilation, so every symbol is the C# indexer's own. XAML namespaces
+resolve through `clr-namespace:`/`using:` and the `XmlnsDefinitionAttribute`s of the references; WinUI/UWP and
+unreferenced frameworks use built-in tables, giving best-effort external symbols. The members the XAML build tasks
+generate (`x:Name` fields, `InitializeComponent`) are added to the compilation as one synthetic, never-emitted source
+document when missing, so code-behind binds to `Ns/MainWindow#okButton.`, which the XAML document defines. Resource keys
+are per-file symbols resolved via merged dictionaries and `App.xaml`.
+
+### F# (`ScipSharp.Indexer.FSharp`)
+
+No upstream. Built on FSharp.Compiler.Service, the F# compiler as a library, used in process the way the .NET indexer uses
+Roslyn; nothing external is run. `.fsproj` files are read without MSBuild (compile order, conditions,
+`Directory.Build.props`, central package versions). References come from the targeting pack on disk (else the bundled .NET
+11 reference assemblies), from the NuGet cache via `project.assets.json` or a nuspec walk, and FSharp.Core from the cache or
+the indexer's own copy. Script `#r`/`#load` directives are resolved by the indexer and blanked out before FCS sees the
+script. Symbols use scip-dotnet's scheme for the compiled assembly (modules are static classes, union cases nested classes
+or properties, optional extensions `Type.Member` methods, `[<CLIEvent>]` members events; compiled names and metadata-order
+overload numbers), verified by compiling the fixture with FCS and reading it back with Roslyn, and by comparing BCL symbols
+with the .NET indexer. It is a separate package so that the FCS dependency (about 11 MB compressed) stays out of
+`ScipSharp.Indexer.DotNet`; in mixed solutions C# references to F# types still need the built F# assembly.
 
 ### Indexers without an upstream SCIP project
 
