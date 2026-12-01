@@ -20,8 +20,29 @@
 *                         > CONSTANTS BEGIN OF travel_status,
 *                         > ```
      open     TYPE c LENGTH 1 VALUE 'O', "Open
+*    ^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.OPEN.
+*         kind Constant
+*         display_name open
+*         documentation
+*         > ```abap
+*         > CONSTANTS open TYPE c LENGTH 1 VALUE 'O',
+*         > ```
      accepted TYPE c LENGTH 1 VALUE 'A', "Accepted
+*    ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.ACCEPTED.
+*             kind Constant
+*             display_name accepted
+*             documentation
+*             > ```abap
+*             > CONSTANTS accepted TYPE c LENGTH 1 VALUE 'A',
+*             > ```
      rejected TYPE c LENGTH 1 VALUE 'X', "Rejected
+*    ^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.REJECTED.
+*             kind Constant
+*             display_name rejected
+*             documentation
+*             > ```abap
+*             > CONSTANTS rejected TYPE c LENGTH 1 VALUE 'X',
+*             > ```
    END OF travel_status.
  
      METHODS:
@@ -522,9 +543,11 @@
  LOOP AT entities INTO entity WHERE TravelID IS NOT INITIAL.
 *        ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#EARLYNUMBERING_CREATE().(ENTITIES)
 *                      ^^^^^^ reference local 4
+*                                   ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TRAVELID.
    APPEND CORRESPONDING #( entity ) TO mapped-travel.
 *                          ^^^^^^ reference local 4
 *                                      ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#EARLYNUMBERING_CREATE().(MAPPED)
+*                                             ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  ENDLOOP.
  
  DATA(entities_wo_travelid) = entities.
@@ -539,6 +562,7 @@
  "Remove the entries with an existing Travel ID
  DELETE entities_wo_travelid WHERE TravelID IS NOT INITIAL.
 *       ^^^^^^^^^^^^^^^^^^^^ reference local 7
+*                                  ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TRAVELID.
    IF use_number_range = abap_true.
 *     ^^^^^^^^^^^^^^^^ reference local 6
    "Get numbers
@@ -598,6 +622,7 @@
 *                                     ^^^^^^^^^^^^^^^^ reference local 11
                        ) TO reported-travel.
 *                           ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#EARLYNUMBERING_CREATE().(REPORTED)
+*                                    ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
          APPEND VALUE #(  %cid      = entity-%cid
 *                                     ^^^^^^ reference local 4
                           %key      = entity-%key
@@ -606,6 +631,7 @@
 *                                     ^^^^^^ reference local 4
                        ) TO failed-travel.
 *                           ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#EARLYNUMBERING_CREATE().(FAILED)
+*                                  ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
        ENDLOOP.
        EXIT.
    ENDTRY.
@@ -649,6 +675,7 @@
 * ^^^^^^^^^^^^^ reference local 5
   entity-TravelID = travel_id_max.
 * ^^^^^^ reference local 4
+*        ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TRAVELID.
 *                   ^^^^^^^^^^^^^ reference local 5
  
   APPEND VALUE #( %cid      = entity-%cid
@@ -659,6 +686,7 @@
 *                             ^^^^^^ reference local 4
                 ) TO mapped-travel.
 *                    ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#EARLYNUMBERING_CREATE().(MAPPED)
+*                           ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  ENDLOOP.
  
    ENDMETHOD.
@@ -703,6 +731,7 @@
  "If overall travel status is already set, do nothing, i.e. remove such instances
  DELETE travels WHERE OverallStatus IS NOT INITIAL.
 *       ^^^^^^^ reference local 13
+*                     ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
  CHECK travels IS NOT INITIAL.
 *      ^^^^^^^ reference local 13
  
@@ -723,7 +752,9 @@
 *                                ^^^^^^^ reference local 13
 *                                                    ^^^^^^ reference local 16
                                            OverallStatus = travel_status-open ) )
+*                                          ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
 *                                                          ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.
+*                                                                        ^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.OPEN.
  REPORTED DATA(update_reported).
 *              ^^^^^^^^^^^^^^^ definition local 15
 *                              kind Variable
@@ -786,8 +817,11 @@
        customers = CORRESPONDING #( travels DISCARDING DUPLICATES MAPPING customer_id = customerID EXCEPT * ).
 *      ^^^^^^^^^ reference local 18
 *                                   ^^^^^^^ reference local 17
+*                                                                         ^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CUSTOMER`#CUSTOMER_ID.
+*                                                                                       ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
        DELETE customers WHERE customer_id IS INITIAL.
 *             ^^^^^^^^^ reference local 18
+*                             ^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CUSTOMER`#CUSTOMER_ID.
        IF customers IS NOT INITIAL.
 *         ^^^^^^^^^ reference local 18
  
@@ -824,12 +858,15 @@
                           %state_area          = 'VALIDATE_CUSTOMER'
                         ) TO reported-travel.
 *                            ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATECUSTOMER().(REPORTED)
+*                                     ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
          IF travel-CustomerID IS  INITIAL.
 *           ^^^^^^ reference local 20
+*                  ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
            APPEND VALUE #( %tky = travel-%tky ) TO failed-travel.
 *                                 ^^^^^^ reference local 20
 *                                                  ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATECUSTOMER().(FAILED)
+*                                                         ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
            APPEND VALUE #( %tky                = travel-%tky
 *                                                ^^^^^^ reference local 20
@@ -841,17 +878,22 @@
                                                                    severity = if_abap_behv_message=>severity-error )
 *                                                                             ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV_MESSAGE#
                            %element-CustomerID = if_abap_behv=>mk-on
+*                                   ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
 *                                                ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
                          ) TO reported-travel.
 *                             ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATECUSTOMER().(REPORTED)
+*                                      ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
          ELSEIF travel-CustomerID IS NOT INITIAL AND NOT line_exists( valid_customers[ customer_id = travel-CustomerID ] ).
 *               ^^^^^^ reference local 20
+*                      ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
 *                                                                     ^^^^^^^^^^^^^^^ reference local 19
 *                                                                                                    ^^^^^^ reference local 20
+*                                                                                                           ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
            APPEND VALUE #(  %tky = travel-%tky ) TO failed-travel.
 *                                  ^^^^^^ reference local 20
 *                                                   ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATECUSTOMER().(FAILED)
+*                                                          ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
            APPEND VALUE #(  %tky                = travel-%tky
 *                                                 ^^^^^^ reference local 20
@@ -860,14 +902,17 @@
 *                                                     ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CM_FLIGHT_MESSAGES`#
                                                                    customer_id = travel-customerid
 *                                                                                ^^^^^^ reference local 20
+*                                                                                       ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
                                                                    textid      = /dmo/cm_flight_messages=>customer_unkown
 *                                                                                ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CM_FLIGHT_MESSAGES`#
                                                                    severity    = if_abap_behv_message=>severity-error )
 *                                                                                ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV_MESSAGE#
                             %element-CustomerID = if_abap_behv=>mk-on
+*                                    ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
 *                                                 ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
                          ) TO reported-travel.
 *                             ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATECUSTOMER().(REPORTED)
+*                                      ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
          ENDIF.
  
        ENDLOOP.
@@ -921,12 +966,15 @@
 *                                            ^^^^^^ reference local 22
                         %state_area        = 'VALIDATE_DATES' ) TO reported-travel.
 *                                                                  ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().(REPORTED)
+*                                                                           ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
        IF travel-BeginDate IS INITIAL.
 *         ^^^^^^ reference local 22
+*                ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
          APPEND VALUE #( %tky = travel-%tky ) TO failed-travel.
 *                               ^^^^^^ reference local 22
 *                                                ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().(FAILED)
+*                                                       ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
          APPEND VALUE #( %tky               = travel-%tky
 *                                             ^^^^^^ reference local 22
@@ -938,16 +986,21 @@
                                                                  severity = if_abap_behv_message=>severity-error )
 *                                                                           ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV_MESSAGE#
                        %element-BeginDate = if_abap_behv=>mk-on ) TO reported-travel.
+*                               ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                                           ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                                    ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().(REPORTED)
+*                                                                             ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
        ENDIF.
        IF travel-BeginDate < cl_abap_context_info=>get_system_date( ) AND travel-BeginDate IS NOT INITIAL.
 *         ^^^^^^ reference local 22
+*                ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                            ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
 *                                                                         ^^^^^^ reference local 22
+*                                                                                ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
          APPEND VALUE #( %tky               = travel-%tky ) TO failed-travel.
 *                                             ^^^^^^ reference local 22
 *                                                              ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().(FAILED)
+*                                                                     ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
          APPEND VALUE #( %tky               = travel-%tky
 *                                             ^^^^^^ reference local 22
@@ -956,19 +1009,24 @@
 *                                                 ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CM_FLIGHT_MESSAGES`#
                                                                  begin_date = travel-BeginDate
 *                                                                             ^^^^^^ reference local 22
+*                                                                                    ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
                                                                  textid     = /dmo/cm_flight_messages=>begin_date_on_or_bef_sysdate
 *                                                                             ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CM_FLIGHT_MESSAGES`#
                                                                  severity   = if_abap_behv_message=>severity-error )
 *                                                                             ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV_MESSAGE#
                          %element-BeginDate = if_abap_behv=>mk-on ) TO reported-travel.
+*                                 ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                                             ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                                      ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().(REPORTED)
+*                                                                               ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
        ENDIF.
        IF travel-EndDate IS INITIAL.
 *         ^^^^^^ reference local 22
+*                ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
          APPEND VALUE #( %tky = travel-%tky ) TO failed-travel.
 *                               ^^^^^^ reference local 22
 *                                                ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().(FAILED)
+*                                                       ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
          APPEND VALUE #( %tky               = travel-%tky
 *                                             ^^^^^^ reference local 22
@@ -980,18 +1038,25 @@
                                                                 severity = if_abap_behv_message=>severity-error )
 *                                                                          ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV_MESSAGE#
                          %element-EndDate   = if_abap_behv=>mk-on ) TO reported-travel.
+*                                 ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
 *                                             ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                                      ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().(REPORTED)
+*                                                                               ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
        ENDIF.
        IF travel-EndDate < travel-BeginDate AND travel-BeginDate IS NOT INITIAL
 *         ^^^^^^ reference local 22
+*                ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
 *                          ^^^^^^ reference local 22
+*                                 ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                                               ^^^^^^ reference local 22
+*                                                      ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
                                             AND travel-EndDate IS NOT INITIAL.
 *                                               ^^^^^^ reference local 22
+*                                                      ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
          APPEND VALUE #( %tky = travel-%tky ) TO failed-travel.
 *                               ^^^^^^ reference local 22
 *                                                ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().(FAILED)
+*                                                       ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
          APPEND VALUE #( %tky               = travel-%tky
 *                                             ^^^^^^ reference local 22
@@ -1002,15 +1067,20 @@
 *                                                                             ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CM_FLIGHT_MESSAGES`#
                                                                  begin_date = travel-BeginDate
 *                                                                             ^^^^^^ reference local 22
+*                                                                                    ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
                                                                  end_date   = travel-EndDate
 *                                                                             ^^^^^^ reference local 22
+*                                                                                    ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
                                                                  severity   = if_abap_behv_message=>severity-error )
 *                                                                             ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV_MESSAGE#
                          %element-BeginDate = if_abap_behv=>mk-on
+*                                 ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                                             ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
                          %element-EndDate   = if_abap_behv=>mk-on ) TO reported-travel.
+*                                 ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
 *                                             ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                                      ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#VALIDATEDATES().(REPORTED)
+*                                                                               ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
        ENDIF.
      ENDLOOP.
  
@@ -1066,6 +1136,7 @@
      APPEND VALUE #( %tky                       = <key_with_valid_discount>-%tky ) TO failed-travel.
 *                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^ reference local 25
 *                                                                                     ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#DEDUCTDISCOUNT().(FAILED)
+*                                                                                            ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
      APPEND VALUE #( %tky                       = <key_with_valid_discount>-%tky
 *                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^ reference local 25
@@ -1076,11 +1147,13 @@
                                                        severity = if_abap_behv_message=>severity-error )
 *                                                                 ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV_MESSAGE#
                      %element-TotalPrice        = if_abap_behv=>mk-on
+*                             ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TOTALPRICE.
 *                                                 ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
                      %op-%action-deductDiscount = if_abap_behv=>mk-on
 *                                                 ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
                    ) TO reported-travel.
 *                       ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#DEDUCTDISCOUNT().(REPORTED)
+*                                ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
      " remove invalid discount value
      DELETE keys_with_valid_discount.
@@ -1148,11 +1221,13 @@
 *                     > DATA(reduced_fee) = <travel>-BookingFee * ( 1 - percentage ) .
 *                     > ```
 *                        ^^^^^^^^ reference local 27
+*                                 ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BOOKINGFEE.
 *                                                    ^^^^^^^^^^ reference local 28
  
      APPEND VALUE #( %tky       = <travel>-%tky
 *                                 ^^^^^^^^ reference local 27
                      BookingFee = reduced_fee
+*                    ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BOOKINGFEE.
 *                                 ^^^^^^^^^^^ reference local 30
                    ) TO travels_for_update.
 *                       ^^^^^^^^^^^^^^^^^^ reference local 23
@@ -1275,6 +1350,7 @@
 *                                                         ^^^^^^^^ reference local 36
                       %data     = CORRESPONDING #( <travel> EXCEPT TravelID )
 *                                                  ^^^^^^^^ reference local 36
+*                                                                  ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TRAVELID.
                    )
        TO travels ASSIGNING FIELD-SYMBOL(<new_travel>).
 *         ^^^^^^^ reference local 33
@@ -1290,15 +1366,19 @@
        "" BeginDate must be on or after system date
        <new_travel>-BeginDate     = cl_abap_context_info=>get_system_date( ).
 *      ^^^^^^^^^^^^ reference local 37
+*                   ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                                   ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
        "" EndDate must be after BeginDate
        <new_travel>-EndDate       = cl_abap_context_info=>get_system_date( ) + 30.
 *      ^^^^^^^^^^^^ reference local 37
+*                   ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
 *                                   ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
        "" OverallStatus of new instances must be set to open ('O')
        <new_travel>-OverallStatus = travel_status-open.
 *      ^^^^^^^^^^^^ reference local 37
+*                   ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
 *                                   ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.
+*                                                 ^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.OPEN.
     ENDLOOP.
  
     " create new BO instance
@@ -1331,7 +1411,9 @@
     " set the new BO instances
     mapped-travel   =  mapped_create-travel .
 *   ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#COPYTRAVEL().(MAPPED)
+*          ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
 *                      ^^^^^^^^^^^^^ reference local 38
+*                                    ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  ENDMETHOD.
 *         ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#COPYTRAVEL().
  
@@ -1366,7 +1448,9 @@
 *                               ^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#ACCEPTTRAVEL().(KEYS)
 *                                                      ^^^ reference local 40
                                         OverallStatus = travel_status-accepted ) )  " 'A'
+*                                       ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
 *                                                       ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.
+*                                                                     ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.ACCEPTED.
     FAILED failed
 *          ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#ACCEPTTRAVEL().(FAILED)
     REPORTED reported.
@@ -1438,7 +1522,9 @@
 *                               ^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#REJECTTRAVEL().(KEYS)
 *                                                      ^^^ reference local 43
                                         OverallStatus = travel_status-rejected ) )  " 'X'
+*                                       ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
 *                                                       ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.
+*                                                                     ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.REJECTED.
     FAILED failed
 *          ^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#REJECTTRAVEL().(FAILED)
     REPORTED reported.
@@ -1528,13 +1614,17 @@
  
                          %features-%update      = COND #( WHEN travel-OverallStatus = travel_status-accepted
 *                                                              ^^^^^^ reference local 46
+*                                                                     ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
 *                                                                                     ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.
+*                                                                                                   ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.ACCEPTED.
                                                          THEN if_abap_behv=>fc-o-disabled ELSE if_abap_behv=>fc-o-enabled   )
 *                                                             ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                                                              ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
                          %features-%delete      = COND #( WHEN travel-OverallStatus = travel_status-open
 *                                                              ^^^^^^ reference local 46
+*                                                                     ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
 *                                                                                     ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.
+*                                                                                                   ^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.OPEN.
                                                          THEN if_abap_behv=>fc-o-enabled ELSE if_abap_behv=>fc-o-disabled   )
 *                                                             ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                                                             ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
@@ -1545,8 +1635,11 @@
  *                        %action-rejectTravel   = COND #( WHEN travel-OverallStatus = travel_status-rejected
  *                                                          THEN if_abap_behv=>fc-o-disabled ELSE if_abap_behv=>fc-o-enabled   )
                          %action-deductDiscount = COND #( WHEN travel-OverallStatus = travel_status-open
+*                                ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DEDUCTDISCOUNT().
 *                                                              ^^^^^^ reference local 46
+*                                                                     ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
 *                                                                                     ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.
+*                                                                                                   ^^^^ reference scip-abap abap rap100 . ZRAP100_BP_TRAVELTP_SOL/LHC_TRAVEL#TRAVEL_STATUS.OPEN.
                                                            THEN if_abap_behv=>fc-o-enabled ELSE if_abap_behv=>fc-o-disabled   )
 *                                                               ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                                                               ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#

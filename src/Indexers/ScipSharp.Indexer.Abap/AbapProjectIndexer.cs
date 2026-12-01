@@ -107,16 +107,19 @@ internal sealed partial class AbapProjectIndexer
         var scopes = results.SelectMany(r => AllScopes(r.Spaghetti.GetTop(), [])).ToList();
         DeclareObjectOriented(objects, scopes);
         DeclareScopes(scopes);
+        DeclareComponents();
         AddRelationships();
         foreach (var (node, _) in scopes)
         {
             foreach (var r in node.GetData().References)
             {
                 AddReference(r);
+                RememberResolved(r);
             }
         }
 
         ReferenceCds();
+        DeclareRapShapes();
         foreach (var f in _files.Values.Where(f => f.Abap != null))
         {
             StatementOccurrences(f);
@@ -341,6 +344,7 @@ internal sealed partial class AbapProjectIndexer
                 foreach (var p in m.GetParameters()?.GetAll() ?? [])
                 {
                     Declare(p.GetFilename(), p.GetToken(), p.GetName(), AbapSymbols.Child(ms, AbapSymbols.Parameter(p.GetName())), Kind.Parameter);
+                    RememberTyped(p);
                 }
             }
 
@@ -349,16 +353,19 @@ internal sealed partial class AbapProjectIndexer
             {
                 var kind = a.GetMeta().Contains(IdentifierMeta.Static) ? Kind.StaticField : Kind.Field;
                 Declare(a.GetFilename(), a.GetToken(), a.GetName(), AbapSymbols.Child(symbol, AbapSymbols.Term(a.GetName())), kind);
+                RememberTyped(a);
             }
 
             foreach (var c in attributes?.GetConstants() ?? [])
             {
                 Declare(c.GetFilename(), c.GetToken(), c.GetName(), AbapSymbols.Child(symbol, AbapSymbols.Term(c.GetName())), Kind.Constant);
+                RememberTyped(c);
             }
 
             foreach (var t in def.GetTypeDefinitions()?.GetAll() ?? [])
             {
                 Declare(t.Type.GetFilename(), t.Type.GetToken(), t.Type.GetName(), AbapSymbols.Child(symbol, AbapSymbols.Type(t.Type.GetName())), Kind.Type);
+                RememberTyped(t.Type);
             }
 
             foreach (var e in def.GetEvents() ?? [])
@@ -410,6 +417,7 @@ internal sealed partial class AbapProjectIndexer
                 foreach (var p in form.GetTablesParameters().Concat(form.GetUsingParameters()).Concat(form.GetChangingParameters()))
                 {
                     Declare(p.GetFilename(), p.GetToken(), p.GetName(), AbapSymbols.Child(fs, AbapSymbols.Parameter(p.GetName())), Kind.Parameter);
+                    RememberTyped(p);
                 }
             }
         }
@@ -419,6 +427,7 @@ internal sealed partial class AbapProjectIndexer
             var data = node.GetData();
             foreach (var (isType, id) in data.Types.Values.Select(t => (true, t)).Concat(data.Vars.Values.Select(v => (false, v))))
             {
+                RememberTyped(id);
                 if (!_files.ContainsKey(id.GetFilename()) || _declarations.ContainsKey(Key(id.GetFilename(), id.GetToken(), id.GetName())))
                 {
                     continue;
@@ -471,7 +480,7 @@ internal sealed partial class AbapProjectIndexer
         new(file, token.GetStart().GetRow(), token.GetStart().GetCol(), AbapSymbols.Upper(name));
 
     /// <summary>Records a declaration; adds a definition occurrence when the token really spells the name.</summary>
-    private void Declare(string file, AbstractToken token, string name, string symbol, Kind kind, bool occurrence = true)
+    private void Declare(string file, AbstractToken token, string name, string symbol, Kind kind, bool occurrence = true, bool docAtToken = false)
     {
         if (!_files.TryGetValue(file, out var f))
         {
@@ -490,7 +499,7 @@ internal sealed partial class AbapProjectIndexer
         }
 
         var spelled = occurrence && AbapSymbols.Upper(token.GetStr()) == AbapSymbols.Upper(name) && token.GetStart() is not VirtualPosition;
-        var docs = spelled ? f.Documentation(token) : null;
+        var docs = spelled ? f.Documentation(token, docAtToken) : null;
         Info(symbol, name.TrimStart('!'), kind, f, null, docs);
         if (spelled)
         {
@@ -746,6 +755,7 @@ internal sealed partial class AbapProjectIndexer
             }
 
             RapStatementOccurrences(f, s);
+            ComponentOccurrences(f, s);
             switch (s.Get())
             {
                 case St.ClassImplementation:
@@ -1126,8 +1136,11 @@ internal sealed partial class AbapProjectIndexer
             return _statementsByRow.TryGetValue(row, out var found) ? found : [];
         }
 
-        /// <summary>The declaring statement, preceded by its ABAP Doc comment (<c>"!</c> lines).</summary>
-        public string? Documentation(AbstractToken token)
+        /// <summary>
+        /// The declaring statement, preceded by its ABAP Doc comment (<c>"!</c> lines): those above the statement, or with
+        /// <paramref name="atToken"/> those above the token (a component inside <c>BEGIN OF … END OF</c>).
+        /// </summary>
+        public string? Documentation(AbstractToken token, bool atToken = false)
         {
             if (Abap == null)
             {
@@ -1143,7 +1156,7 @@ internal sealed partial class AbapProjectIndexer
 
             var b = new StringBuilder();
             var doc = new List<string>();
-            for (var row = statement.GetStart().GetRow() - 2; row >= 0 && row < Rows.Length; row--)
+            for (var row = (atToken ? p.GetRow() : statement.GetStart().GetRow()) - 2; row >= 0 && row < Rows.Length; row--)
             {
                 var line = Rows[row].Trim();
                 if (!line.StartsWith("\"!", StringComparison.Ordinal))

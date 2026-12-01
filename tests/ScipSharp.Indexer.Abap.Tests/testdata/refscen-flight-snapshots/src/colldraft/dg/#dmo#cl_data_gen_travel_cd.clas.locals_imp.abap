@@ -62,6 +62,7 @@
      METHODS generate_description
        RETURNING VALUE(result) TYPE /dmo/a_travel_cd-description.
 *                                   ^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#
+*                                                    ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#DESCRIPTION.
  
      METHODS build_currency_code
        RETURNING VALUE(result) TYPE currency_code_type.
@@ -178,6 +179,7 @@
    METHOD generate_description.
      result = SWITCH /dmo/a_travel_cd-description(
 *                    ^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#
+*                                     ^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/A_TRAVEL_CD`#DESCRIPTION.
                                 ran_travel_description->get_next( )
                                 WHEN description_type-business_trip THEN |Business Trip|
                                 WHEN description_type-vacation      THEN |Vacation|

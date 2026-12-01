@@ -799,6 +799,7 @@ internal sealed partial class AbapProjectIndexer
         string? root = null;
         string? entity = null;
         string? fieldEntity = null;
+        string? operation = null;
         for (var i = 0; i < tokens.Count; i++)
         {
             var t = tokens[i];
@@ -807,6 +808,26 @@ internal sealed partial class AbapProjectIndexer
             if (t.GetStart() is VirtualPosition)
             {
                 continue;
+            }
+
+            // the types of what goes in and out: WITH/FROM a table of the entity (with %target for CREATE BY \_assoc),
+            // RESULT DATA(x) rows of the entity read (the target when read by an association), FAILED DATA(x) the responses
+            switch (upper)
+            {
+                case "CREATE" or "UPDATE" or "DELETE" or "EXECUTE" or "READ" when previous != "FOR":
+                    operation = upper;
+                    break;
+                case "WITH" or "FROM" when i + 1 < tokens.Count && entity != null && RapEntity(entity, null, null, requireKnown: true) is { } known:
+                    var target = operation == "CREATE" && fieldEntity != null ? fieldEntity : null;
+                    _expectedAt[tokens[i + 1]] = new RapShape(known, RapForm.Table, target);
+                    break;
+                case "RESULT" or "LINK" when previous != "BY":
+                    var read = fieldEntity ?? entity;
+                    EmlInlineShape(f, tokens, i, read == null ? null : RapEntity(read, null, null, requireKnown: true), bdef);
+                    break;
+                case "FAILED" or "REPORTED" or "MAPPED":
+                    EmlInlineShape(f, tokens, i, root ?? entity, bdef);
+                    break;
             }
 
             switch (upper)

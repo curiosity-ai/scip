@@ -38,7 +38,7 @@ public class Data
                 var found = new global::ScipSharp.Indexer.Abap.Syntax.Statements.Data().RunSyntax(((StatementNode)c), input);
                 if (found != null)
                 {
-                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType() });
+                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType(), Declaration = found });
                     if (found.GetValue() != null)
                     {
                         values[found.GetName()] = found.GetValue();
@@ -50,7 +50,7 @@ public class Data
                 var found = Data.RunSyntax(((StructureNode)c), input);
                 if (found != null)
                 {
-                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType() });
+                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType(), Declaration = found });
                 }
             }
             else if (c is StatementNode && ctyp is DataBegin)
@@ -90,12 +90,12 @@ public class Data
 
         if (table == true)
         {
-            return new TypedIdentifier(name, input.Filename, new TableType(new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components), new ITableOptions { WithHeader = true, KeyType = TableKeyType.@default }));
+            return IStructureComponent.Adopt(new TypedIdentifier(name, input.Filename, new TableType(new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components), new ITableOptions { WithHeader = true, KeyType = TableKeyType.@default })), components);
         }
         else
         {
             Dictionary<string, object?>? val = values.Keys.ToList().Count > 0 ? values : null;
-            return new TypedIdentifier(name, input.Filename, new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components), null, val);
+            return IStructureComponent.Adopt(new TypedIdentifier(name, input.Filename, new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components), null, val), components);
         }
     }
 

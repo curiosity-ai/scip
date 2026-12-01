@@ -52,7 +52,7 @@ CLASS lhc_travel IMPLEMENTATION.
   METHOD deductDiscount.
     DATA updates TYPE TABLE FOR UPDATE zi_rap_travel.
     LOOP AT keys INTO DATA(key).
-      APPEND VALUE #( %tky = key-%tky ) TO updates.
+      APPEND VALUE #( %tky = key-%tky %control-TotalPrice = if_abap_behv=>mk-on ) TO updates.
     ENDLOOP.
   ENDMETHOD.
 
@@ -66,9 +66,26 @@ CLASS lhc_travel IMPLEMENTATION.
   METHOD validateDates.
     DATA failed_travel TYPE TABLE FOR FAILED EARLY zi_rap_travel.
     CLEAR failed_travel.
+    READ ENTITIES OF zi_rap_travel IN LOCAL MODE
+      ENTITY Travel FIELDS ( BeginDate EndDate ) WITH CORRESPONDING #( keys )
+      RESULT DATA(travels).
+    LOOP AT travels ASSIGNING FIELD-SYMBOL(<travel>) WHERE BeginDate IS NOT INITIAL.
+      APPEND VALUE #( %tky = <travel>-%tky ) TO failed-travel.
+      APPEND VALUE #( %tky               = <travel>-%tky
+                      %element-BeginDate = if_abap_behv=>mk-on ) TO reported-travel.
+    ENDLOOP.
+    READ TABLE travels INTO DATA(first) WITH KEY TravelID = keys[ 1 ]-%tky-TravelID.
+    DATA(control) = VALUE zi_rap_travel-travelid( ).
   ENDMETHOD.
 
   METHOD earlynumbering_cba_booking.
+    LOOP AT entities INTO DATA(entity).
+      LOOP AT entity-%target INTO DATA(booking).
+        APPEND VALUE #( %cid      = booking-%cid
+                        %key-TravelID = entity-%key-TravelID
+                        BookingID = booking-BookingID ) TO mapped-booking.
+      ENDLOOP.
+    ENDLOOP.
   ENDMETHOD.
 
 ENDCLASS.

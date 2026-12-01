@@ -421,7 +421,9 @@
 *                          ^^^^^^ reference local 2
        APPEND VALUE #( %cid = travel-%cid TravelID = '00000001' ) TO mapped-travel.
 *                             ^^^^^^ reference local 2
+*                                         ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
 *                                                                    ^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CREATE().(MAPPED)
+*                                                                           ^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
      ENDLOOP.
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CREATE().
@@ -452,6 +454,7 @@
 *                              > ```
 *                                 ^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#ACCEPTTRAVEL().(KEYS)
 *                                               ^^^ reference local 4
+*                                                        ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#OVERALLSTATUS.
      READ ENTITIES OF zi_rap_travel IN LOCAL MODE
 *                     ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
        ENTITY Travel ALL FIELDS WITH CORRESPONDING #( keys )
@@ -508,9 +511,11 @@
 *                               > ```abap
 *                               > LOOP AT keys INTO DATA(key).
 *                               > ```
-       APPEND VALUE #( %tky = key-%tky ) TO updates.
+       APPEND VALUE #( %tky = key-%tky %control-TotalPrice = if_abap_behv=>mk-on ) TO updates.
 *                             ^^^ reference local 7
-*                                           ^^^^^^^ reference local 6
+*                                               ^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TOTALPRICE.
+*                                                            ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
+*                                                                                     ^^^^^^^ reference local 6
      ENDLOOP.
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#DEDUCTDISCOUNT().
@@ -565,6 +570,65 @@
 *                                                   ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
      CLEAR failed_travel.
 *          ^^^^^^^^^^^^^ reference local 9
+     READ ENTITIES OF zi_rap_travel IN LOCAL MODE
+*                     ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+       ENTITY Travel FIELDS ( BeginDate EndDate ) WITH CORRESPONDING #( keys )
+*             ^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+*                             ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#BEGINDATE.
+*                                       ^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#ENDDATE.
+*                                                                       ^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#VALIDATEDATES().(KEYS)
+       RESULT DATA(travels).
+*                  ^^^^^^^ definition local 10
+*                          kind Variable
+*                          display_name travels
+*                          documentation
+*                          > ```abap
+*                          > READ ENTITIES OF zi_rap_travel IN LOCAL MODE ENTITY Travel FIELDS ( BeginDate EndDate ) WITH CORRESPONDING #( keys ) RESULT DATA(travels).
+*                          > ```
+     LOOP AT travels ASSIGNING FIELD-SYMBOL(<travel>) WHERE BeginDate IS NOT INITIAL.
+*            ^^^^^^^ reference local 10
+*                                           ^^^^^^^^ definition local 11
+*                                                    kind Variable
+*                                                    display_name <travel>
+*                                                    documentation
+*                                                    > ```abap
+*                                                    > LOOP AT travels ASSIGNING FIELD-SYMBOL(<travel>) WHERE BeginDate IS NOT INITIAL.
+*                                                    > ```
+*                                                           ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#BEGINDATE.
+       APPEND VALUE #( %tky = <travel>-%tky ) TO failed-travel.
+*                             ^^^^^^^^ reference local 11
+*                                                ^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#VALIDATEDATES().(FAILED)
+*                                                       ^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+       APPEND VALUE #( %tky               = <travel>-%tky
+*                                           ^^^^^^^^ reference local 11
+                       %element-BeginDate = if_abap_behv=>mk-on ) TO reported-travel.
+*                               ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#BEGINDATE.
+*                                           ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
+*                                                                    ^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#VALIDATEDATES().(REPORTED)
+*                                                                             ^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+     ENDLOOP.
+     READ TABLE travels INTO DATA(first) WITH KEY TravelID = keys[ 1 ]-%tky-TravelID.
+*               ^^^^^^^ reference local 10
+*                                 ^^^^^ definition local 12
+*                                       kind Variable
+*                                       display_name first
+*                                       documentation
+*                                       > ```abap
+*                                       > READ TABLE travels INTO DATA(first) WITH KEY TravelID = keys[ 1 ]-%tky-TravelID.
+*                                       > ```
+*                                                 ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
+*                                                            ^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#VALIDATEDATES().(KEYS)
+*                                                                           ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
+     DATA(control) = VALUE zi_rap_travel-travelid( ).
+*         ^^^^^^^ definition local 13
+*                 kind Variable
+*                 display_name control
+*                 documentation
+*                 > ```abap
+*                 > DATA(control) = VALUE zi_rap_travel-travelid( ).
+*                 > ```
+*                          ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+*                                        ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#VALIDATEDATES().
  
@@ -577,6 +641,38 @@
 *                                    > ```abap
 *                                    > METHODS earlynumbering_cba_booking FOR NUMBERING IMPORTING entities FOR CREATE Travel\_Booking.
 *                                    > ```
+     LOOP AT entities INTO DATA(entity).
+*            ^^^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CBA_BOOKING().(ENTITIES)
+*                               ^^^^^^ definition local 14
+*                                      kind Variable
+*                                      display_name entity
+*                                      documentation
+*                                      > ```abap
+*                                      > LOOP AT entities INTO DATA(entity).
+*                                      > ```
+       LOOP AT entity-%target INTO DATA(booking).
+*              ^^^^^^ reference local 14
+*                                       ^^^^^^^ definition local 15
+*                                               kind Variable
+*                                               display_name booking
+*                                               documentation
+*                                               > ```abap
+*                                               > LOOP AT entity-%target INTO DATA(booking).
+*                                               > ```
+         APPEND VALUE #( %cid      = booking-%cid
+*                                    ^^^^^^^ reference local 15
+                         %key-TravelID = entity-%key-TravelID
+*                             ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#TRAVELID.
+*                                        ^^^^^^ reference local 14
+*                                                    ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
+                         BookingID = booking-BookingID ) TO mapped-booking.
+*                        ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#BOOKINGID.
+*                                    ^^^^^^^ reference local 15
+*                                            ^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#BOOKINGID.
+*                                                           ^^^^^^ reference scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CBA_BOOKING().(MAPPED)
+*                                                                  ^^^^^^^ reference scip-abap abap rap . ZI_RAP_BOOKING#
+       ENDLOOP.
+     ENDLOOP.
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap . ZBP_I_RAP_TRAVEL/LHC_TRAVEL#EARLYNUMBERING_CBA_BOOKING().
  

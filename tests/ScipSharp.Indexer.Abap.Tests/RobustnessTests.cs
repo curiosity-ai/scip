@@ -186,4 +186,55 @@ public class RobustnessTests
         var index = IndexWithin(root, TimeSpan.FromSeconds(30), stackSize: 16 * 1024 * 1024);
         await Assert.That(Occurrences(index, "zstress.prog.abap")).IsGreaterThanOrEqualTo(3 * n);
     }
+
+    [Test]
+    public async Task ManyComponentsAreLinkedInLinearTime()
+    {
+        // a structure of 3000 components, each read and written once, and a table of it read with 3000 keys
+        const int n = 3000;
+        var root = NewProject();
+        var source = new StringBuilder("REPORT zstress.\nTYPES: BEGIN OF ty_row,\n");
+        for (var i = 0; i < n; i++)
+        {
+            source.Append($"  f{i} TYPE i,\n");
+        }
+
+        source.Append("END OF ty_row.\nDATA ls TYPE ty_row.\nDATA lt TYPE STANDARD TABLE OF ty_row WITH DEFAULT KEY.\nSTART-OF-SELECTION.\n");
+        for (var i = 0; i < n; i++)
+        {
+            source.Append($"  ls-f{i} = ls-f{(i + 1) % n}.\n");
+        }
+
+        source.Append("  READ TABLE lt INTO ls WITH KEY ").Append(string.Join(" ", Enumerable.Range(0, n).Select(i => $"f{i} = {i}"))).Append(".\n");
+        AddProgram(root, "zstress", source.ToString());
+
+        var index = IndexWithin(root, TimeSpan.FromSeconds(60), stackSize: 16 * 1024 * 1024);
+        await Assert.That(Occurrences(index, "zstress.prog.abap")).IsGreaterThanOrEqualTo(4 * n);
+    }
+
+    [Test]
+    public async Task LongComponentChainsAndNestedValuesDoNotOverflowTheStack()
+    {
+        // a chain of 3000 components through references (far beyond the cap on a chain), and VALUE #( ) nested 1000 deep
+        const int n = 3000;
+        var root = NewProject();
+        var chain = string.Concat(Enumerable.Repeat("->next", n));
+        var value = string.Concat(Enumerable.Repeat("VALUE #( next = ", 1000)) + "lr" + string.Concat(Enumerable.Repeat(" )", 1000));
+        AddProgram(root, "zstress", $"""
+            REPORT zstress.
+            TYPES: BEGIN OF ty_node,
+                     value TYPE i,
+                     next  TYPE REF TO data,
+                   END OF ty_node.
+            DATA ls TYPE ty_node.
+            DATA lr TYPE REF TO ty_node.
+            START-OF-SELECTION.
+              lr{chain}->value = 1.
+              ls = {value}.
+              ls-value = 2.
+            """);
+
+        var index = IndexWithin(root, TimeSpan.FromSeconds(60));
+        await Assert.That(Occurrences(index, "zstress.prog.abap")).IsGreaterThanOrEqualTo(4);
+    }
 }

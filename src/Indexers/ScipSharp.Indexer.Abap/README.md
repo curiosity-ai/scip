@@ -24,6 +24,7 @@ If the root has an `abaplint.json`, its syntax settings (release, error namespac
 | CDS lexer and parser (view entities, views, projections, abstract/custom/external/table entities, table functions, hierarchies, extensions, annotations), CDS types | `Language/Cds`, `Language/Objects/DataDefinition.cs`, `CDSMetadataExtension.cs` |
 | BDEF parser | `Language/Bdef`, `Language/Objects/BehaviorDefinition.cs` |
 | SCIP emission | `AbapProjectIndexer.cs`, `AbapSymbols.cs`, `AbapIndexer.cs` |
+| Components of structures (`ls-field`, `VALUE #( field = … )`, `%tky-TravelID`) | `AbapProjectIndexer.Components.cs` |
 | CDS and RAP: what the sources declare and reference, readers for DCLS, SRVD and SRVB (no abaplint counterpart) | `Rap/` |
 
 The `Language/` folder is a C# port of the abaplint core (`packages/core` of https://github.com/abaplint/abaplint, MIT;
@@ -46,9 +47,44 @@ The indexer:
    service definition (`define service … { … }`): what they select from, expose or reference is what they use;
 4. adds what the syntax check resolves without recording a reference: `CALL FUNCTION 'NAME'`, `INCLUDE`, `SUBMIT`,
    `CLASS … IMPLEMENTATION`, and dictionary types and tables (`TYPE ztable`, `FROM ztable`);
-5. adds hover text (the declaring statement and its ABAP Doc `"!` comment) and relationships (super class,
+5. links the components of structures, see below;
+6. adds hover text (the declaring statement and its ABAP Doc `"!` comment) and relationships (super class,
    implemented interfaces, redefined methods);
-6. indexes the CDS and RAP sources and the ABAP that uses them, see below.
+7. indexes the CDS and RAP sources and the ABAP that uses them, see below.
+
+## Components of structures
+
+The syntax check records only the first name of a chain (`ls_row` in `ls_row-pos-x`). The rest is resolved with the types it
+computed: the structure types the chain goes through, the row type of a table, the type behind a data reference
+(`lr_row->name`, `lr->*-id`), the result of a functional method (`get( )-id`), and the row of a table expression
+(`lt[ id = 1 ]-name`, whose `id` is a component of the row too). A component is a definition where a structure declares it
+(`TYPES`/`DATA`/`CLASS-DATA`/`STATICS`/`CONSTANTS BEGIN OF … END OF`, nested `BEGIN OF`) and a reference wherever it is used,
+with write access where it is assigned. The abaplint types were extended to remember where a component comes from (its
+declaration and declaring structure, or the dictionary table or CDS entity it is a field of), so a component reached through
+`INCLUDE TYPE`, `.INCLUDE` or a type of another object is the component that declares it (`ZADDRESS#CITY.` in a `ZSTRUCT`
+that includes `ZADDRESS`).
+
+| Where | The component names are components of |
+|---|---|
+| `a-b-c`, `<fs>-comp`, `ref->comp`, `ref->*-comp`, `obj->attr-comp`, `cls=>attr-comp`, `meth( )-comp`, `itab[ … ]-comp` | the type of what is before them |
+| `TYPE ztable-field`, `TYPE ty_row-comp`, `VALUE ztable-field( )` | the type named |
+| `VALUE #( comp = … ( comp = … ) )`, `VALUE ty( … )`, nested `VALUE #( )` for a component | the structure, or the row of the table, of the type named or of the target (`x = VALUE #( … )`, `APPEND VALUE #( … ) TO itab`, `INSERT … INTO TABLE`, `MODIFY itab FROM`, EML `WITH`/`FROM`) |
+| `CORRESPONDING #( src MAPPING target_comp = source_comp EXCEPT comp )` | the target (left, `EXCEPT`) and the source (right) |
+| `LOOP AT itab … WHERE comp …`, `READ TABLE itab WITH [TABLE] KEY comp = … TRANSPORTING comp COMPARING comp`, `SORT itab BY comp`, `DELETE itab WHERE comp … / COMPARING comp`, `MODIFY itab … TRANSPORTING comp WHERE comp …`, `FOR x IN itab WHERE ( comp … )` | the row of the table |
+
+RAP derived types are void to the syntax check, so they are typed here with the entity they are derived from (aliases of the
+behavior definition resolved): declarations (`TYPE TABLE FOR CREATE zi_travel`, `TYPE STRUCTURE FOR READ RESULT x`,
+`TYPE RESPONSE FOR FAILED x`, types declared so and data typed with them), the parameters of handler methods (`keys`,
+`entities`, `result`, `requested_features`, and the implicit `failed`, `mapped`, `reported`), the inline results of EML
+(`RESULT DATA(x)`, `FAILED DATA(x)`, …) and the rows of all of these (`LOOP AT keys INTO DATA(key)`, `FOR key IN keys`).
+Their ordinary components are the elements of the entity (`ZI_TRAVEL#TRAVELID.`); best effort for the `%` components:
+`%tky`, `%key`, `%pky`, `%data`, `%control`, `%element` and `%field` are groups of the entity's elements (`key-%tky-TravelID`
+is the element; the group itself has no symbol), `%target` holds rows of the association's target (`CREATE BY \_Booking`),
+`%action-x` and `%assoc-x` are the actions and associations of the entity, the components of `failed`, `mapped` and
+`reported` are the entities by alias (`failed-travel` references `ZI_TRAVEL#`, its rows are rows of the entity); `%cid`,
+`%pid`, `%is_draft`, `%msg`, `%param`, `%fail`, `%global`, … are not linked. Rows of `READ … BY \_assoc … RESULT` are rows
+of the association's target. Only entities in the sources are typed this way.
+
 
 ## CDS and RAP
 
@@ -70,7 +106,7 @@ instead of recursing, and the RAP framework super classes of behavior pools (`cl
 | SRVD `define service S { expose X as Y; }` | the service and its exposed names | the entities, `@ObjectModel.leadingEntity.name` |
 | SRVB (`.srvb.xml`) | the binding (hover: binding type, version, service definition) | the service definitions |
 | TABL (`.tabl.xml`) | the fields (`<FIELDNAME>`) | — |
-| ABAP | — | `READ`/`MODIFY ENTITIES OF X`, `ENTITY alias`, `EXECUTE action`, `BY \_assoc`, `FIELDS ( … )`, `COMMIT ENTITIES RESPONSE OF`, `SET LOCKS`, `GET PERMISSIONS`; derived types (`TYPE TABLE FOR CREATE x\_assoc`, `TYPE STRUCTURE FOR …`, aliases of the behavior definition), `FOR BEHAVIOR OF x`, handler methods (`FOR ACTION Travel~accept`, `FOR DETERMINE … FOR Travel~set`, `FOR CREATE Travel\_Booking`, …); the field names of ABAP SQL on tables and entities in the sources (`SELECT travelid FROM zi_travel`, `t~field`) |
+| ABAP | — | the components of derived types and EML structures (see "Components of structures"); `READ`/`MODIFY ENTITIES OF X`, `ENTITY alias`, `EXECUTE action`, `BY \_assoc`, `FIELDS ( … )`, `COMMIT ENTITIES RESPONSE OF`, `SET LOCKS`, `GET PERMISSIONS`; derived types (`TYPE TABLE FOR CREATE x\_assoc`, `TYPE STRUCTURE FOR …`, aliases of the behavior definition), `FOR BEHAVIOR OF x`, handler methods (`FOR ACTION Travel~accept`, `FOR DETERMINE … FOR Travel~set`, `FOR CREATE Travel\_Booking`, …); the field names of ABAP SQL on tables and entities in the sources (`SELECT travelid FROM zi_travel`, `t~field`) |
 
 Relationships: an element that passes on an element of its source (a projection element, `travel_id as TravelID`)
 references it (`is_reference`); a handler method implements its action, determination or validation (`is_implementation`
@@ -101,6 +137,8 @@ definitions and bindings are qualified by their object type, as they are often n
 | function module and its parameters | `Z_FM().`, `Z_FM().(IV_X)` (FM names are unique in a system) |
 | dictionary object | `ZTABLE#`, `ZDTEL#` |
 | table field | `ZTABLE#FIELD.` |
+| component of a structure declared in the sources | `ZCL_FOO#TY_ROW#FIELD.`, `ZPROG/TY_ROW#FIELD.`, `ZPROG/GS_CFG.LEVEL.`, `ZCL_FOO#MS_DATA.FIELD.`, nested `ZCL_FOO#TY_ROW#POS.X.`; in a method, form or function module `local N` |
+| component of a dictionary structure, table or CDS entity | the field or element: `ZTABLE#FIELD.`, `ZI_TRAVEL#TRAVELID.`; outside the sources `scip-abap abap . . BAPIRET2#MESSAGE.` |
 | CDS entity (DDLS, also found by its SQL view name) | `ZI_TRAVEL#` |
 | element, association or composition of an entity | `ZI_TRAVEL#TRAVELID.`, `ZI_TRAVEL#_BOOKING.` |
 | parameter of an entity | `ZI_TRAVEL#(P_DATE)` |
@@ -114,14 +152,20 @@ external symbols in the empty package: `scip-abap abap . . CL_SALV_TABLE#`, `sci
 
 ## Known gaps
 
-- Components of structures (`ls_row-field`) are not linked: the syntax check records only the first name of a chain.
+- Components: not linked are those of built-in structures (`sy-subrc`, `screen-name`), of dynamic accesses
+  (`ASSIGN COMPONENT … OF STRUCTURE`, `(name)`), behind generic types (`TYPE any`, `TYPE REF TO data` before a `CAST`), the
+  names in a `VALUE #( … )` or `CORRESPONDING #( … )` whose `#` stands for a type not inferred here (inside `COND`/`SWITCH`/`REDUCE`,
+  as a method call parameter: `meth( is_x = VALUE #( comp = … ) )`), `GROUP BY` keys and `MOVE-CORRESPONDING`'s implicit matches; a component of a structure outside the sources is external, one
+  level deep; a chain is followed at most 64 steps and the components of nested structures 16 levels deep (both far beyond
+  real code).
 - CDS: names in path filters (`_Assoc[ field = 'x' ]`) and in the parameters passed to a source are not linked; an
   element selected from several sources without a prefix is linked only if a source in the sources has it, or the
   view has a single source; annotation values are linked only for the keys listed above; elements of entities outside
   the sources are external symbols (`scip-abap abap . . I_CURRENCY#CURRENCY.`).
-- RAP: the components of derived types and EML structures (`%tky`, `ls_travel-TravelID`, `VALUE #( TravelID = … )`)
-  are not linked (see the first gap); `FIELDS ( … )` after `BY \_assoc` uses the association's target only when it is in
-  the sources; actions added by `extend behavior for X` become members of `X`.
+- RAP: `%param`, `%cid` and the other framework components have no symbol; derived types of entities outside the sources
+  (released APIs used through EML) and the saver's `create`/`update`/`delete` parameters are not typed; `FIELDS ( … )` after
+  `BY \_assoc` uses the association's target only when it is in the sources; actions added by `extend behavior for X` become
+  members of `X`.
 - DCLS conditions and SRVD sources are read by hand-written readers (abaplint has no parser for them): unusual syntax
   (`aspect` other than `pfcg_auth`/`user`, `replacing { … }`) is skipped.
 - Dynpros, GUI statuses, messages (`MESSAGE e001(zmsg)`) and text symbols are not linked.
