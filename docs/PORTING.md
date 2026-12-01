@@ -17,6 +17,7 @@
 | `scip-python` | `src/Indexers/ScipSharp.Indexer.Python` | ported (see TODO.md for gaps) |
 | `scip-dart` | `src/Indexers/ScipSharp.Indexer.Dart` | ported (see TODO.md for gaps) |
 | `scip-php` | `src/Indexers/ScipSharp.Indexer.Php` | ported (see TODO.md for gaps) |
+| `scip-go` | `src/Indexers/ScipSharp.Indexer.Go` | ported (27/27 upstream snapshots exact; see TODO.md for gaps) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Cobol` | new indexer (see TODO.md for gaps) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Vb6` | new indexer (see TODO.md for gaps) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Pli` | new indexer (see TODO.md for gaps) |
@@ -78,6 +79,20 @@ or properties, optional extensions `Type.Member` methods, `[<CLIEvent>]` members
 overload numbers), verified by compiling the fixture with FCS and reading it back with Roslyn, and by comparing BCL symbols
 with the .NET indexer. It is a separate package so that the FCS dependency (about 11 MB compressed) stays out of
 `ScipSharp.Indexer.DotNet`; in mixed solutions C# references to F# types still need the built F# assembly.
+
+### Go (`ScipSharp.Indexer.Go`)
+
+Native port of scip-go with no Go toolchain at runtime. `Syntax/` ports go/scanner and go/parser (generics included),
+`Types/` is a lazily resolving port of go/types, and `Loading/` replaces go/packages: go.mod/go.work/vendor, build
+constraints (goexperiment tags read from GOROOT), the standard library from `$GOROOT/src`, dependencies from
+`$GOMODCACHE`, and test variants (`p` vs `p [p.test]`, as go/packages does). Placeholder packages give best-effort symbols
+when sources are missing. scip-go's visitors, symbol composer, documentation and implementations are ported file for
+file; hover type layout emulates gofmt with a go/printer + text/tabwriter port. Verified by the upstream snapshot suite
+(27/27 exact; the goldens were generated on macOS, so that suite indexes as darwin/arm64), a test-only go/types
+cross-check (100% agreement over the standard library), a gofmt cross-check, and comparison with the real scip-go on
+go-chi/chi (kept as a corpus). The default output adds SymbolInformation for dependency symbols and drops relationships
+from external symbols to document symbols so that it is lint-clean; `--upstream-compat` reproduces scip-go exactly. The
+default build context is linux/amd64 with cgo off (`--goos`/`--goarch`/`--tags`/`--cgo`).
 
 ### Indexers without an upstream SCIP project
 
