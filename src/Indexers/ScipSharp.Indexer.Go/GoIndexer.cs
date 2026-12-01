@@ -163,7 +163,7 @@ public sealed class GoIndexer : IIndexer
         var root = Path.GetFullPath(moduleRoot is null ? options.ProjectRoot : Path.Combine(options.ProjectRoot, moduleRoot));
         if (!Directory.Exists(root))
         {
-            await Console.Error.WriteLineAsync($"error: module root {root} does not exist");
+            options.Progress.Message($"error: module root {root} does not exist");
             return 1;
         }
 
@@ -190,7 +190,8 @@ public sealed class GoIndexer : IIndexer
             PackagePatterns = patterns,
             Arguments = [.. options.Arguments],
             Build = build,
-            Warn = quiet || !verbose ? null : msg => Console.Error.WriteLine("warning: " + msg),
+            Warn = quiet || !verbose ? null : msg => options.Progress.Message("warning: " + msg),
+            Progress = options.Progress,
         });
 
         try
@@ -211,14 +212,14 @@ public sealed class GoIndexer : IIndexer
 
             if (indexer.Loader is { GoRoot: null } && !quiet)
             {
-                await Console.Error.WriteLineAsync("warning: no Go installation found (--goroot); standard library references are best-effort");
+                options.Progress.Message("warning: no Go installation found (--goroot); standard library references are best-effort");
             }
 
             return 0;
         }
         catch (IOException e)
         {
-            await Console.Error.WriteLineAsync("error: " + e.Message);
+            options.Progress.Message("error: " + e.Message);
             return 1;
         }
     }

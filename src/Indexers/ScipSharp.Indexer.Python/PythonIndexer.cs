@@ -88,11 +88,15 @@ public sealed class PythonIndexer : IIndexer
 
         var root = Path.GetFullPath(cwd ?? options.ProjectRoot);
         var output = Path.IsPathRooted(options.OutputPath) ? options.OutputPath : Path.Combine(root, options.OutputPath);
-        return Task.FromResult(Run(root, output, parsed, cancellationToken));
+        return Task.FromResult(Run(root, output, parsed, options.Progress, cancellationToken));
     }
 
     /// <summary>Indexes <paramref name="root"/> and writes the SCIP index to <paramref name="outputPath"/>.</summary>
-    public static int Run(string root, string outputPath, PythonIndexOptions options, CancellationToken cancellationToken = default)
+    public static int Run(string root, string outputPath, PythonIndexOptions options, CancellationToken cancellationToken = default) =>
+        Run(root, outputPath, options, IndexingProgress.Console, cancellationToken);
+
+    /// <summary>Indexes <paramref name="root"/> into <paramref name="outputPath"/>, telling <paramref name="progress"/> about each file and message.</summary>
+    public static int Run(string root, string outputPath, PythonIndexOptions options, IIndexingProgress progress, CancellationToken cancellationToken = default)
     {
         root = Path.GetFullPath(root);
         var config = ProjectConfig.Load(root);
@@ -116,7 +120,7 @@ public sealed class PythonIndexer : IIndexer
 
         if (version is null)
         {
-            Console.Error.WriteLine("Could not determine the project version. Pass one explicitly with --project-version.");
+            progress.Message("Could not determine the project version. Pass one explicitly with --project-version.");
             return 1;
         }
 
@@ -194,6 +198,9 @@ public sealed class PythonIndexer : IIndexer
         {
             cancellationToken.ThrowIfCancellationRequested();
             var file = files[i];
+
+            // Files reached through imports are appended while the loop runs, so the total is not known.
+            progress.File(IndexingProgress.Relative(indexRoot, file), i, -1);
             var module = modules.Load(file);
             if (module is null)
             {
@@ -225,7 +232,7 @@ public sealed class PythonIndexer : IIndexer
             catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or NullReferenceException or ArgumentException)
             {
                 failures++;
-                Console.Error.WriteLine($"scip-python: failed to index {file}: {e.Message} ({string.Join(" <- ", (e.StackTrace ?? "").Split('\n').Take(4).Select(l => l.Trim()))})");
+                progress.Message($"scip-python: failed to index {file}: {e.Message} ({string.Join(" <- ", (e.StackTrace ?? "").Split('\n').Take(4).Select(l => l.Trim()))})");
                 continue;
             }
 
@@ -263,7 +270,7 @@ public sealed class PythonIndexer : IIndexer
 
         if (!options.Quiet)
         {
-            Console.Error.WriteLine($"Successfully wrote SCIP index to {outputPath} ({files.Count} files, {failures} failed)");
+            progress.Message($"Successfully wrote SCIP index to {outputPath} ({files.Count} files, {failures} failed)");
         }
 
         return 0;

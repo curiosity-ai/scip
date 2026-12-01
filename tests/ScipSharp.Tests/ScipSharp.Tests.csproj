@@ -5,5 +5,8 @@
   <ItemGroup>
     <PackageReference Include="TUnit" />
     <ProjectReference Include="..\..\src\ScipSharp\ScipSharp.csproj" />
+    <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.Clang\ScipSharp.Indexer.Clang.csproj" />
+    <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.Ruby\ScipSharp.Indexer.Ruby.csproj" />
+    <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.Sql\ScipSharp.Indexer.Sql.csproj" />
   </ItemGroup>
 </Project>

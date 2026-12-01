@@ -56,16 +56,16 @@ public sealed class FSharpIndexer : IIndexer
 
         if (!Directory.Exists(options.ProjectRoot))
         {
-            await Console.Error.WriteLineAsync($"error: project root does not exist: {options.ProjectRoot}".AsMemory(), cancellationToken);
+            options.Progress.Message($"error: project root does not exist: {options.ProjectRoot}");
             return 1;
         }
 
         // FCS and the indexer recurse once per nesting level of the source: give them a large stack.
         var result = await LargeStackThread.Run(() => Task.FromResult(
-            FSharpProjectIndexer.Build(new FSharpIndexOptions(options.ProjectRoot, inputs, allowGlobal), cancellationToken)));
+            FSharpProjectIndexer.Build(new FSharpIndexOptions(options.ProjectRoot, inputs, allowGlobal, options.Progress), cancellationToken)));
 
-        foreach (var warning in result.Warnings.Distinct()) await Console.Error.WriteLineAsync(("warning: " + warning).AsMemory(), cancellationToken);
-        foreach (var project in result.FailedProjects) await Console.Error.WriteLineAsync($"error: could not load '{project}'; its sources were not indexed".AsMemory(), cancellationToken);
+        foreach (var warning in result.Warnings.Distinct()) options.Progress.Message("warning: " + warning);
+        foreach (var project in result.FailedProjects) options.Progress.Message($"error: could not load '{project}'; its sources were not indexed");
 
         var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(options.OutputPath));
         if (outputDirectory is not null) Directory.CreateDirectory(outputDirectory);
@@ -80,13 +80,12 @@ public sealed class FSharpIndexer : IIndexer
 
         if (result.Index.Documents.Count == 0)
         {
-            await Console.Error.WriteLineAsync("error: no F# sources were found to index".AsMemory(), cancellationToken);
+            options.Progress.Message("error: no F# sources were found to index");
             return 1;
         }
 
-        await Console.Error.WriteLineAsync(
-            $"done: {options.OutputPath} ({result.Index.Documents.Count} documents{(result.ErrorCount > 0 ? $", {result.ErrorCount} type errors (indexed what resolved)" : "")})".AsMemory(),
-            cancellationToken);
+        options.Progress.Message(
+            $"done: {options.OutputPath} ({result.Index.Documents.Count} documents{(result.ErrorCount > 0 ? $", {result.ErrorCount} type errors (indexed what resolved)" : "")})");
         return result.FailedProjects.Count > 0 ? 1 : 0;
     }
 }

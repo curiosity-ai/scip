@@ -1,4 +1,5 @@
 using Microsoft.Extensions.FileSystemGlobbing;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.DotNet;
 
@@ -15,6 +16,9 @@ internal sealed record DotNetIndexOptions(
     bool WithoutMSBuild = false)
 {
     public const int DefaultRestoreTimeout = 300000;
+
+    /// <summary>Told which file is being indexed, and every message of the run.</summary>
+    public IIndexingProgress Progress { get; init; } = IndexingProgress.Console;
 
     /// <summary>Parses the arguments of the upstream <c>index</c> command. Returns null (after printing why) on error.</summary>
     public static DotNetIndexOptions? Parse(string workingDirectory, string output, IReadOnlyList<string> args)

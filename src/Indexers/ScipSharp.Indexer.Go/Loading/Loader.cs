@@ -2,6 +2,7 @@ namespace ScipSharp.Indexer.Go.Loading;
 
 using ScipSharp.Indexer.Go.Syntax;
 using ScipSharp.Indexer.Go.Types;
+using ScipSharp.Indexing;
 
 /// <summary>Options for loading a Go module (mirrors scip-go's <c>config.IndexOpts</c> plus the toolchain locations).</summary>
 internal sealed class LoadOptions
@@ -29,6 +30,9 @@ internal sealed class LoadOptions
     public BuildContext Build { get; init; } = new();
 
     public Action<string>? Warn { get; init; }
+
+    /// <summary>Told about each project file before its package is type-checked, which is the step that takes the time.</summary>
+    public IIndexingProgress? Progress { get; init; }
 }
 
 /// <summary>Module information used for symbols (after scip-go's <c>normalizePackage</c>).</summary>
@@ -299,8 +303,16 @@ internal sealed class Loader : IImporter
             p.Checker!.CollectObjects();
         }
 
+        var total = _project.Sum(p => p.Files.Count);
+        var done = 0;
         foreach (var p in _project.OrderBy(p => p.ImportPath, StringComparer.Ordinal))
         {
+            // A package is checked as a whole, so each of its files is reported as the check starts.
+            foreach (var f in p.Files)
+            {
+                _opts.Progress?.File(IndexingProgress.Relative(root, f.Source.Name), done++, total);
+            }
+
             p.Checker!.CheckPackage(checkBodies: true);
         }
     }

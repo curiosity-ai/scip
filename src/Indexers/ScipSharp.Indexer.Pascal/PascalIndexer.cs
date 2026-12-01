@@ -64,11 +64,11 @@ public sealed class PascalIndexer : IIndexer
 
         if (!Directory.Exists(opts.Root))
         {
-            await Console.Error.WriteLineAsync($"project root does not exist: {opts.Root}".AsMemory(), cancellationToken);
+            options.Progress.Message($"project root does not exist: {opts.Root}");
             return 1;
         }
 
-        var (metadata, documents, external) = Build(opts, options.Arguments, msg => Console.Error.WriteLine(msg));
+        var (metadata, documents, external) = Build(opts, options.Arguments, options.Progress.Message, options.Progress);
         await using var stream = File.Create(options.OutputPath);
         using var writer = new IndexWriter(stream, leaveOpen: true);
         writer.WriteMetadata(metadata);
@@ -217,12 +217,12 @@ public sealed class PascalIndexer : IIndexer
 
     /// <summary>Indexes a project (on a large-stack thread: Pascal nesting and unit chains recurse deeply).</summary>
     internal static (Metadata Metadata, List<Document> Documents, List<SymbolInformation> External) Build(
-        PascalOptions options, IReadOnlyList<string> arguments, Action<string>? warn = null)
+        PascalOptions options, IReadOnlyList<string> arguments, Action<string>? warn = null, IIndexingProgress? progress = null)
     {
         List<Document> documents = [];
         List<SymbolInformation> external = [];
         Exception? failure = null;
-        var ws = new Workspace(options, warn);
+        var ws = new Workspace(options, warn, progress);
         var thread = new Thread(() =>
         {
             try

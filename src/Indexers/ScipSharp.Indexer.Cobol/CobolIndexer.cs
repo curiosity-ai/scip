@@ -144,11 +144,11 @@ public sealed class CobolIndexer : IIndexer
 
         if (!Directory.Exists(options.ProjectRoot))
         {
-            await Console.Error.WriteLineAsync(($"scip-cobol: project root not found: {options.ProjectRoot}").AsMemory(), cancellationToken);
+            options.Progress.Message($"scip-cobol: project root not found: {options.ProjectRoot}");
             return 1;
         }
 
-        var indexer = new CobolProjectIndexer(options.ProjectRoot, parsed, quiet ? null : m => Console.Error.WriteLine("scip-cobol: " + m));
+        var indexer = new CobolProjectIndexer(options.ProjectRoot, parsed, quiet ? null : m => options.Progress.Message("scip-cobol: " + m), options.Progress);
         var documents = 0;
         await using (var stream = File.Create(options.OutputPath))
         {
@@ -169,7 +169,7 @@ public sealed class CobolIndexer : IIndexer
 
         if (!quiet)
         {
-            await Console.Error.WriteLineAsync(($"scip-cobol: indexed {documents} documents into {options.OutputPath}").AsMemory(), cancellationToken);
+            options.Progress.Message($"scip-cobol: indexed {documents} documents into {options.OutputPath}");
         }
 
         return 0;

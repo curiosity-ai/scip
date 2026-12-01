@@ -77,11 +77,11 @@ public sealed class SqlIndexer : IIndexer
         var root = Path.GetFullPath(options.ProjectRoot).TrimEnd(Path.DirectorySeparatorChar);
         if (!Directory.Exists(root) && !File.Exists(root))
         {
-            Console.Error.WriteLine($"error: project root not found: {root}");
+            options.Progress.Message($"error: project root not found: {root}");
             return 1;
         }
 
-        var indexer = new SqlProjectIndexer(root, opts, Console.Error.WriteLine);
+        var indexer = new SqlProjectIndexer(root, opts, options.Progress.Message, options.Progress);
         await using var stream = File.Create(options.OutputPath);
         using var writer = new IndexWriter(stream, leaveOpen: true);
         var count = 0;
@@ -98,7 +98,7 @@ public sealed class SqlIndexer : IIndexer
             writer.WriteExternalSymbol(s);
         }
 
-        Console.Error.WriteLine($"scip-sql: indexed {count} file(s), {external.Count} unresolved symbol(s)");
+        options.Progress.Message($"scip-sql: indexed {count} file(s), {external.Count} unresolved symbol(s)");
         return 0;
     }
 

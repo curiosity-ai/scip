@@ -50,7 +50,7 @@ public sealed class AbapIndexer : IIndexer
 
         try
         {
-            var indexer = new AbapProjectIndexer(options.ProjectRoot, settings, Console.Error.WriteLine);
+            var indexer = new AbapProjectIndexer(options.ProjectRoot, settings, options.Progress.Message, options.Progress);
             await using var stream = File.Create(options.OutputPath);
             using var writer = new IndexWriter(stream, leaveOpen: true);
             writer.WriteMetadata(indexer.CreateMetadata());
@@ -66,12 +66,12 @@ public sealed class AbapIndexer : IIndexer
                 writer.WriteExternalSymbol(external);
             }
 
-            Console.Error.WriteLine($"scip-abap: {count} documents indexed");
+            options.Progress.Message($"scip-abap: {count} documents indexed");
             return 0;
         }
         catch (InvalidOperationException e)
         {
-            Console.Error.WriteLine(e.Message);
+            options.Progress.Message(e.Message);
             return 1;
         }
     }

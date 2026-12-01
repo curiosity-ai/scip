@@ -35,13 +35,13 @@ public sealed class Vb6Indexer : IIndexer
         var root = Path.GetFullPath(options.ProjectRoot);
         if (!Directory.Exists(root))
         {
-            Console.Error.WriteLine($"error: project root '{root}' does not exist");
+            options.Progress.Message($"error: project root '{root}' does not exist");
             return 1;
         }
 
         try
         {
-            var indexer = new Vb6ProjectIndexer(root, parsed, Console.Error.WriteLine, options.Arguments);
+            var indexer = new Vb6ProjectIndexer(root, parsed, options.Progress.Message, options.Arguments, options.Progress);
             await using var stream = File.Create(options.OutputPath);
             using var writer = new IndexWriter(stream, leaveOpen: true);
             var external = indexer.Run(
@@ -60,12 +60,12 @@ public sealed class Vb6Indexer : IIndexer
         }
         catch (IOException e)
         {
-            Console.Error.WriteLine($"error: {e.Message}");
+            options.Progress.Message($"error: {e.Message}");
             return 1;
         }
         catch (UnauthorizedAccessException e)
         {
-            Console.Error.WriteLine($"error: {e.Message}");
+            options.Progress.Message($"error: {e.Message}");
             return 1;
         }
     }

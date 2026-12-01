@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using System.Text;
 using ScipSharp.Indexer.Abap.Files;
 using ScipSharp.Indexer.Abap.Lexer.Tokens;
@@ -34,6 +35,7 @@ internal sealed partial class AbapProjectIndexer
     private readonly string _root;
     private readonly AbapIndexerSettings _settings;
     private readonly Action<string> _log;
+    private readonly IIndexingProgress _progress;
     private readonly AbapSymbols _symbols;
 
     private readonly Dictionary<string, FileState> _files = new(StringComparer.Ordinal);
@@ -50,8 +52,9 @@ internal sealed partial class AbapProjectIndexer
     private Dictionary<string, IInterfaceDefinition>? _ooBySymbol;
     private int _localCounter;
 
-    public AbapProjectIndexer(string root, AbapIndexerSettings settings, Action<string> log)
+    public AbapProjectIndexer(string root, AbapIndexerSettings settings, Action<string> log, IIndexingProgress? progress = null)
     {
+        _progress = progress ?? IndexingProgress.None;
         _root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
         _settings = settings;
         _log = log;
@@ -180,7 +183,16 @@ internal sealed partial class AbapProjectIndexer
             _files[path] = new FileState(path, text);
         }
 
-        reg.Parse();
+        // Parsing is the per-file step that takes the time; an object's files are parsed together, so each is reported then.
+        var total = reg.GetObjects().Sum(o => o.GetFiles().Count);
+        var done = 0;
+        reg.Parse(o =>
+        {
+            foreach (var file in o.GetFiles())
+            {
+                _progress.File(file.GetFilename(), done++, total);
+            }
+        });
         foreach (var o in reg.GetObjects())
         {
             foreach (var file in o.GetFiles())

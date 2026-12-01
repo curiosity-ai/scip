@@ -1,6 +1,7 @@
 using ScipSharp.Indexer.Java.Project;
 using ScipSharp.Indexer.Java.Semantics;
 using ScipSharp.Indexer.Java.Syntax;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Java;
 
@@ -10,7 +11,8 @@ namespace ScipSharp.Indexer.Java;
 /// </summary>
 public static class NativeProjectIndexer
 {
-    public static async Task<int> RunAsync(JavaProject project, string output, string? jdkVersion, IReadOnlyList<string> arguments, AggregatorReporter reporter, CancellationToken ct)
+    public static async Task<int> RunAsync(
+        JavaProject project, string output, string? jdkVersion, IReadOnlyList<string> arguments, AggregatorReporter reporter, CancellationToken ct, IIndexingProgress? progress = null)
     {
         using var ws = new Workspace();
         var jdkOk = ws.Classes.UseJdk(project.JavaHome, jdkVersion);
@@ -70,6 +72,8 @@ public static class NativeProjectIndexer
                 var indexers = new List<DocumentIndexer>();
                 foreach (var file in sources)
                 {
+                    // Resolving a file's names and types is what takes the time; parsing above is quick.
+                    progress?.File(file.RelativePath, documents.Count, sources.Count);
                     try
                     {
                         ws.Classes.Release = file.Release;

@@ -418,7 +418,10 @@ public class Registry : IRegistry
     }
 
     // todo, this will be changed to async sometime
-    public IRegistry Parse()
+    public IRegistry Parse() => this.Parse(null);
+
+    /// <summary>Not in abaplint: <see cref="Parse()"/>, telling <paramref name="beforeObject"/> about each object before it is parsed.</summary>
+    public IRegistry Parse(Action<IObject>? beforeObject)
     {
         if (this.IsDirty() == false)
         {
@@ -435,6 +438,7 @@ public class Registry : IRegistry
             ParseIndex++;
             ParseStep = "parsing a " + o.GetType();
             ParseSize = o.GetFiles().Sum(f => (long)f.GetRaw().Length);
+            beforeObject?.Invoke(o);
             this.ParsePrivate(o);
         }
         ParseStep = "macros across includes";

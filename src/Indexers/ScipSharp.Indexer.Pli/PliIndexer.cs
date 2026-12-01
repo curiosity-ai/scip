@@ -35,7 +35,7 @@ public sealed class PliIndexer : IIndexer
 
         try
         {
-            var indexer = new PliProjectIndexer(options.ProjectRoot, pli, options.Arguments, Console.Error.WriteLine);
+            var indexer = new PliProjectIndexer(options.ProjectRoot, pli, options.Arguments, options.Progress.Message, options.Progress);
             await using var stream = File.Create(options.OutputPath);
             using var writer = new IndexWriter(stream, leaveOpen: true);
             var external = indexer.Run(
@@ -54,7 +54,7 @@ public sealed class PliIndexer : IIndexer
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            Console.Error.WriteLine(e.Message);
+            options.Progress.Message(e.Message);
             return 1;
         }
     }

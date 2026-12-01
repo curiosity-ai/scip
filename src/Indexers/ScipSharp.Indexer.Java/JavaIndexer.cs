@@ -25,11 +25,11 @@ public sealed partial class JavaIndexer : IIndexer
 
     public async Task<int> IndexAsync(IndexerOptions options, CancellationToken cancellationToken)
     {
-        var reporter = new AggregatorReporter();
+        var reporter = new AggregatorReporter(options.Progress);
         var parsed = JavaIndexerArguments.Parse(options.Arguments);
         if (parsed.Error is not null)
         {
-            Console.Error.WriteLine(parsed.Error);
+            options.Progress.Message(parsed.Error);
             return 2;
         }
 
@@ -41,8 +41,8 @@ public sealed partial class JavaIndexer : IIndexer
             var project = new ProjectDiscovery(new ArtifactLocator()).Discover(sourceRoot, parsed.ConfigPath);
             project.JavaHome = parsed.JdkHome ?? project.JavaHome;
             foreach (var jar in parsed.Classpath) ProjectDiscovery.AddJar(project, Path.GetFullPath(jar, sourceRoot));
-            var rc = await NativeProjectIndexer.RunAsync(project, output, parsed.JdkVersion, options.Arguments, reporter, cancellationToken);
-            if (rc == 0 && !reporter.HasErrors) Console.WriteLine(output);
+            var rc = await NativeProjectIndexer.RunAsync(project, output, parsed.JdkVersion, options.Arguments, reporter, cancellationToken, options.Progress);
+            if (rc == 0 && !reporter.HasErrors) reporter.Info(output);
             return reporter.HasErrors ? 1 : rc;
         }
 
@@ -53,7 +53,7 @@ public sealed partial class JavaIndexer : IIndexer
             var pluginJar = parsed.PluginJar ?? Environment.GetEnvironmentVariable(PluginJarEnvironmentVariable);
             if (string.IsNullOrEmpty(pluginJar) || !File.Exists(pluginJar))
             {
-                Console.Error.WriteLine($"javac-plugin mode needs --plugin-jar or {PluginJarEnvironmentVariable}");
+                options.Progress.Message($"javac-plugin mode needs --plugin-jar or {PluginJarEnvironmentVariable}");
                 return 2;
             }
             var configPath = parsed.ConfigPath is { } c ? Path.GetFullPath(c, sourceRoot)
@@ -77,7 +77,7 @@ public sealed partial class JavaIndexer : IIndexer
             EmitInverseRelationships: !parsed.NoInverse,
             AllowEmptyIndex: parsed.AllowEmpty));
         if (reporter.HasErrors) return 1;
-        Console.WriteLine(output);
+        reporter.Info(output);
         return 0;
     }
 

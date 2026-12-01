@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.MSBuild;
 using Microsoft.Extensions.FileSystemGlobbing;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.DotNet;
 
@@ -19,6 +20,9 @@ internal sealed partial class ScipProjectIndexer
     public HashSet<string> DefinedSymbols { get; } = [];
 
     private readonly Dictionary<(string Symbol, string Related), ScipSharp.Document> _emittedRelationships = [];
+
+    /// <summary>Documents started so far, across projects (which are loaded one after the other, so there is no total).</summary>
+    private int _started;
 
     private static StringComparer PathComparer =>
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
@@ -40,11 +44,11 @@ internal sealed partial class ScipProjectIndexer
                 Arguments = arguments,
             },
         };
-        Console.Error.WriteLine($"$ dotnet {arguments}");
+        options.Progress.Message($"$ dotnet {arguments}");
         process.Start();
         if (!process.WaitForExit(options.DotnetRestoreTimeout))
         {
-            Console.Error.WriteLine(
+            options.Progress.Message(
                 $"warning: dotnet restore did not finish in {options.DotnetRestoreTimeout} ms, the results of the indexing might be incorrect.");
         }
     }
@@ -114,14 +118,14 @@ internal sealed partial class ScipProjectIndexer
                     continue;
                 }
 
-                var framework = await ResolveTargetFrameworkAsync(path, cancellationToken);
+                var framework = await ResolveTargetFrameworkAsync(path, options, cancellationToken);
                 if (framework == null)
                 {
                     FailedProjects.Add(path);
                     continue;
                 }
 
-                Console.Error.WriteLine($"info: retrying {path} with TargetFramework={framework}");
+                options.Progress.Message($"info: retrying {path} with TargetFramework={framework}");
                 var workspace = MSBuildWorkspace.Create(new Dictionary<string, string> { ["TargetFramework"] = framework });
                 workspaces.Add(workspace);
                 await foreach (var document in IndexProject(workspace, options, new FileInfo(path), indexedProjects, cancellationToken))
@@ -135,7 +139,7 @@ internal sealed partial class ScipProjectIndexer
                     foreach (var diagnostic in failures)
                     {
                         FailedProjects.Add(FailedFileRegex().Match(diagnostic.Message).Groups[1].Value);
-                        Console.Error.WriteLine($"error: {diagnostic.Message}");
+                        options.Progress.Message($"error: {diagnostic.Message}");
                     }
                 }
             }
@@ -157,7 +161,7 @@ internal sealed partial class ScipProjectIndexer
     /// else the highest <c>netX.Y</c>, else the first. Empty entries (e.g. <c>;net10.0</c> from a
     /// <c>$(TargetFrameworks);...</c> append) are skipped, which Roslyn's own splitting does not do.
     /// </summary>
-    private static async Task<string?> ResolveTargetFrameworkAsync(string projectPath, CancellationToken cancellationToken)
+    private static async Task<string?> ResolveTargetFrameworkAsync(string projectPath, DotNetIndexOptions options, CancellationToken cancellationToken)
     {
         try
         {
@@ -193,7 +197,7 @@ internal sealed partial class ScipProjectIndexer
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.Text.Json.JsonException
                                       or KeyNotFoundException or InvalidOperationException)
         {
-            Console.Error.WriteLine($"warning: could not determine the target frameworks of {projectPath}: {e.Message}");
+            options.Progress.Message($"warning: could not determine the target frameworks of {projectPath}: {e.Message}");
             return null;
         }
     }
@@ -253,7 +257,7 @@ internal sealed partial class ScipProjectIndexer
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var workspace = new AdhocWorkspace();
-        var loaded = ProjectFileWorkspace.Load(options.Projects, workspace);
+        var loaded = ProjectFileWorkspace.Load(options.Projects, workspace, options.Progress.Message);
 
         foreach (var failed in loaded.FailedProjects)
         {
@@ -281,7 +285,7 @@ internal sealed partial class ScipProjectIndexer
                           ?? projectGroup.First();
             if (project.Language != "C#" && project.Language != "Visual Basic")
             {
-                Console.Error.WriteLine(
+                options.Progress.Message(
                     $"warning: Skipping project {project.FilePath} because it has language {project.Language} " +
                     "and scip-dotnet currently only supports C# and Visual Basic.");
                 continue;
@@ -300,7 +304,7 @@ internal sealed partial class ScipProjectIndexer
             {
                 if (await MaxBracketNestingAsync(document, cancellationToken) > MaxBracketNesting)
                 {
-                    Console.Error.WriteLine(
+                    options.Progress.Message(
                         $"warning: Skipping document {document.FilePath} because its brackets nest more than {MaxBracketNesting} levels deep");
                     project = project.RemoveDocument(document.Id);
                 }
@@ -367,6 +371,8 @@ internal sealed partial class ScipProjectIndexer
         string language,
         CancellationToken cancellationToken)
     {
+        // The first document of a project also pays for its compilation; binding is the step that takes the time.
+        options.Progress.File(IndexingProgress.Relative(options.WorkingDirectory.FullName, document.FilePath!), _started++, -1);
         ScipSharp.Document doc = new()
         {
             Language = language,
@@ -378,7 +384,7 @@ internal sealed partial class ScipProjectIndexer
         var semanticModel = await document.GetSemanticModelAsync(cancellationToken);
         if (semanticModel == null)
         {
-            Console.Error.WriteLine(
+            options.Progress.Message(
                 $"warning: Skipping document {document.FilePath} because GetSemanticModelAsync() returned null");
             return doc;
         }
@@ -404,7 +410,7 @@ internal sealed partial class ScipProjectIndexer
         catch (InsufficientExecutionStackException)
         {
             // Roslyn's binder guards its recursion with this exception: keep what was indexed and go on.
-            Console.Error.WriteLine($"warning: {document.FilePath} is nested too deeply to index completely");
+            options.Progress.Message($"warning: {document.FilePath} is nested too deeply to index completely");
         }
 
         return doc;

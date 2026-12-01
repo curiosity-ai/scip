@@ -5,6 +5,7 @@ using ScipSharp.Indexer.Delphi.Project;
 using ScipSharp.Indexer.Delphi.Semantics;
 using ScipSharp.Indexer.Delphi.Syntax;
 using ScipSharp.Indexer.Delphi.Text;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Delphi;
 
@@ -33,6 +34,7 @@ internal sealed class DelphiProjectIndexer
     private readonly DelphiIndexerOptions _options;
     private readonly IReadOnlyList<string> _arguments;
     private readonly Action<string> _warn;
+    private readonly IIndexingProgress _progress;
 
     private readonly List<string> _filePaths = [];
     private readonly Dictionary<string, int> _fileIds = new(StringComparer.OrdinalIgnoreCase);
@@ -52,8 +54,9 @@ internal sealed class DelphiProjectIndexer
     private Binder _binder = null!;
     private PackageInfo _package = null!;
 
-    public DelphiProjectIndexer(string root, DelphiIndexerOptions options, IReadOnlyList<string>? arguments = null, Action<string>? warn = null)
+    public DelphiProjectIndexer(string root, DelphiIndexerOptions options, IReadOnlyList<string>? arguments = null, Action<string>? warn = null, IIndexingProgress? progress = null)
     {
+        _progress = progress ?? IndexingProgress.None;
         _root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _options = options;
         _arguments = arguments ?? [];
@@ -368,6 +371,7 @@ internal sealed class DelphiProjectIndexer
         for (var id = 0; id < count; id++)
         {
             var path = _filePaths[id];
+            _progress.File(IndexingProgress.Relative(_root, path), id, count);
             try
             {
                 var text = ReadText(id);

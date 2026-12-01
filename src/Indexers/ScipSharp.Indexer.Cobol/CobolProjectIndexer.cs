@@ -2,6 +2,7 @@ using System.Reflection;
 using ScipSharp.Indexer.Cobol.Analysis;
 using ScipSharp.Indexer.Cobol.Project;
 using ScipSharp.Indexer.Cobol.Syntax;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Cobol;
 
@@ -51,12 +52,14 @@ public sealed class CobolProjectIndexer
     private readonly string _root;
     private readonly CobolIndexerOptions _options;
     private readonly Action<string>? _warn;
+    private readonly IIndexingProgress _progress;
     private readonly SourceFiles _files;
     private readonly Dictionary<int, List<Token>> _lexCache = [];
     private readonly HashSet<string> _warned = new(StringComparer.Ordinal);
 
-    public CobolProjectIndexer(string root, CobolIndexerOptions? options = null, Action<string>? warn = null)
+    public CobolProjectIndexer(string root, CobolIndexerOptions? options = null, Action<string>? warn = null, IIndexingProgress? progress = null)
     {
+        _progress = progress ?? IndexingProgress.None;
         _root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (_root.Length == 0)
         {
@@ -174,8 +177,12 @@ public sealed class CobolProjectIndexer
             return doc;
         }
 
+        // Pass 2 (resolution) is the one that takes the time, so it is the one reported.
+        var total = mains.Count + standalone.Distinct().Count();
+        var done = 0;
         foreach (var id in mains)
         {
+            Report(id, done++, total);
             try
             {
                 var pre = preprocessor.Process(id, Lex(id));
@@ -200,6 +207,7 @@ public sealed class CobolProjectIndexer
 
         foreach (var id in standalone.Distinct().Order())
         {
+            Report(id, done++, total);
             try
             {
                 var tokens = LexCopybook(id).Select(t => t with { Origin = id }).ToList();
@@ -247,6 +255,9 @@ public sealed class CobolProjectIndexer
             _warn?.Invoke(message);
         }
     }
+
+    private void Report(int id, int done, int total) =>
+        _progress.File(_files[id].RelativePath ?? IndexingProgress.Relative(_root, _files[id].FullPath), done, total);
 
     private void Fail(int id, Exception e)
     {

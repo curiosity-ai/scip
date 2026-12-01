@@ -4,6 +4,7 @@ using Microsoft.FSharp.Collections;
 using Microsoft.FSharp.Control;
 using Microsoft.FSharp.Core;
 using ScipSharp.Indexer.FSharp.Projects;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.FSharp;
 
@@ -11,7 +12,8 @@ namespace ScipSharp.Indexer.FSharp;
 /// <param name="ProjectRoot">The folder whose files are indexed (document paths are relative to it).</param>
 /// <param name="Inputs">Solutions, projects, scripts or files to index; empty to discover them below the root.</param>
 /// <param name="AllowGlobalSymbolDefinitions">Name the projects' own symbols with their assembly name and version instead of <c>. .</c>.</param>
-internal sealed record FSharpIndexOptions(string ProjectRoot, IReadOnlyList<string> Inputs, bool AllowGlobalSymbolDefinitions = false);
+/// <param name="Progress">Told about each file as it is type-checked; <see cref="IndexingProgress.None"/> when null.</param>
+internal sealed record FSharpIndexOptions(string ProjectRoot, IReadOnlyList<string> Inputs, bool AllowGlobalSymbolDefinitions = false, IIndexingProgress? Progress = null);
 
 /// <summary>The result of an index run.</summary>
 internal sealed record FSharpIndexResult(Index Index, IReadOnlyList<string> FailedProjects, IReadOnlyList<string> Warnings, int ErrorCount);
@@ -72,6 +74,7 @@ internal static class FSharpProjectIndexer
         var indexedFiles = new HashSet<string>(FsProjectFile.PathComparer);
         var failed = new List<string>(workspace.FailedProjects);
         var errorCount = 0;
+        var progress = options.Progress ?? IndexingProgress.None;
 
         foreach (var compilation in workspace.Compilations)
         {
@@ -93,6 +96,9 @@ internal static class FSharpProjectIndexer
                 cancellationToken.ThrowIfCancellationRequested();
                 var relative = Path.GetRelativePath(root, file);
                 if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) || !indexedFiles.Add(file)) continue;
+
+                // Type checking is the step that takes the time; projects load one after the other, so there is no total.
+                progress.File(relative.Replace('\\', '/'), indexedFiles.Count - 1, -1);
 
                 try
                 {

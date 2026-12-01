@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using System.Text;
 using ScipSharp.Indexer.Sql.Hdi;
 using ScipSharp.Indexer.Sql.Semantics;
@@ -35,7 +36,7 @@ public sealed record SqlIndexerOptions
 /// replays all DDL, then an emitting pass that resolves references (falling back to the final catalog for forward
 /// references) and writes one SCIP document per file.
 /// </summary>
-public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Action<string>? warn = null)
+public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Action<string>? warn = null, IIndexingProgress? progress = null)
 {
     public const string ToolName = "scip-sql";
 
@@ -152,6 +153,7 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
         var parsed = new List<(string Path, SqlDialect Dialect, ParsedScript Script)>();
         foreach (var (path, text) in texts)
         {
+            progress?.File(path, parsed.Count, texts.Count);
             var kind = HdiArtifacts.KindOf(path);
             var dialect = options.Dialect ?? (kind != HdiKind.None ? SqlDialect.Hana : Dialects.FromExtension(Path.GetExtension(path)) ?? FileDialect(text, projectDialect));
             ParsedScript script;

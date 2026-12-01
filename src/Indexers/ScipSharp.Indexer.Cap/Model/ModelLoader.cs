@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using System.Text;
 using ScipSharp.Indexer.Cap.Csn;
 using ScipSharp.Indexer.Cap.Lexing;
@@ -47,16 +48,19 @@ internal sealed class ModelLoader
     private readonly string _root;
     private readonly CapIndexerOptions _options;
     private readonly Action<string>? _warn;
+    private readonly IIndexingProgress? _progress;
+    private int _read;
     private readonly Dictionary<string, ModelFile> _byPath = new(StringComparer.Ordinal);
     private readonly Queue<ModelFile> _pending = new();
     private readonly HashSet<ModelFile> _queued = [];
     private readonly HashSet<string> _i18nPaths = new(StringComparer.Ordinal);
 
-    public ModelLoader(string root, CapIndexerOptions options, Action<string>? warn)
+    public ModelLoader(string root, CapIndexerOptions options, Action<string>? warn, IIndexingProgress? progress = null)
     {
         _root = root;
         _options = options;
         _warn = warn;
+        _progress = progress;
         var rootInfo = PackageRegistry.Read(root);
         var rootPackage = new PackageInfo(
             options.PackageName ?? rootInfo?.Name ?? DirectoryName(root),
@@ -259,6 +263,8 @@ internal sealed class ModelLoader
             return existing;
         }
 
+        // Imports are found while loading, so the total is not known up front.
+        _progress?.File(IndexingProgress.Relative(File.Exists(_root) ? Path.GetDirectoryName(_root)! : _root, path), _read++, -1);
         string text;
         try
         {

@@ -170,7 +170,7 @@ internal sealed class ScipDocumentIndexer
             sym.ContainingAssembly.Identity.Version.ToString());
     }
 
-    private static SymbolDescriptor.Types.Suffix SymbolSuffix(ISymbol sym)
+    private SymbolDescriptor.Types.Suffix SymbolSuffix(ISymbol sym)
     {
         switch (sym.Kind)
         {
@@ -203,7 +203,7 @@ internal sealed class ScipDocumentIndexer
             case SymbolKind.Local:
                 return SymbolDescriptor.Types.Suffix.Local;
             default:
-                Console.Error.WriteLine($"warning: unknown symbol kind {sym.Kind}");
+                _options.Progress.Message($"warning: unknown symbol kind {sym.Kind}");
                 return SymbolDescriptor.Types.Suffix.Meta;
         }
     }

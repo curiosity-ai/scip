@@ -1,4 +1,5 @@
 using ScipSharp.Indexer.Php.Composer;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.Php;
 
@@ -18,14 +19,17 @@ public sealed class PhpProjectIndexer
     private readonly IReadOnlyList<string> _args;
     private readonly string _phpVersion;
     private readonly Action<string>? _warn;
+    private readonly IIndexingProgress _progress;
 
     public PhpProjectIndexer(
         string projectRoot,
         string toolVersion,
         IReadOnlyList<string>? args = null,
         string phpVersion = DefaultPhpVersion,
-        Action<string>? warn = null)
+        Action<string>? warn = null,
+        IIndexingProgress? progress = null)
     {
+        _progress = progress ?? IndexingProgress.None;
         _projectRoot = projectRoot;
         _toolVersion = toolVersion;
         _args = args ?? [];
@@ -62,8 +66,10 @@ public sealed class PhpProjectIndexer
         var defined = new HashSet<string>(StringComparer.Ordinal);
         var referenced = new HashSet<string>(StringComparer.Ordinal);
         var ext = new Dictionary<string, SymbolInformation>(StringComparer.Ordinal);
+        var done = 0;
         foreach (var file in projectFiles)
         {
+            _progress.File(IndexingProgress.Relative(composer.Root, file), done++, projectFiles.Count);
             var parsed = fs.Parse(file, _warn);
             if (parsed == null)
             {

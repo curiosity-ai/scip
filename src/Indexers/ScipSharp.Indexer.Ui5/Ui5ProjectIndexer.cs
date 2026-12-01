@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using ScipSharp.Indexer.Ui5.App;
 using ScipSharp.Indexer.Ui5.OData;
 using ScipSharp.Indexer.Ui5.Scripts;
@@ -43,7 +44,7 @@ public sealed record Ui5IndexerOptions
 /// keys), then emit one SCIP document per file, then external symbol information for whatever was referenced but
 /// not defined (UI5 library classes, vocabulary terms, services outside the project).
 /// </summary>
-public sealed class Ui5ProjectIndexer(string root, Ui5IndexerOptions options, Action<string>? warn = null)
+public sealed class Ui5ProjectIndexer(string root, Ui5IndexerOptions options, Action<string>? warn = null, IIndexingProgress? progress = null)
 {
     public const string ToolName = "scip-ui5";
 
@@ -129,8 +130,12 @@ public sealed class Ui5ProjectIndexer(string root, Ui5IndexerOptions options, Ac
         return meta;
     }
 
+    private int _read;
+
     private string? Read(string relativePath)
     {
+        // Each discovered file is read at most once, in one of the passes below; scripts outside an app are never read.
+        progress?.File(relativePath, _read++, -1);
         try
         {
             var full = Path.Combine(BaseDirectory, relativePath);
