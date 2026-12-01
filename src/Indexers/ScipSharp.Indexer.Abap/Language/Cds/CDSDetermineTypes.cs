@@ -22,6 +22,7 @@ public class CDSDetermineTypes
             {
                 Name = f.Name,
                 Type = this.FieldType(ddic, parsedData, f, ddlsName),
+                Owner = parsedData.DefinitionName,
             });
         }
         return new StructureType(components, parsedData.DefinitionName, parsedData.DefinitionName, parsedData.Description);

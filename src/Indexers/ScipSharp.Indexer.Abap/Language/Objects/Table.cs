@@ -246,7 +246,7 @@ public class Table : AbstractObject, IParseTypeObject
                     {
                         foreach (var c in st.GetComponents())
                         {
-                            components.Add(new IStructureComponent { Name = c.Name, Type = c.Type });
+                            components.Add(new IStructureComponent { Name = c.Name, Type = c.Type, Owner = c.Owner, OwnerField = c.OwnerField ?? (c.Owner != null ? c.Name : null) });
                         }
                     }
                     else if (field.FIELDNAME.StartsWith(".INCLU-", StringComparison.Ordinal))
@@ -254,7 +254,7 @@ public class Table : AbstractObject, IParseTypeObject
                         var postfix = field.FIELDNAME.Substring(".INCLU-".Length);
                         foreach (var c in st.GetComponents())
                         {
-                            components.Add(new IStructureComponent { Name = c.Name + postfix, Type = c.Type });
+                            components.Add(new IStructureComponent { Name = c.Name + postfix, Type = c.Type, Owner = c.Owner, OwnerField = c.OwnerField ?? (c.Owner != null ? c.Name : null) });
                         }
                     }
                 }
@@ -382,6 +382,15 @@ public class Table : AbstractObject, IParseTypeObject
         }
 
         reg.GetDDICReferences().SetUsing(this, references);
+        foreach (var c in components)
+        {
+            // not in abaplint: the table whose field it is, for linking components (ScipSharp)
+            if (c.Owner == null && c.AsInclude != true)
+            {
+                c.Owner = this.GetName();
+            }
+        }
+
         this.parsedType = new StructureType(components, this.GetName(), this.GetName(), this.GetDescription());
         return this.parsedType;
     }

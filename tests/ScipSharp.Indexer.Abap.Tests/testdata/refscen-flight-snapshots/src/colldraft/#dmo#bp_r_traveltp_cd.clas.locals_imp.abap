@@ -189,6 +189,7 @@
                          %global = if_abap_behv=>mk-on ) TO reported-travel.
 *                                  ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                           ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().(REPORTED)
+*                                                                    ^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#
        ENDIF.
      ENDIF.
  
@@ -198,6 +199,7 @@
 *                                                  ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
         OR requested_authorizations-%action-Edit = if_abap_behv=>mk-on.
 *          ^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().(REQUESTED_AUTHORIZATIONS)
+*                                           ^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#EDIT().
 *                                                  ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
        IF is_update_granted( ) = abap_true.
 *         ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().
@@ -206,6 +208,7 @@
 *                              ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
          result-%action-Edit = if_abap_behv=>auth-allowed.
 *        ^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().(RESULT)
+*                       ^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#EDIT().
 *                              ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
        ELSE.
          result-%update      = if_abap_behv=>auth-unauthorized.
@@ -213,6 +216,7 @@
 *                              ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
          result-%action-Edit = if_abap_behv=>auth-unauthorized.
 *        ^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().(RESULT)
+*                       ^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#EDIT().
 *                              ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
          APPEND VALUE #( %msg    = NEW /dmo/cm_flight_messages( textid   = /dmo/cm_flight_messages=>not_authorized
 *                                      ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CM_FLIGHT_MESSAGES`#
@@ -222,6 +226,7 @@
                          %global = if_abap_behv=>mk-on ) TO reported-travel.
 *                                  ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                           ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().(REPORTED)
+*                                                                    ^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#
        ENDIF.
      ENDIF.
  
@@ -245,6 +250,7 @@
                          %global = if_abap_behv=>mk-on ) TO reported-travel.
 *                                  ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
 *                                                           ^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_GLOBAL_AUTHORIZATIONS().(REPORTED)
+*                                                                    ^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#
        ENDIF.
      ENDIF.
    ENDMETHOD.
@@ -321,6 +327,7 @@
 *                                                                            ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
                                   OR requested_authorizations-%action-Edit = if_abap_behv=>mk-on
 *                                    ^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#GET_INSTANCE_AUTHORIZATIONS().(REQUESTED_AUTHORIZATIONS)
+*                                                                     ^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#EDIT().
 *                                                                            ^^^^^^^^^^^^ reference scip-abap abap . . IF_ABAP_BEHV#
                                 THEN abap_true
                                 ELSE abap_false ).
@@ -348,6 +355,7 @@
 *        ^^^^^^^^^^^^^^ reference local 2
 *                         ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().
 *                                            ^^^^^^ reference local 5
+*                                                   ^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#OVERALLSTATUS.
          IF update_granted = abap_false.
 *           ^^^^^^^^^^^^^^ reference local 2
            APPEND VALUE #( %tky = travel-%tky
@@ -367,6 +375,7 @@
 *        ^^^^^^^^^^^^^^ reference local 3
 *                         ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().
 *                                            ^^^^^^ reference local 5
+*                                                   ^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#OVERALLSTATUS.
          IF delete_granted = abap_false.
 *           ^^^^^^^^^^^^^^ reference local 3
            APPEND VALUE #( %tky = travel-%tky
@@ -411,6 +420,7 @@
                        %update      = upd_auth
 *                                     ^^^^^^^^ reference local 6
                        %action-Edit = upd_auth
+*                              ^^^^ reference scip-abap abap refscen-flight . `/DMO/R_TRAVELTP_CD`#EDIT().
 *                                     ^^^^^^^^ reference local 6
                        %delete      = del_auth ) TO result.
 *                                     ^^^^^^^^ reference local 7

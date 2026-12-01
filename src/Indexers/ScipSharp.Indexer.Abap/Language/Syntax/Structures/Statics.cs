@@ -25,7 +25,7 @@ public class Statics
                 var found = new global::ScipSharp.Indexer.Abap.Syntax.Statements.Static().RunSyntax(((StatementNode)c), input);
                 if (found != null)
                 {
-                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType() });
+                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType(), Declaration = found });
                 }
             }
             else if (c is StructureNode && ctyp is global::ScipSharp.Indexer.Abap.Structures.Structures.Statics)
@@ -33,7 +33,7 @@ public class Statics
                 var found = new Statics().RunSyntax(((StructureNode)c), input);
                 if (found != null)
                 {
-                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType() });
+                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType(), Declaration = found });
                 }
             }
             else if (c is StatementNode && ctyp is StaticBegin)
@@ -92,11 +92,11 @@ public class Statics
         if (table == true)
         {
             var ttyp = new TableType(new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components), new ITableOptions { WithHeader = true, KeyType = TableKeyType.@default });
-            return new TypedIdentifier(name, input.Filename, ttyp);
+            return IStructureComponent.Adopt(new TypedIdentifier(name, input.Filename, ttyp), components);
         }
         else
         {
-            return new TypedIdentifier(name, input.Filename, new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components));
+            return IStructureComponent.Adopt(new TypedIdentifier(name, input.Filename, new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components)), components);
         }
     }
 }

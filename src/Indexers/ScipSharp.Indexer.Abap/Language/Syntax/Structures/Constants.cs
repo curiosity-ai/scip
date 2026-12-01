@@ -28,7 +28,7 @@ public class Constants
                 var found = new global::ScipSharp.Indexer.Abap.Syntax.Statements.Constant().RunSyntax(((StatementNode)c), input);
                 if (found != null)
                 {
-                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType() });
+                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType(), Declaration = found });
                     values[found.GetName()] = found.GetValue();
                 }
             }
@@ -39,7 +39,7 @@ public class Constants
                 var val = __d0.values;
                 if (found != null)
                 {
-                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType() });
+                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType(), Declaration = found });
                     values[found.GetName()] = val;
                 }
             }
@@ -50,7 +50,7 @@ public class Constants
             return (null, values);
         }
 
-        var type = new TypedIdentifier(name, input.Filename, new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components), new List<string> { IdentifierMeta.ReadOnly, IdentifierMeta.Static });
+        var type = IStructureComponent.Adopt(new TypedIdentifier(name, input.Filename, new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components), new List<string> { IdentifierMeta.ReadOnly, IdentifierMeta.Static }), components);
         return (type, values);
     }
 }

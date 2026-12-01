@@ -181,14 +181,25 @@
  
      agency_mock_data   = VALUE #( ( agency_id = '070041' name = 'Agency 070041' ) ).
 *    ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#AGENCY_MOCK_DATA.
+*                                    ^^^^^^^^^ reference scip-abap abap . . `/DMO/AGENCY`#AGENCY_ID.
+*                                                         ^^^^ reference scip-abap abap . . `/DMO/AGENCY`#NAME.
      customer_mock_data = VALUE #( ( customer_id = '000093' last_name = 'Customer 000093' ) ).
 *    ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CUSTOMER_MOCK_DATA.
+*                                    ^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CUSTOMER`#CUSTOMER_ID.
+*                                                           ^^^^^^^^^ reference scip-abap abap . . `/DMO/CUSTOMER`#LAST_NAME.
      carrier_mock_data  = VALUE #( ( carrier_id = '123' name = 'carrier 123' ) ).
 *    ^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CARRIER_MOCK_DATA.
+*                                    ^^^^^^^^^^ reference scip-abap abap . . `/DMO/CARRIER`#CARRIER_ID.
+*                                                       ^^^^ reference scip-abap abap . . `/DMO/CARRIER`#NAME.
      flight_mock_data   = VALUE #( ( carrier_id = '123' connection_id = '9876' flight_date = begin_date
 *    ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#FLIGHT_MOCK_DATA.
+*                                    ^^^^^^^^^^ reference scip-abap abap . . `/DMO/FLIGHT`#CARRIER_ID.
+*                                                       ^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/FLIGHT`#CONNECTION_ID.
+*                                                                              ^^^^^^^^^^^ reference scip-abap abap . . `/DMO/FLIGHT`#FLIGHT_DATE.
 *                                                                                            ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#BEGIN_DATE.
                                      price = '2000' currency_code = 'EUR' ) ).
+*                                    ^^^^^ reference scip-abap abap . . `/DMO/FLIGHT`#PRICE.
+*                                                   ^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/FLIGHT`#CURRENCY_CODE.
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_SETUP().
  
@@ -235,17 +246,27 @@
 *                                                                                             ^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CURRENCYCODE.
         WITH VALUE #( (  %cid = 'ROOT1'
                          AgencyID      = agency_mock_data[ 1 ]-agency_id
+*                        ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#AGENCYID.
 *                                        ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#AGENCY_MOCK_DATA.
+*                                                              ^^^^^^^^^ reference scip-abap abap . . `/DMO/AGENCY`#AGENCY_ID.
                          CustomerID    = customer_mock_data[ 1 ]-customer_id
+*                        ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CUSTOMERID.
 *                                        ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CUSTOMER_MOCK_DATA.
+*                                                                ^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CUSTOMER`#CUSTOMER_ID.
                          BeginDate     = begin_date
+*                        ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                                        ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#BEGIN_DATE.
                          EndDate       = end_date
+*                        ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
 *                                        ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#END_DATE.
                          Description   = 'TestTravel 1'
+*                        ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DESCRIPTION.
                          TotalPrice    = '1100'
+*                        ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TOTALPRICE.
                          BookingFee    = '20'
+*                        ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BOOKINGFEE.
                          CurrencyCode  = 'EUR'
+*                        ^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#CURRENCYCODE.
                       ) )
  
       " execute action `acceptTravel`
@@ -301,6 +322,7 @@
      cl_abap_unit_assert=>assert_not_initial( msg = 'mapped-travel'  act = mapped-travel ).
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
 *                                                                          ^^^^^^ reference local 73
+*                                                                                 ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
      " persist changes into the database (using the test doubles)
      COMMIT ENTITIES RESPONSES
@@ -349,14 +371,17 @@
      cl_abap_unit_assert=>assert_not_initial( msg = 'travel-id' act = lt_travel[ 1 ]-TravelID ). "#EC CI_NOORDER
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
 *                                                                     ^^^^^^^^^ reference local 78
+*                                                                                    ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TRAVELID.
      " assert that the action has changed the overall status
      cl_abap_unit_assert=>assert_equals( msg = 'overall status' exp = 'A' act = lt_travel[ 1 ]-OverallStatus ). "#EC CI_NOORDER
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
 *                                                                               ^^^^^^^^^ reference local 78
+*                                                                                              ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
      " assert the discounted booking_fee
      cl_abap_unit_assert=>assert_equals( msg = 'discounted booking_fee' exp = '16' act = lt_travel[ 1 ]-BookingFee ). "#EC CI_NOORDER
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
 *                                                                                        ^^^^^^^^^ reference local 78
+*                                                                                                       ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BOOKINGFEE.
  
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CREATE_WITH_ACTION().

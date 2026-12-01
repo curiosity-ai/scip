@@ -7,6 +7,33 @@ public class IStructureComponent
     public AbstractType Type { get; set; }
     public bool? AsInclude { get; set; }
     public string? Suffix { get; set; }
+
+    // Not in abaplint: where the component is declared, for linking components (ScipSharp)
+    /// <summary>The ABAP declaration of the component (<c>TYPES x TYPE i</c> inside <c>BEGIN OF</c>), if any.</summary>
+    public TypedIdentifier? Declaration { get; set; }
+
+    /// <summary>The structure (<c>BEGIN OF name</c>) that declares <see cref="Declaration"/>.</summary>
+    public TypedIdentifier? Parent { get; set; }
+
+    /// <summary>The dictionary table, structure or CDS entity whose field the component is.</summary>
+    public string? Owner { get; set; }
+
+    /// <summary>The field's name in <see cref="Owner"/> when the component is renamed (<c>.INCLU-xyz</c>).</summary>
+    public string? OwnerField { get; set; }
+
+    /// <summary>Makes <paramref name="parent"/> the declaring structure of the components declared in it (not those included).</summary>
+    public static TypedIdentifier Adopt(TypedIdentifier parent, List<IStructureComponent> components)
+    {
+        foreach (var c in components)
+        {
+            if (c.Declaration != null && c.Parent == null)
+            {
+                c.Parent = parent;
+            }
+        }
+
+        return parent;
+    }
 }
 
 public class StructureType : AbstractType
