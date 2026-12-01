@@ -91,7 +91,9 @@ internal sealed partial class AbapProjectIndexer
 
             try
             {
-                results.Add(new SyntaxLogic(reg, abap).Run());
+                var result = new SyntaxLogic(reg, abap).Run();
+                results.Add(result);
+                _syntaxRuns.Add((abap, result));
             }
 #pragma warning disable CA1031 // one object the checker cannot handle must not stop the run
             catch (Exception e)
@@ -756,6 +758,7 @@ internal sealed partial class AbapProjectIndexer
 
             RapStatementOccurrences(f, s);
             ComponentOccurrences(f, s);
+            DynamicOccurrences(f, s, currentClass);
             switch (s.Get())
             {
                 case St.ClassImplementation:
@@ -937,22 +940,15 @@ internal sealed partial class AbapProjectIndexer
 
     private void AddQuotedName(FileState f, AbstractToken token, Func<string, string> symbolOf, Kind kind)
     {
-        var text = token.GetStr();
-        if (token.GetStart() is VirtualPosition || text.Length < 3 || text[0] is not ('\'' or '`'))
+        if (token.GetStart() is VirtualPosition || Unquote(token.GetStr(), out var lead) is not { } name || !IsName(name))
         {
             return;
         }
 
-        var name = text[1..^1].Trim();
-        if (!IsName(name))
-        {
-            return;
-        }
-
-        var symbol = symbolOf(AbapSymbols.Upper(name));
+        var symbol = symbolOf(name);
         EnsureExternal(symbol, kind);
         var start = token.GetStart();
-        f.Add([start.GetRow() - 1, start.GetCol(), start.GetCol() + name.Length], symbol, SymbolRole.UnspecifiedSymbolRole);
+        f.Add([start.GetRow() - 1, start.GetCol() + lead, start.GetCol() + lead + name.Length], symbol, SymbolRole.UnspecifiedSymbolRole);
     }
 
     // ------------------------------------------------------------------ state

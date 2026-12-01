@@ -1,0 +1,60 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
+  <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+   <asx:values>
+    <DD02V>
+     <TABNAME>ZDYN_TABLE</TABNAME>
+*             ^^^^^^^^^^ definition scip-abap abap dynamic . ZDYN_TABLE#
+*                        kind Struct
+*                        display_name ZDYN_TABLE
+*                        documentation
+*                        > ```abap
+*                        > TABL ZDYN_TABLE
+*                        > ```
+*                        documentation
+*                        > Dynamic table
+     <DDLANGUAGE>E</DDLANGUAGE>
+     <TABCLASS>TRANSP</TABCLASS>
+     <DDTEXT>Dynamic table</DDTEXT>
+     <CONTFLAG>A</CONTFLAG>
+     <EXCLASS>1</EXCLASS>
+    </DD02V>
+    <DD03P_TABLE>
+     <DD03P>
+      <FIELDNAME>FIELD1</FIELDNAME>
+*                ^^^^^^ definition scip-abap abap dynamic . ZDYN_TABLE#FIELD1.
+*                       kind Field
+*                       display_name FIELD1
+*                       documentation
+*                       > ```abap
+*                       > ZDYN_TABLE-FIELD1 TYPE int4(10) KEY
+*                       > ```
+      <KEYFLAG>X</KEYFLAG>
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>I</INTTYPE>
+      <INTLEN>000004</INTLEN>
+      <NOTNULL>X</NOTNULL>
+      <DATATYPE>INT4</DATATYPE>
+      <LENG>000010</LENG>
+      <MASK>  INT4</MASK>
+     </DD03P>
+     <DD03P>
+      <FIELDNAME>FIELD2</FIELDNAME>
+*                ^^^^^^ definition scip-abap abap dynamic . ZDYN_TABLE#FIELD2.
+*                       kind Field
+*                       display_name FIELD2
+*                       documentation
+*                       > ```abap
+*                       > ZDYN_TABLE-FIELD2 TYPE strg
+*                       > ```
+      <ADMINFIELD>0</ADMINFIELD>
+      <INTTYPE>g</INTTYPE>
+      <INTLEN>000008</INTLEN>
+      <DATATYPE>STRG</DATATYPE>
+      <MASK>  STRGS</MASK>
+     </DD03P>
+    </DD03P_TABLE>
+   </asx:values>
+  </asx:abap>
+ </abapGit>
+ 

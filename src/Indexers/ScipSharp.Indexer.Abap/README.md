@@ -25,6 +25,7 @@ If the root has an `abaplint.json`, its syntax settings (release, error namespac
 | BDEF parser | `Language/Bdef`, `Language/Objects/BehaviorDefinition.cs` |
 | SCIP emission | `AbapProjectIndexer.cs`, `AbapSymbols.cs`, `AbapIndexer.cs` |
 | Components of structures (`ls-field`, `VALUE #( field = … )`, `%tky-TravelID`) | `AbapProjectIndexer.Components.cs` |
+| Dynamic ABAP whose names are known statically (`CREATE OBJECT x TYPE ('ZCL_X')`, `PERFORM … IN PROGRAM`, …) | `AbapProjectIndexer.Dynamic.cs` |
 | CDS and RAP: what the sources declare and reference, readers for DCLS, SRVD and SRVB (no abaplint counterpart) | `Rap/` |
 
 The `Language/` folder is a C# port of the abaplint core (`packages/core` of https://github.com/abaplint/abaplint, MIT;
@@ -47,7 +48,7 @@ The indexer:
    service definition (`define service … { … }`): what they select from, expose or reference is what they use;
 4. adds what the syntax check resolves without recording a reference: `CALL FUNCTION 'NAME'`, `INCLUDE`, `SUBMIT`,
    `CLASS … IMPLEMENTATION`, and dictionary types and tables (`TYPE ztable`, `FROM ztable`);
-5. links the components of structures, see below;
+5. links the components of structures, and the names of dynamic ABAP that are known statically, see below;
 6. adds hover text (the declaring statement and its ABAP Doc `"!` comment) and relationships (super class,
    implemented interfaces, redefined methods);
 7. indexes the CDS and RAP sources and the ABAP that uses them, see below.
@@ -85,6 +86,47 @@ is the element; the group itself has no symbol), `%target` holds rows of the ass
 `%pid`, `%is_draft`, `%msg`, `%param`, `%fail`, `%global`, … are not linked. Rows of `READ … BY \_assoc … RESULT` are rows
 of the association's target. Only entities in the sources are typed this way.
 
+
+## Dynamic ABAP
+
+A dynamic name (`(name)`, `ASSIGN COMPONENT name OF …`, the argument of `describe_by_name`) is linked when its value is known
+statically, and then exactly as the static form would be: classes, methods, attributes and types through `ResolveOo` and the super
+classes, dictionary objects, CDS entities, programs, forms and function modules of the sources, and external symbols in the empty
+package otherwise (a member of a class outside the sources is external, one that a class in the sources lacks is not linked). A
+value is known when the operand is
+
+- a literal, `'ZCL_X'` or `` `zcl_x` `` (case and surrounding spaces do not matter): each name inside the quotes gets a reference,
+  without the quotes; `'ZCL_X=>TY_ROW'` gives two, `'ZCL_X=>TY_ROW-SUB-X'` four;
+- a constant of any scope (`CONSTANTS x … VALUE 'lit'` in a method, form, program, class or interface, `zif_x=>c`, a component of
+  `CONSTANTS BEGIN OF`: `lc-name`, `zif_x=>names-cls`);
+- a local of a method, form or function module, or a global of a program that is a single file, declared with `VALUE 'lit'`, or
+  `DATA(x) = 'lit'.`, or assigned `x = 'lit'.` once before its use, and otherwise only read where it cannot change: never written
+  again, passed to `CHANGING`/`IMPORTING`/`TABLES`, a form's `USING`, `ASSIGN x TO <fs>`, `GET REFERENCE OF x`, `REF #( x )`, and
+  never spelled where the syntax check recorded no reference (a macro, an unknown statement). This is per procedure and conservative.
+
+An identifier keeps its read reference and gets one more, to what its value names (only when the whole name resolves); the
+literal in the constant's own `VALUE` is not linked. Names that are not plain names (concatenations `'A' & 'B'`, `&&`, spaces,
+`'ZCL_X=>'`, escaped quotes, longer than 256 characters or with more than 16 parts) are skipped, never guessed.
+
+| Statement | What is linked |
+|---|---|
+| `CREATE OBJECT x TYPE ('ZCL_X')`, `TYPE ('\CLASS=ZCL_X')`, `('LCL_X')` (a local class of the program) | the class |
+| `CALL METHOD ('ZCL_X')=>('METH')`, `zcl_x=>('METH')`, `('ZCL_X')=>meth`, `obj->('METH')` (the static type of `obj`, a class or an interface), `obj->('ZIF_X~METH')`, `('METH')` (the class it is called in) | the class and the method, also inherited (`ZCL_BASE#METH().`) and of interfaces (`ZIF_X#METH().`) |
+| `CREATE DATA r TYPE / TYPE TABLE OF / TYPE REF TO / TYPE LINE OF … ('T')`, `ASSIGN … CASTING TYPE ('T')` | a local or program type, a type of a class or interface (`'ZCL_X=>TY'`), a dictionary type or table, a CDS entity, a class, an external type (`BAPIRET2#`); components after `-`; `\TYPE=T`, `\PROGRAM=P\CLASS=C`, `\CLASS=C\TYPE=T`, `\CLASS=C\METHOD=M` (best effort); built-in types have no symbol |
+| `CREATE DATA r LIKE ('X')`, `ASSIGN ('X') TO <fs>`, `ASSIGN ('ZCL_X=>ATTR-COMP') TO`, `ASSIGN ('(ZPROG)GV') TO` | the variable in scope, the attribute (also inherited) and its components, the program and its global |
+| `ASSIGN ('ZCL_X')=>('ATTR')`, `ASSIGN zcl_x=>('ATTR')`, `ASSIGN obj->('ATTR')`, `s-('COMP')`, `obj->('ATTR')` in a chain | the class and the attribute; the component of the type of `s` |
+| `ASSIGN COMPONENT 'COMP' OF STRUCTURE s TO <fs>` | the component of the static type of `s` (as `s-comp` would be) |
+| `SELECT … FROM ('T')` (also in joins), `UPDATE/INSERT/MODIFY/DELETE ('T')` | the table, view or CDS entity |
+| `SELECT ('FIELD') FROM t`, `ORDER BY ('FIELD')`, `GROUP BY ('FIELD')` with a single table in the sources | the field, when the list is a single name |
+| `SUBMIT ('ZPROG')` | the program (`import`, like `SUBMIT zprog`) |
+| `PERFORM form IN PROGRAM zprog`, `PERFORM form(zprog)`, `PERFORM ('FORM') IN PROGRAM ('ZPROG')`, `PERFORM (lv) IN PROGRAM zprog`, `PERFORM ('FORM')` | the program (`import`), the form when both are known (`ZPROG/FORM().`, `SAPLZFG/FORM().` with the forms of the includes; `ZEXT/FORM().` external), and the read of the variable, which the syntax check does not record here |
+| `CALL FUNCTION lc_fm` (a constant or a variable assigned once) | the function module (the literal was linked already) |
+| `cl_abap_typedescr=>describe_by_name( 'T' )`, `describe_by_name( p_name = 'T' )` of `CL_ABAP_TYPEDESCR`/`DATADESCR`/`ELEMDESCR`/`STRUCTDESCR`/`TABLEDESCR`/`REFDESCR`/`COMPLEXDESCR` | the type, as `CREATE DATA … TYPE ('T')`; and the external method `CL_ABAP_TYPEDESCR#DESCRIBE_BY_NAME().` |
+| `cl_abap_classdescr=>describe_by_name( 'C' )` (also `INTFDESCR`, `OBJECTDESCR`) | the class or interface |
+
+Not linked: names known only at run time (computed, read from a table, parameters, class attributes, globals of function
+groups and of programs with includes), dynamic `WHERE`/`SET`/field lists of more than one name, `CALL TRANSACTION` and `CALL SCREEN`
+(no symbols), `CALL METHOD cl_abap_typedescr=>describe_by_name EXPORTING p_name = … RECEIVING …`.
 
 ## CDS and RAP
 
@@ -152,8 +194,8 @@ external symbols in the empty package: `scip-abap abap . . CL_SALV_TABLE#`, `sci
 
 ## Known gaps
 
-- Components: not linked are those of built-in structures (`sy-subrc`, `screen-name`), of dynamic accesses
-  (`ASSIGN COMPONENT … OF STRUCTURE`, `(name)`), behind generic types (`TYPE any`, `TYPE REF TO data` before a `CAST`), the
+- Components: not linked are those of built-in structures (`sy-subrc`, `screen-name`), of dynamic accesses whose name is not
+  known statically (see "Dynamic ABAP"), behind generic types (`TYPE any`, `TYPE REF TO data` before a `CAST`), the
   names in a `VALUE #( … )` or `CORRESPONDING #( … )` whose `#` stands for a type not inferred here (inside `COND`/`SWITCH`/`REDUCE`,
   as a method call parameter: `meth( is_x = VALUE #( comp = … ) )`), `GROUP BY` keys and `MOVE-CORRESPONDING`'s implicit matches; a component of a structure outside the sources is external, one
   level deep; a chain is followed at most 64 steps and the components of nested structures 16 levels deep (both far beyond
@@ -169,6 +211,8 @@ external symbols in the empty package: `scip-abap abap . . CL_SALV_TABLE#`, `sci
 - DCLS conditions and SRVD sources are read by hand-written readers (abaplint has no parser for them): unusual syntax
   (`aspect` other than `pfcg_auth`/`user`, `replacing { … }`) is skipped.
 - Dynpros, GUI statuses, messages (`MESSAGE e001(zmsg)`) and text symbols are not linked.
+- A method called on a class outside the sources (`cl_salv_table=>factory( … )`) is not linked, only the class: the syntax check
+  records the call without a target. `describe_by_name` is the exception (see "Dynamic ABAP").
 - Function-module parameters have no definition occurrence (they are declared in the XML).
 - Where the syntax check meets an error (an unknown `Z` object, say), it skips the rest of the enclosing block, as
   abaplint does; references after the error in that block are missing.
