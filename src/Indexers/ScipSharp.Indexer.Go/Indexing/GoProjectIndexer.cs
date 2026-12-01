@@ -31,6 +31,13 @@ internal sealed class GoIndexOptions
 
     public BuildContext? Build { get; init; }
 
+    /// <summary>
+    /// Emits SymbolInformation for every referenced symbol that no document defines (packages and declarations of
+    /// dependencies and the standard library), so the index is self-contained and lint-clean. scip-go itself only emits
+    /// external symbols for remote types implementing local interfaces; the snapshot harness turns this off.
+    /// </summary>
+    public bool EmitExternalSymbols { get; init; } = true;
+
     public Action<string>? Warn { get; init; }
 }
 
@@ -122,10 +129,15 @@ internal sealed class GoProjectIndexer(GoIndexOptions options)
         }
 
         var externalSymbols = new List<SymbolInformation>();
+        var implementations = new Implementations(global);
         if (!options.SkipImplementations)
         {
-            externalSymbols = new Implementations(global).AddImplementationRelationships(sorted, loader.AllPackages);
+            externalSymbols = implementations.AddImplementationRelationships(sorted, loader.AllPackages);
         }
+
+        var defined = new HashSet<string>(StringComparer.Ordinal);
+        var referenced = new Dictionary<string, object>(StringComparer.Ordinal);
+        var relationshipTargets = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var pkg in sorted)
         {
@@ -139,11 +151,119 @@ internal sealed class GoProjectIndexer(GoIndexOptions options)
 
                 var visitor = new FileVisitor(doc, pkg, file, pkgSymbols, global, loader);
                 visitor.Run();
-                writeDocument(visitor.ToScipDocument());
+                var document = visitor.ToScipDocument();
+                if (options.EmitExternalSymbols)
+                {
+                    foreach (var si in document.Symbols)
+                    {
+                        defined.Add(si.Symbol);
+                        foreach (var r in si.Relationships)
+                        {
+                            relationshipTargets.Add(r.Symbol);
+                        }
+                    }
+
+                    foreach (var (sym, obj) in visitor.ReferencedObjects)
+                    {
+                        referenced.TryAdd(sym, obj);
+                    }
+                }
+
+                writeDocument(document);
             }
         }
 
+        if (options.EmitExternalSymbols)
+        {
+            externalSymbols = CompleteExternalSymbols(externalSymbols, defined, referenced, relationshipTargets, implementations.RemoteObjects);
+        }
+
         return externalSymbols;
+    }
+
+    private static List<SymbolInformation> CompleteExternalSymbols(
+        List<SymbolInformation> upstream,
+        HashSet<string> defined,
+        Dictionary<string, object> referenced,
+        HashSet<string> relationshipTargets,
+        Dictionary<string, Types.GoObject> remoteObjects)
+    {
+        var result = new Dictionary<string, SymbolInformation>(StringComparer.Ordinal);
+        foreach (var s in upstream)
+        {
+            result[s.Symbol] = s;
+            foreach (var r in s.Relationships)
+            {
+                relationshipTargets.Add(r.Symbol);
+            }
+        }
+
+        void Add(string symbol, object? obj)
+        {
+            if (defined.Contains(symbol) || symbol.StartsWith("local ", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (!result.TryGetValue(symbol, out var si))
+            {
+                si = new SymbolInformation { Symbol = symbol };
+                result[symbol] = si;
+            }
+
+            if (si.DisplayName.Length > 0)
+            {
+                return;
+            }
+
+            switch (obj)
+            {
+                case GoPackage p:
+                    si.Kind = SymbolInformation.Types.Kind.Package;
+                    si.DisplayName = p.Name;
+                    si.SignatureDocumentation = new ScipSharp.Signature { Language = "go", Text = "package " + p.Name };
+                    break;
+                case Types.GoObject o:
+                    si.Kind = GoSymbols.KindForObject(o);
+                    si.DisplayName = o.Name;
+                    var sig = DocumentBuilder.TypeStringForObject(o);
+                    if (sig.Length > 0)
+                    {
+                        si.SignatureDocumentation = new ScipSharp.Signature { Language = "go", Text = sig };
+                    }
+
+                    break;
+            }
+        }
+
+        foreach (var (symbol, obj) in referenced)
+        {
+            Add(symbol, obj);
+        }
+
+        foreach (var symbol in relationshipTargets)
+        {
+            Add(symbol, remoteObjects.GetValueOrDefault(symbol));
+        }
+
+        foreach (var s in upstream)
+        {
+            Add(s.Symbol, remoteObjects.GetValueOrDefault(s.Symbol));
+        }
+
+        // A relationship from an external symbol must point to an external symbol (scip lint); scip-go relates remote
+        // types to the local interfaces they implement, which documents define, so those are dropped here.
+        foreach (var si in result.Values)
+        {
+            var keep = si.Relationships.Where(r => !defined.Contains(r.Symbol)).ToList();
+            if (keep.Count != si.Relationships.Count)
+            {
+                si.Relationships.Clear();
+                si.Relationships.AddRange(keep);
+            }
+        }
+
+        return [.. result.Values.OrderBy(s => s.Symbol, StringComparer.Ordinal)];
     }
 
     private bool MatchesPatterns(string root, string dir)

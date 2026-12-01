@@ -27,6 +27,9 @@ internal sealed class Implementations(GlobalSymbols global)
 
     private Visibility? _visible;
 
+    /// <summary>Remote types and methods taking part in relationships, by symbol (for external symbol information).</summary>
+    public Dictionary<string, GoObject> RemoteObjects { get; } = new(StringComparer.Ordinal);
+
     /// <summary>
     /// Approximates which remote declarations go/packages exposes: scip-go loads dependencies from export data, so a
     /// direct import of a project package exposes its whole exported API, while an indirect dependency only exposes
@@ -237,7 +240,7 @@ internal sealed class Implementations(GlobalSymbols global)
                         continue;
                     }
 
-                    Classify(named, new SymbolInformation { Symbol = sym }, pkg.ImportPath, interfaces, concretes);
+                    Classify(named, new SymbolInformation { Symbol = sym }, pkg.ImportPath, interfaces, concretes, remote: true);
                 }
             }
         }
@@ -245,7 +248,7 @@ internal sealed class Implementations(GlobalSymbols global)
         return (interfaces, concretes);
     }
 
-    private void Classify(Named named, SymbolInformation sym, string pkgPath, Dictionary<string, ImplDef> interfaces, Dictionary<string, ImplDef> concretes)
+    private void Classify(Named named, SymbolInformation sym, string pkgPath, Dictionary<string, ImplDef> interfaces, Dictionary<string, ImplDef> concretes, bool remote = false)
     {
         List<Func> methods;
         try
@@ -268,6 +271,10 @@ internal sealed class Implementations(GlobalSymbols global)
             if (global.GetSymbolOfObject(m) is { } ms)
             {
                 methodSymbols[m.Id] = ms;
+                if (remote)
+                {
+                    RemoteObjects.TryAdd(ms.Symbol, m);
+                }
             }
         }
 
@@ -281,6 +288,11 @@ internal sealed class Implementations(GlobalSymbols global)
             HasUnexported = methods.Exists(m => !m.Exported),
             PkgPath = pkgPath,
         };
+        if (remote)
+        {
+            RemoteObjects.TryAdd(sym.Symbol, named.Obj);
+        }
+
         if (TypeUtil.IsInterface(named))
         {
             interfaces[sym.Symbol] = impl;

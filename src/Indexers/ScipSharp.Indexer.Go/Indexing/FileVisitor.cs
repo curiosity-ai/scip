@@ -24,6 +24,9 @@ internal sealed class FileVisitor : IAstVisitor
     private readonly Dictionary<int, GoObject> _caseClauses = [];
     private readonly Dictionary<int, Range> _declarationRanges;
 
+    /// <summary>Global symbols referenced from this file with the object (or package) they denote.</summary>
+    public Dictionary<string, object> ReferencedObjects { get; } = new(StringComparer.Ordinal);
+
     public FileVisitor(DocumentBuilder doc, GoPackage pkg, GoFile file, PackageSymbols pkgSymbols, GlobalSymbols global, Loader loader)
     {
         _doc = doc;
@@ -208,6 +211,11 @@ internal sealed class FileVisitor : IAstVisitor
                         return null;
                     }
 
+                    if (_global.GetPkgSymbol(imported.ImportPath) is { } refSym)
+                    {
+                        ReferencedObjects.TryAdd(refSym, imported);
+                    }
+
                     if (spec.Name is { Name: not "." and not "_" } && _global.GetPkgSymbol(imported.ImportPath) is { } sym)
                     {
                         NewReference(sym, RangeFromName(spec.Name.Pos, spec.Name.Name, false), false);
@@ -231,6 +239,7 @@ internal sealed class FileVisitor : IAstVisitor
                         return null;
                     }
 
+                    ReferencedObjects.TryAdd(sym, imported!);
                     NewReference(sym, RangeOf(xid.Pos, xid.End), false);
                     AstWalk.Walk(this, se.Sel);
                     return null;
@@ -293,6 +302,7 @@ internal sealed class FileVisitor : IAstVisitor
 
                             symbol = info.Symbol;
                             deprecated = GoSymbols.IsDocDeprecated(info.Documentation);
+                            ReferencedObjects.TryAdd(symbol, refObj);
                         }
 
                         NewReference(symbol, RangeOf(id.Pos, id.End), deprecated);
@@ -375,7 +385,16 @@ internal sealed class FileVisitor : IAstVisitor
             PositionEncoding = PositionEncoding.Utf8CodeUnitOffsetFromLineStart,
         };
         doc.Occurrences.AddRange(_occurrences);
-        doc.Symbols.AddRange(_pkgSymbols.SymbolsForFile(_file.Source));
+        var fileSymbols = _pkgSymbols.SymbolsForFile(_file.Source);
+        var lastIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < fileSymbols.Count; i++)
+        {
+            lastIndex[fileSymbols[i].Symbol] = i;
+        }
+
+        // Upstream may emit one SymbolInformation per declaration of the same symbol (e.g. several init functions);
+        // keep the one a symbol table lookup would pick (the last).
+        doc.Symbols.AddRange(fileSymbols.Where((s, i) => lastIndex[s.Symbol] == i));
         foreach (var (_, local) in _locals.OrderBy(kv => kv.Value.Symbol.Length).ThenBy(kv => kv.Value.Symbol, StringComparer.Ordinal))
         {
             var si = new SymbolInformation { Symbol = local.Symbol };

@@ -45,6 +45,7 @@ internal static class SnapshotHarness
             ModulePath = "sg/" + name,
             GoStdlibVersion = "go1.22",
             UniformModule = uniform,
+            EmitExternalSymbols = false,
             Build = Darwin,
         }).Build();
 
@@ -71,6 +72,7 @@ internal static class SnapshotHarness
                 ModulePath = modulePath,
                 GoStdlibVersion = "go1.22",
                 Build = Darwin,
+                EmitExternalSymbols = false,
             }).Build();
             foreach (var doc in nested.Documents)
             {

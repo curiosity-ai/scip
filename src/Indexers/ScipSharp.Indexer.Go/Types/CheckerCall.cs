@@ -320,17 +320,19 @@ internal sealed partial class Checker
             return;
         }
 
+        var yOrig = y;
         x = TypeUtil.Unalias(x);
         y = TypeUtil.Unalias(y);
         if (x is TypeParam tp && map.TryGetValue(tp, out var bound))
         {
+            // Like go/types, keep the argument's alias (e.g. os.FileInfo rather than fs.FileInfo).
             if (bound is null)
             {
-                map[tp] = y;
+                map[tp] = yOrig;
             }
             else if (TypeUtil.IsUntyped(bound) && !TypeUtil.IsUntyped(y))
             {
-                map[tp] = y;
+                map[tp] = yOrig;
             }
 
             return;
@@ -547,9 +549,53 @@ internal sealed partial class Checker
                     return Operand.Value(typed?.Type ?? TypeUtil.Default(ops[0].Type!));
                 }
 
-            case BuiltinId.Sizeof or BuiltinId.Alignof or BuiltinId.Offsetof:
-                Rest(0);
-                return Operand.Value(Universe.Typ(BasicKind.Uintptr));
+            case BuiltinId.Sizeof or BuiltinId.Alignof:
+                {
+                    var x = Arg(0);
+                    Rest(1);
+                    var uintptrT = Universe.Typ(BasicKind.Uintptr);
+                    if (x.IsInvalid || x.Type is null || ContainsTypeParam(x.Type))
+                    {
+                        return Operand.Value(uintptrT);
+                    }
+
+                    var t = TypeUtil.Default(x.Type);
+                    var v = id == BuiltinId.Sizeof ? Sizes.Sizeof(t) : Sizes.Alignof(t);
+                    return new Operand { Mode = Mode.Constant, Type = uintptrT, Val = ConstValue.MakeInt(v) };
+                }
+
+            case BuiltinId.Offsetof:
+                {
+                    var uintptrT = Universe.Typ(BasicKind.Uintptr);
+                    var arg = args.Count > 0 ? args[0] : null;
+                    while (arg is ParenExpr pe)
+                    {
+                        arg = pe.X;
+                    }
+
+                    if (arg is SelectorExpr sel)
+                    {
+                        var bx = Expr(ctx, sel.X, null);
+                        Rest(1);
+                        if (!bx.IsInvalid && bx.Type is { } bt && !ContainsTypeParam(bt))
+                        {
+                            var r = Lookup.FieldOrMethod(bt, true, _pkg, sel.Sel.Name);
+                            if (r.Obj is Var f)
+                            {
+                                RecordUse(sel.Sel, f);
+                                if (TypeUtil.Under(TypeUtil.Deref(bt)) is Struct st && st.Fields.IndexOf(f) is var fi and >= 0)
+                                {
+                                    return new Operand { Mode = Mode.Constant, Type = uintptrT, Val = ConstValue.MakeInt(Sizes.Offsetsof(st)[fi]) };
+                                }
+                            }
+                        }
+
+                        return Operand.Value(uintptrT);
+                    }
+
+                    Rest(0);
+                    return Operand.Value(uintptrT);
+                }
             case BuiltinId.Add:
                 Rest(0);
                 return Operand.Value(Universe.Typ(BasicKind.UnsafePointer));
@@ -577,6 +623,25 @@ internal sealed partial class Checker
 
         Rest(0);
         return Operand.Invalid;
+    }
+
+    private static bool ContainsTypeParam(GoType t, int depth = 0)
+    {
+        if (depth > 20)
+        {
+            return false;
+        }
+
+        return TypeUtil.Unalias(t) switch
+        {
+            TypeParam => true,
+            Pointer p => ContainsTypeParam(p.Elem, depth + 1),
+            ArrayT a => ContainsTypeParam(a.Elem, depth + 1),
+            Slice s => ContainsTypeParam(s.Elem, depth + 1),
+            Struct st => st.Fields.Exists(f => ContainsTypeParam(f.Type, depth + 1)),
+            Named n => n.TypeArgs.Exists(a => ContainsTypeParam(a, depth + 1)),
+            _ => false,
+        };
     }
 
     private static bool ContainsCallOrRecv(Expr e)

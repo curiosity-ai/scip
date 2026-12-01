@@ -700,7 +700,7 @@ internal sealed partial class Checker
             var recv = new Var(rname?.Pos ?? rtyp.Pos, _pkg, rname?.Name ?? "", recvType) { IsParam = true };
             if (rname is not null)
             {
-                Declare(scope, rname, recv, scope.Pos);
+                Declare(scope, rname, recv, ftype.End);
             }
 
             sig.Recv = recv;
@@ -711,8 +711,8 @@ internal sealed partial class Checker
             sig.TypeParams = CollectTypeParams(ctx, tpl);
         }
 
-        var (pars, variadic) = CollectParams(ctx, ftype.Params, scope, true);
-        var (results, _) = ftype.Results is null ? ([], false) : CollectParams(ctx, ftype.Results, scope, false);
+        var (pars, variadic) = CollectParams(ctx, ftype.Params, scope, true, ftype.End);
+        var (results, _) = ftype.Results is null ? ([], false) : CollectParams(ctx, ftype.Results, scope, false, ftype.End);
         sig.Params = new Tuple(pars);
         sig.Results = new Tuple(results);
         sig.Variadic = variadic;
@@ -813,7 +813,7 @@ internal sealed partial class Checker
         return (t, rtparams);
     }
 
-    private (List<Var> Vars, bool Variadic) CollectParams(Context ctx, FieldList list, Scope scope, bool variadicOk)
+    private (List<Var> Vars, bool Variadic) CollectParams(Context ctx, FieldList list, Scope scope, bool variadicOk, int scopePos)
     {
         var vars = new List<Var>();
         var variadic = false;
@@ -838,7 +838,7 @@ internal sealed partial class Checker
                 foreach (var name in field.Names)
                 {
                     var v = new Var(name.Pos, _pkg, name.Name, t) { IsParam = true };
-                    Declare(scope, name, v, scope.Pos);
+                    Declare(scope, name, v, scopePos);
                     vars.Add(v);
                 }
             }

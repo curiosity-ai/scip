@@ -10,5 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="testdata\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="testdata" />
+    <!-- go/types cross-check program, run with the Go toolchain by GoTypesCrossCheckTests when available. -->
+    <Content Include="crosscheck\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="crosscheck" />
   </ItemGroup>
 </Project>

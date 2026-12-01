@@ -87,6 +87,7 @@ internal sealed class Loader : IImporter
         _opts = opts;
         _goRoot = FindGoRoot(opts.GoRoot);
         _modCache = FindModCache(opts.GoModCache);
+        opts.Build.Experiments ??= BuildContext.DefaultExperiments(_goRoot, opts.Build.GOARCH);
     }
 
     public FileSet FileSet => _fset;
@@ -395,13 +396,19 @@ internal sealed class Loader : IImporter
 
     private void LoadProjectDir(string dir)
     {
+        var importPath = ImportPathForDir(dir);
+        if (importPath == "unsafe")
+        {
+            // A pseudo-package of the compiler (go/packages loads it without syntax).
+            return;
+        }
+
         var (main, xtest) = ReadDir(dir, includeTests: !_opts.SkipTests);
         if (main.Count == 0 && xtest.Count == 0)
         {
             return;
         }
 
-        var importPath = ImportPathForDir(dir);
         var module = MainModuleInfo();
         IImporter xtestImporter = this;
         if (main.Count > 0)
@@ -575,7 +582,7 @@ internal sealed class Loader : IImporter
     public Package Import(string path, string fromDir)
     {
         // Standard library packages vendor golang.org/x/... under GOROOT/src/vendor.
-        if (_goRoot is not null && !_isStdlibModule && IsUnder(fromDir, Path.Combine(_goRoot, "src")) && !IsStdPath(path))
+        if (_goRoot is not null && IsUnder(fromDir, Path.Combine(_goRoot, "src")) && !IsStdPath(path))
         {
             var vendored = "vendor/" + path;
             if (Directory.Exists(Path.Combine(_goRoot, "src", "vendor", path)))

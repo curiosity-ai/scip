@@ -360,7 +360,7 @@ internal sealed partial class Checker
                 foreach (var e in cc.List)
                 {
                     count++;
-                    if (e is Ident { Name: "nil" } nid && sctx.Scope.LookupParent("nil", 0).Obj is Nil nilObj)
+                    if (e is Ident { Name: "nil" } nid && sctx.Scope.LookupParent("nil", nid.Pos).Obj is Nil nilObj)
                     {
                         RecordUse(nid, nilObj);
                         single = null;

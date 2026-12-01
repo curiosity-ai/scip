@@ -27,7 +27,7 @@ internal sealed partial class Checker
             return null;
         }
 
-        var (_, obj) = ctx.Scope.LookupParent(id.Name, 0);
+        var (_, obj) = ctx.Scope.LookupParent(id.Name, id.Pos);
         if (obj is null)
         {
             Error();
@@ -329,7 +329,7 @@ internal sealed partial class Checker
     {
         if (se.X is Ident xid)
         {
-            var (_, o) = ctx.Scope.LookupParent(xid.Name, 0);
+            var (_, o) = ctx.Scope.LookupParent(xid.Name, xid.Pos);
             if (o is PkgName pn)
             {
                 pn.Used = true;

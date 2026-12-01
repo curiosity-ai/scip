@@ -230,8 +230,11 @@ internal sealed partial class Checker
             if (cl.Type is ArrayType { Len: Ellipsis } at)
             {
                 var elem = TypExpr(ctx, at.Elt);
-                typ = new ArrayT(elem, cl.Elts.Count);
-                RecordType(cl.Type, typ);
+                var len = ElementsOf(ctx, cl, elem, null);
+                var arr = new ArrayT(elem, len);
+                RecordType(cl.Type, arr);
+                RecordType(cl, arr);
+                return Operand.Value(arr);
             }
             else
             {
@@ -344,20 +347,40 @@ internal sealed partial class Checker
         return Operand.Value(typ);
     }
 
-    private void ElementsOf(Context ctx, CompositeLit cl, GoType elem, GoType? key)
+    /// <summary>Checks the elements of an array, slice or map literal; returns the array length they imply.</summary>
+    private long ElementsOf(Context ctx, CompositeLit cl, GoType elem, GoType? key)
     {
+        long index = 0;
+        long max = 0;
         foreach (var el in cl.Elts)
         {
             if (el is KeyValueExpr kv)
             {
-                ElementExpr(ctx, kv.Key, key);
+                if (key is null && kv.Key is not CompositeLit)
+                {
+                    var k = Expr(ctx, kv.Key, null);
+                    if (k.Mode == Mode.Constant && k.Val!.ToInt() is { Kind: ConstKind.Int } iv && iv.IntVal >= 0 && iv.IntVal < long.MaxValue)
+                    {
+                        index = (long)iv.IntVal;
+                    }
+                }
+                else
+                {
+                    ElementExpr(ctx, kv.Key, key);
+                }
+
                 ElementExpr(ctx, kv.Value, elem);
             }
             else
             {
                 ElementExpr(ctx, el, elem);
             }
+
+            index++;
+            max = Math.Max(max, index);
         }
+
+        return max;
     }
 
     private void ElementExpr(Context ctx, Expr e, GoType? t)
@@ -377,7 +400,7 @@ internal sealed partial class Checker
     {
         if (se.X is Ident xid)
         {
-            var (_, o) = ctx.Scope.LookupParent(xid.Name, 0);
+            var (_, o) = ctx.Scope.LookupParent(xid.Name, xid.Pos);
             if (o is PkgName)
             {
                 var obj = QualifiedObject(ctx, se, typeContext: false);

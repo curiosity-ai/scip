@@ -36,11 +36,89 @@ internal sealed class BuildContext
 
     public HashSet<string> ExtraTags { get; init; } = [];
 
+    /// <summary>Enabled <c>goexperiment.*</c> tags (default: the toolchain's baseline experiments, see <see cref="DefaultExperiments"/>).</summary>
+    public HashSet<string>? Experiments { get; set; }
+
+    /// <summary>
+    /// Reads the baseline GOEXPERIMENT flags from GOROOT/src/internal/buildcfg/exp.go (e.g. <c>swissmap</c>,
+    /// <c>synchashtriemap</c> in Go 1.24), which the go command enables by default.
+    /// </summary>
+    public static HashSet<string> DefaultExperiments(string? goRoot, string goarch)
+    {
+        var result = new HashSet<string>(StringComparer.Ordinal);
+        var regabi = goarch is "amd64" or "arm64" or "loong64" or "ppc64" or "ppc64le" or "riscv64";
+        var xchg8 = goarch is "386" or "amd64" or "arm" or "arm64" or "ppc64" or "ppc64le" or "loong64" or "riscv64" or "s390x";
+        var file = goRoot is null ? null : Path.Combine(goRoot, "src", "internal", "buildcfg", "exp.go");
+        if (file is null || !File.Exists(file))
+        {
+            foreach (var e in new[] { "coverageredesign", "aliastypeparams", "swissmap", "synchashtriemap" })
+            {
+                result.Add("goexperiment." + e);
+            }
+
+            if (regabi)
+            {
+                result.Add("goexperiment.regabiwrappers");
+                result.Add("goexperiment.regabiargs");
+            }
+
+            return result;
+        }
+
+        var inBlock = false;
+        foreach (var raw in File.ReadLines(file))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("baseline := goexperiment.Flags{", StringComparison.Ordinal))
+            {
+                inBlock = true;
+                continue;
+            }
+
+            if (!inBlock)
+            {
+                continue;
+            }
+
+            if (line.StartsWith('}'))
+            {
+                break;
+            }
+
+            var colon = line.IndexOf(':', StringComparison.Ordinal);
+            if (colon <= 0)
+            {
+                continue;
+            }
+
+            var name = line[..colon].Trim();
+            var value = line[(colon + 1)..].Trim().TrimEnd(',');
+            var on = value switch
+            {
+                "true" => true,
+                "regabiSupported" => regabi,
+                "haveXchg8" => xchg8,
+                _ => false,
+            };
+            if (on)
+            {
+                result.Add("goexperiment." + name.ToLowerInvariant());
+            }
+        }
+
+        return result;
+    }
+
     public bool MatchTag(string tag)
     {
         if (tag == GOOS || tag == GOARCH || tag == "gc" || ExtraTags.Contains(tag))
         {
             return true;
+        }
+
+        if (tag.StartsWith("goexperiment.", StringComparison.Ordinal))
+        {
+            return Experiments?.Contains(tag) ?? false;
         }
 
         if (tag == "unix")
