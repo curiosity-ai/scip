@@ -6,6 +6,7 @@ using ScipSharp.Indexer.Dart;
 using ScipSharp.Indexer.Delphi;
 using ScipSharp.Indexer.DotNet;
 using ScipSharp.Indexer.Fortran;
+using ScipSharp.Indexer.Go;
 using ScipSharp.Indexer.Java;
 using ScipSharp.Indexer.Pascal;
 using ScipSharp.Indexer.Php;
@@ -35,6 +36,7 @@ internal static class IndexerRegistry
         new DotNetIndexer(),
         new DartIndexer(),
         new PhpIndexer(),
+        new GoIndexer(),
         new CobolIndexer(),
         new Vb6Indexer(),
         new PliIndexer(),
