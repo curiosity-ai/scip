@@ -31,6 +31,11 @@ public sealed partial class SqlParser
         var caseDepth = 0;
         var operand = false;
         var pendingInterval = false;
+
+        // The last operand that a following .field can apply to ((rec).f, arr[0].f, :rec.a.b): its item index and the
+        // token index just after it (the .field must follow immediately).
+        var baseIndex = -1;
+        var baseEnd = -1;
         while (!AtEnd)
         {
             var t = Cur;
@@ -59,6 +64,8 @@ public sealed partial class SqlParser
                     {
                         case "," or ")" or "]":
                             return new Expr(items);
+                        case "}" when _v == SqlDialect.DuckDb:
+                            return new Expr(items);
                         case "(" when !operand && ParenLambdaLength() > 0:
                             items.Add(ParseLambda(paren));
                             operand = true;
@@ -67,12 +74,27 @@ public sealed partial class SqlParser
                             SkipBalanced(); // Teradata data attributes: '2021-01-01' (DATE FORMAT 'YYYY-MM-DD'), x (CASESPECIFIC)
                             continue;
                         case "(":
-                            ParseParenGroup(items);
+                            {
+                                var count = items.Count;
+                                ParseParenGroup(items);
+                                if (items.Count == count + 1 && items[count] is NameRef or VarRef or FieldAccess)
+                                {
+                                    baseIndex = count;
+                                    baseEnd = _p;
+                                }
+
+                                operand = true;
+                                continue;
+                            }
+
+                        case "{" when !operand && _v == SqlDialect.DuckDb:
+                            items.Add(ParseDuckDbStruct());
                             operand = true;
                             continue;
                         case ":" when operand && TrySkipColonPath(items):
                             continue;
                         case "[":
+                            var subscriptStart = _p;
                             _p++;
                             while (!AtEnd && !IsOp("]") && !Cur.IsTerminator && !IsOp(")"))
                             {
@@ -85,6 +107,11 @@ public sealed partial class SqlParser
                             }
 
                             AcceptOp("]");
+                            if (baseEnd == subscriptStart)
+                            {
+                                baseEnd = _p;
+                            }
+
                             operand = true;
                             continue;
                         case "::":
@@ -112,6 +139,25 @@ public sealed partial class SqlParser
                             operand = false;
                             continue;
                         case "." when operand && At(1).IsName:
+                            if (baseIndex >= 0 && baseEnd == _p)
+                            {
+                                // (rec).field, arr[0].a.b
+                                var path = items[baseIndex] is FieldAccess prior ? prior.Path : [];
+                                while (IsOp(".") && At(1).IsName)
+                                {
+                                    path.Add(MakeIdent(At(1)));
+                                    _p += 2;
+                                }
+
+                                if (items[baseIndex] is not FieldAccess)
+                                {
+                                    items[baseIndex] = new FieldAccess(items[baseIndex], path);
+                                }
+
+                                baseEnd = _p;
+                                continue;
+                            }
+
                             _p += 2; // (expr).field
                             continue;
                         case "." when operand && At(1).IsOp("*"):
@@ -137,7 +183,9 @@ public sealed partial class SqlParser
                         return new Expr(items);
                     }
 
+                    baseIndex = items.Count;
                     items.Add(ParseVarRef());
+                    baseEnd = _p;
                     operand = true;
                     continue;
                 case TokenKind.Template:
@@ -332,19 +380,112 @@ public sealed partial class SqlParser
             {
                 items.Add(new StarRef(name, star));
             }
+            else if (IsOp("(") && name.Parts.Count == 1 && name.Last.Token.Is("STRUCT") && _v == SqlDialect.BigQuery)
+            {
+                items.Add(ParseStructLiteral());
+            }
             else if (IsOp("("))
             {
                 items.Add(ParseFunctionCall(name));
             }
             else
             {
+                baseIndex = items.Count;
                 items.Add(new NameRef(name));
+                baseEnd = _p;
             }
 
             operand = true;
         }
 
         return new Expr(items);
+    }
+
+    /// <summary>BigQuery <c>STRUCT(1 AS a, x, y AS b)</c> (at <c>(</c>): unnamed fields are bound but define nothing.</summary>
+    private StructLiteral ParseStructLiteral()
+    {
+        _p++; // (
+        var fields = new List<(Ident Name, Expr Value)>();
+        var unnamed = new List<ExprItem>();
+        var save = _stop;
+        _stop = null;
+        try
+        {
+            while (!AtEnd && !IsOp(")") && !Cur.IsTerminator)
+            {
+                var before = _p;
+                var e = ParseExpr();
+                Ident? alias = null;
+                if (Accept("AS"))
+                {
+                    alias = ParseIdent(allowReserved: true);
+                }
+
+                if (alias is not null)
+                {
+                    fields.Add((alias, e));
+                }
+                else
+                {
+                    unnamed.AddRange(e.Items);
+                }
+
+                if (!AcceptOp(",") && _p == before)
+                {
+                    _p++;
+                }
+            }
+        }
+        finally
+        {
+            _stop = save;
+        }
+
+        AcceptOp(")");
+        return new StructLiteral(fields) { Unnamed = unnamed };
+    }
+
+    /// <summary>DuckDB <c>{'a': 1, 'b': x}</c> (at <c>{</c>): the keys name the fields.</summary>
+    private StructLiteral ParseDuckDbStruct()
+    {
+        _p++; // {
+        var fields = new List<(Ident Name, Expr Value)>();
+        var unnamed = new List<ExprItem>();
+        while (!AtEnd && !IsOp("}") && !Cur.IsTerminator)
+        {
+            var before = _p;
+            Ident? key = null;
+            if (Cur.Kind == TokenKind.String && At(1).IsOp(":") && Cur.Text.Length >= 2 && Cur.Text[0] == '\'' && Cur.Value.Length > 0)
+            {
+                var str = Cur;
+                var tok = new Token(TokenKind.Word, str.Start + 1, str.End - 1, str.Value, str.Value);
+                key = new Ident(tok, str.Value, _v.Normalize(str.Value, quoted: true), true);
+                _p += 2;
+            }
+            else if (Cur.IsName && At(1).IsOp(":"))
+            {
+                key = MakeIdent(Cur); // {name: 'x'}, {"id": x}
+                _p += 2;
+            }
+
+            var e = ParseExpr(paren: true);
+            if (key is not null)
+            {
+                fields.Add((key, e));
+            }
+            else
+            {
+                unnamed.AddRange(e.Items);
+            }
+
+            if (!AcceptOp(",") && _p == before)
+            {
+                _p++;
+            }
+        }
+
+        AcceptOp("}");
+        return new StructLiteral(fields) { Unnamed = unnamed };
     }
 
     private VarRef ParseVarRef()

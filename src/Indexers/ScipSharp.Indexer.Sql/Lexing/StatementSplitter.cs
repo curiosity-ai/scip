@@ -161,7 +161,8 @@ public static class StatementSplitter
                     stack.Push(Frame.Declarations);
                     break;
                 case "COMPOUND" when dialect == SqlDialect.PlSql && Next(tokens, i) is { Upper: "TRIGGER" }:
-                    stack.Push(Frame.Declarations);
+                    // Closed by the trigger's final END; each timing point's BEGIN … END nests inside it.
+                    stack.Push(Frame.Block);
                     i++;
                     break;
             }
