@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>Fixture.Lib</AssemblyName>
+    <Version>1.2.3</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Geometry.fsi" />
+    <Compile Include="Geometry.fs" />
+    <Compile Include="Types.fs" />
+    <Compile Include="Patterns.fs" />
+  </ItemGroup>
+</Project>

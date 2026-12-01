@@ -1,14 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>ScipSharp.Indexer.FSharp.Tests</RootNamespace>
-    <NoWarn>$(NoWarn);CA1822;CA1859;CA1305;CA1307;CA1310;CA1861;CA1707;CA2007</NoWarn>
+    <NoWarn>$(NoWarn);CA1822;CA1859;CA1305;CA1307;CA1310;CA1861;CA1707;CA2007;CA1812;CA1863;CA1830</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TUnit" />
     <ProjectReference Include="..\..\src\ScipSharp\ScipSharp.csproj" />
     <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.FSharp\ScipSharp.Indexer.FSharp.csproj" />
+    <!-- Tests only: `scip lint` (IndexLinter) and the .NET indexer for the cross-indexer symbol comparison. -->
+    <ProjectReference Include="..\..\src\ScipSharp.Cli\ScipSharp.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.DotNet\ScipSharp.Indexer.DotNet.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- testdata/: fixtures and golden snapshots (origins and licences in testdata/SOURCES.md). -->
     <Content Include="testdata\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="testdata" />
+    <Compile Remove="testdata\**" />
+    <None Remove="testdata\**" />
   </ItemGroup>
 </Project>

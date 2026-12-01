@@ -1,0 +1,2 @@
+<!-- Stops the fixtures from picking up the repository's Directory.Build.props (the indexer reads it like MSBuild does). -->
+<Project />

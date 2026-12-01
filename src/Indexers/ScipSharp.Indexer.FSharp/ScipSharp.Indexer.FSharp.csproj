@@ -7,6 +7,13 @@
     <InternalsVisibleTo Include="ScipSharp.Indexer.FSharp.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="FSharp.Compiler.Service" />
+    <PackageReference Include="FSharp.Core" />
+    <!-- Reference assemblies for projects when no targeting pack is installed (written to a cache directory for FCS). -->
+    <PackageReference Include="Basic.Reference.Assemblies.Net110" />
+    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\ScipSharp.Indexing\ScipSharp.Indexing.csproj" />
   </ItemGroup>
 </Project>
