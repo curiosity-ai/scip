@@ -121,7 +121,7 @@ literal in the constant's own `VALUE` is not linked. Names that are not plain na
 | `SUBMIT ('ZPROG')` | the program (`import`, like `SUBMIT zprog`) |
 | `PERFORM form IN PROGRAM zprog`, `PERFORM form(zprog)`, `PERFORM ('FORM') IN PROGRAM ('ZPROG')`, `PERFORM (lv) IN PROGRAM zprog`, `PERFORM ('FORM')` | the program (`import`), the form when both are known (`ZPROG/FORM().`, `SAPLZFG/FORM().` with the forms of the includes; `ZEXT/FORM().` external), and the read of the variable, which the syntax check does not record here |
 | `CALL FUNCTION lc_fm` (a constant or a variable assigned once) | the function module (the literal was linked already) |
-| `cl_abap_typedescr=>describe_by_name( 'T' )`, `describe_by_name( p_name = 'T' )` of `CL_ABAP_TYPEDESCR`/`DATADESCR`/`ELEMDESCR`/`STRUCTDESCR`/`TABLEDESCR`/`REFDESCR`/`COMPLEXDESCR` | the type, as `CREATE DATA … TYPE ('T')`; and the external method `CL_ABAP_TYPEDESCR#DESCRIBE_BY_NAME().` |
+| `cl_abap_typedescr=>describe_by_name( 'T' )`, `describe_by_name( p_name = 'T' )` of `CL_ABAP_TYPEDESCR`/`DATADESCR`/`ELEMDESCR`/`STRUCTDESCR`/`TABLEDESCR`/`REFDESCR`/`COMPLEXDESCR` | the type, as `CREATE DATA … TYPE ('T')` (the method is the external `CL_ABAP_TYPEDESCR#DESCRIBE_BY_NAME().`, as every method of a class outside the sources) |
 | `cl_abap_classdescr=>describe_by_name( 'C' )` (also `INTFDESCR`, `OBJECTDESCR`) | the class or interface |
 
 Not linked: names known only at run time (computed, read from a table, parameters, class attributes, globals of function
@@ -192,6 +192,15 @@ definitions and bindings are qualified by their object type, as they are often n
 Names that are not declared in the sources (SAP standard classes, tables, types, function modules) are emitted as
 external symbols in the empty package: `scip-abap abap . . CL_SALV_TABLE#`, `scip-abap abap . . MARA#`.
 
+A method of a class or interface outside the sources is an external symbol too (`scip-abap abap . . CL_SALV_TABLE#FACTORY().`,
+with its `SymbolInformation` among the external symbols). The syntax check records such a call without a target, only with the
+name of the class it looked the method up in, and it keeps that class for whatever follows a call it cannot type. So a call is
+linked only when the class is certainly the receiver's: `cls=>meth( )`, `obj->meth( )` where `obj` (a variable, attribute,
+parameter or field symbol, also `me->attr->meth( )`) is declared `TYPE REF TO cls` or `DATA(obj) = NEW cls( )`, and
+`obj->zif_x~meth( )` (`ZIF_X#METH().`). Not linked: calls on the result of another external call (`cls=>get( )->run( )`), on
+variables declared from one (`DATA(o) = cls=>create( ). o->run( ).`), on components of structures, and `CALL METHOD` of an
+external class (the syntax check records nothing there).
+
 ## Known gaps
 
 - Components: not linked are those of built-in structures (`sy-subrc`, `screen-name`), of dynamic accesses whose name is not
@@ -211,8 +220,9 @@ external symbols in the empty package: `scip-abap abap . . CL_SALV_TABLE#`, `sci
 - DCLS conditions and SRVD sources are read by hand-written readers (abaplint has no parser for them): unusual syntax
   (`aspect` other than `pfcg_auth`/`user`, `replacing { … }`) is skipped.
 - Dynpros, GUI statuses, messages (`MESSAGE e001(zmsg)`) and text symbols are not linked.
-- A method called on a class outside the sources (`cl_salv_table=>factory( … )`) is not linked, only the class: the syntax check
-  records the call without a target. `describe_by_name` is the exception (see "Dynamic ABAP").
+- A method called on a class outside the sources is linked only where the class is certain (see "Symbols"): not on the result
+  of an external call, on a variable declared from one, or in `CALL METHOD cls=>meth`. abaplint reports a call of a method that a
+  class of the sources inherits from a super class outside them as an error, so those calls (and the rest of the block) are missing.
 - Function-module parameters have no definition occurrence (they are declared in the XML).
 - Where the syntax check meets an error (an unknown `Z` object, say), it skips the rest of the enclosing block, as
   abaplint does; references after the error in that block are missing.

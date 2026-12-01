@@ -120,6 +120,7 @@ internal sealed partial class AbapProjectIndexer
             }
         }
 
+        ExternalMethodCalls();
         ReferenceCds();
         DeclareRapShapes();
         foreach (var f in _files.Values.Where(f => f.Abap != null))
@@ -626,6 +627,12 @@ internal sealed partial class AbapProjectIndexer
         var token = r.Position.GetToken();
         if (token.GetStart() is VirtualPosition)
         {
+            return;
+        }
+
+        if (r.ReferenceType == ReferenceType.MethodReference && r.Resolved == null)
+        {
+            _externalMethodCalls.Add((f, r, token)); // linked once the receivers are known
             return;
         }
 

@@ -688,6 +688,56 @@ public class DynamicTests
         await AssertNoTarget(index, "CLASS=NOPE", "ZP/NOPE#");
     }
 
+    // ------------------------------------------------------------------ methods of classes outside the sources
+    [Test]
+    public async Task MethodsOfExternalClassesAreExternalSymbols()
+    {
+        var index = Program("""
+            REPORT zp.
+            CLASS lcl DEFINITION.
+              PUBLIC SECTION.
+                METHODS go.
+                DATA mo_alv TYPE REF TO cl_salv_table.
+            ENDCLASS.
+            CLASS lcl IMPLEMENTATION.
+              METHOD go.
+                me->mo_alv->display( ).
+                mo_alv->refresh( ).
+              ENDMETHOD.
+            ENDCLASS.
+            START-OF-SELECTION.
+              DATA lo_alv TYPE REF TO cl_salv_table.
+              DATA lo_w TYPE dtel_void.
+              cl_salv_table=>factory( IMPORTING r_salv_table = lo_alv ).
+              lo_alv->display( ).
+              lo_alv->if_salv_c~close( ).
+              DATA(lo_new) = NEW cl_gui_alv_grid( ).
+              lo_new->set_table_for_first_display( ).
+              DATA(lo_made) = cl_made=>create( ).
+              lo_made->run( ).
+              cl_chain=>get( )->work( ).
+              lo_w->call( ).
+            """);
+        await AssertRefers(index, "cl_salv_table=>factory(", "factory", External + "CL_SALV_TABLE#FACTORY().");
+        await AssertRefers(index, "lo_alv->display( )", "display", External + "CL_SALV_TABLE#DISPLAY().");
+        await AssertRefers(index, "lo_alv->if_salv_c~close", "close", External + "IF_SALV_C#CLOSE().");
+        await AssertRefers(index, "lo_new->set_table", "set_table_for_first_display", External + "CL_GUI_ALV_GRID#SET_TABLE_FOR_FIRST_DISPLAY().");
+        await AssertRefers(index, "me->mo_alv->display", "display", External + "CL_SALV_TABLE#DISPLAY().");
+        await AssertRefers(index, "mo_alv->refresh", "refresh", External + "CL_SALV_TABLE#REFRESH().");
+        await AssertRefers(index, "cl_made=>create", "create", External + "CL_MADE#CREATE().");
+        await AssertRefers(index, "cl_chain=>get", "get", External + "CL_CHAIN#GET().");
+
+        // the class of the result of an external call, or of a variable of a void type, is not known
+        await Assert.That(OnLine(index, "lo_made->run").Where(s => s.EndsWith("RUN().", StringComparison.Ordinal))).IsEmpty();
+        await Assert.That(OnLine(index, "cl_chain=>get").Where(s => s.EndsWith("WORK().", StringComparison.Ordinal))).IsEmpty();
+        await Assert.That(OnLine(index, "lo_w->call").Where(s => s.EndsWith("CALL().", StringComparison.Ordinal))).IsEmpty();
+
+        var external = index.Index.ExternalSymbols.Single(s => s.Symbol == External + "CL_SALV_TABLE#FACTORY().");
+        await Assert.That(external.DisplayName).IsEqualTo("FACTORY");
+        await Assert.That(external.Kind).IsEqualTo(SymbolInformation.Types.Kind.Method);
+        await Assert.That(IndexLinter.Lint(index.Index).Select(d => d.ToString()).ToList()).IsEmpty();
+    }
+
     // ------------------------------------------------------------------ robustness
     [Test]
     public async Task VeryLongLiteralsAndNamesWithManyPartsAreSkippedQuickly()

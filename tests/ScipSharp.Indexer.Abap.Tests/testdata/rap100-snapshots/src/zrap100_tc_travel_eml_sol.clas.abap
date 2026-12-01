@@ -159,6 +159,7 @@
      cds_test_environment = cl_cds_test_environment=>create_for_multiple_cds(
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CDS_TEST_ENVIRONMENT.
 *                           ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_CDS_TEST_ENVIRONMENT#
+*                                                    ^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_CDS_TEST_ENVIRONMENT#CREATE_FOR_MULTIPLE_CDS().
                        i_for_entities = VALUE #(
                          ( i_for_entity = 'ZRAP100_R_TravelTP_sol' ) ) ).
  
@@ -166,6 +167,7 @@
      sql_test_environment = cl_osql_test_environment=>create(
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SQL_TEST_ENVIRONMENT.
 *                           ^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_OSQL_TEST_ENVIRONMENT#
+*                                                     ^^^^^^ reference scip-abap abap . . CL_OSQL_TEST_ENVIRONMENT#CREATE().
      i_dependency_list = VALUE #( ( '/DMO/AGENCY' )
                                   ( '/DMO/CUSTOMER' )
                                   ( '/DMO/CARRIER' )
@@ -175,9 +177,11 @@
      begin_date = cl_abap_context_info=>get_system_date( ) + 10.
 *    ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#BEGIN_DATE.
 *                 ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
+*                                       ^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#GET_SYSTEM_DATE().
      end_date   = cl_abap_context_info=>get_system_date( ) + 30.
 *    ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#END_DATE.
 *                 ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
+*                                       ^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#GET_SYSTEM_DATE().
  
      agency_mock_data   = VALUE #( ( agency_id = '070041' name = 'Agency 070041' ) ).
 *    ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#AGENCY_MOCK_DATA.
@@ -215,8 +219,10 @@
      " remove test doubles
      cds_test_environment->destroy(  ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CDS_TEST_ENVIRONMENT.
+*                          ^^^^^^^ reference scip-abap abap . . IF_CDS_TEST_ENVIRONMENT#DESTROY().
      sql_test_environment->destroy(  ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SQL_TEST_ENVIRONMENT.
+*                          ^^^^^^^ reference scip-abap abap . . IF_OSQL_TEST_ENVIRONMENT#DESTROY().
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CLASS_TEARDOWN().
  
@@ -313,14 +319,17 @@
      " expect no failures and messages
      cl_abap_unit_assert=>assert_initial( msg = 'failed'   act = failed ).
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
+*                         ^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#ASSERT_INITIAL().
 *                                                                ^^^^^^ reference local 74
      cl_abap_unit_assert=>assert_initial( msg = 'reported' act = reported ).
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
+*                         ^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#ASSERT_INITIAL().
 *                                                                ^^^^^^^^ reference local 75
  
      " expect a newly created record in mapped tables
      cl_abap_unit_assert=>assert_not_initial( msg = 'mapped-travel'  act = mapped-travel ).
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
+*                         ^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#ASSERT_NOT_INITIAL().
 *                                                                          ^^^^^^ reference local 73
 *                                                                                 ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  
@@ -346,9 +355,11 @@
      " no failures expected
      cl_abap_unit_assert=>assert_initial( msg = 'commit_failed'   act = commit_failed ).
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
+*                         ^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#ASSERT_INITIAL().
 *                                                                       ^^^^^^^^^^^^^ reference local 76
      cl_abap_unit_assert=>assert_initial( msg = 'commit_reported' act = commit_reported ).
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
+*                         ^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#ASSERT_INITIAL().
 *                                                                       ^^^^^^^^^^^^^^^ reference local 77
  
      " read the data from the persisted travel entity (using the test doubles)
@@ -366,20 +377,24 @@
      " assert the existence of the persisted travel entity
      cl_abap_unit_assert=>assert_not_initial( msg = 'travel from db' act = lt_travel ).
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
+*                         ^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#ASSERT_NOT_INITIAL().
 *                                                                          ^^^^^^^^^ reference local 78
      " assert the generation of a travel ID (key) at creation
      cl_abap_unit_assert=>assert_not_initial( msg = 'travel-id' act = lt_travel[ 1 ]-TravelID ). "#EC CI_NOORDER
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
+*                         ^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#ASSERT_NOT_INITIAL().
 *                                                                     ^^^^^^^^^ reference local 78
 *                                                                                    ^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#TRAVELID.
      " assert that the action has changed the overall status
      cl_abap_unit_assert=>assert_equals( msg = 'overall status' exp = 'A' act = lt_travel[ 1 ]-OverallStatus ). "#EC CI_NOORDER
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
+*                         ^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#ASSERT_EQUALS().
 *                                                                               ^^^^^^^^^ reference local 78
 *                                                                                              ^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#OVERALLSTATUS.
      " assert the discounted booking_fee
      cl_abap_unit_assert=>assert_equals( msg = 'discounted booking_fee' exp = '16' act = lt_travel[ 1 ]-BookingFee ). "#EC CI_NOORDER
 *    ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#
+*                         ^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_UNIT_ASSERT#ASSERT_EQUALS().
 *                                                                                        ^^^^^^^^^ reference local 78
 *                                                                                                       ^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BOOKINGFEE.
  
@@ -398,20 +413,26 @@
      " clear the test doubles per test
      cds_test_environment->clear_doubles(  ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CDS_TEST_ENVIRONMENT.
+*                          ^^^^^^^^^^^^^ reference scip-abap abap . . IF_CDS_TEST_ENVIRONMENT#CLEAR_DOUBLES().
      sql_test_environment->clear_doubles(  ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SQL_TEST_ENVIRONMENT.
+*                          ^^^^^^^^^^^^^ reference scip-abap abap . . IF_OSQL_TEST_ENVIRONMENT#CLEAR_DOUBLES().
      " insert test data into test doubles
      sql_test_environment->insert_test_data( agency_mock_data   ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SQL_TEST_ENVIRONMENT.
+*                          ^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_OSQL_TEST_ENVIRONMENT#INSERT_TEST_DATA().
 *                                            ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#AGENCY_MOCK_DATA.
      sql_test_environment->insert_test_data( customer_mock_data ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SQL_TEST_ENVIRONMENT.
+*                          ^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_OSQL_TEST_ENVIRONMENT#INSERT_TEST_DATA().
 *                                            ^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CUSTOMER_MOCK_DATA.
      sql_test_environment->insert_test_data( carrier_mock_data  ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SQL_TEST_ENVIRONMENT.
+*                          ^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_OSQL_TEST_ENVIRONMENT#INSERT_TEST_DATA().
 *                                            ^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#CARRIER_MOCK_DATA.
      sql_test_environment->insert_test_data( flight_mock_data   ).
 *    ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SQL_TEST_ENVIRONMENT.
+*                          ^^^^^^^^^^^^^^^^ reference scip-abap abap . . IF_OSQL_TEST_ENVIRONMENT#INSERT_TEST_DATA().
 *                                            ^^^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#FLIGHT_MOCK_DATA.
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_TC_TRAVEL_EML_SOL#SETUP().

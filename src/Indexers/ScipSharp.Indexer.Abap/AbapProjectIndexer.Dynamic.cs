@@ -532,15 +532,6 @@ internal sealed partial class AbapProjectIndexer
                 continue;
             }
 
-            // the syntax check records the class of a method call outside the sources, not the method
-            var classSymbol = ResolveOo(className, f.Path);
-            if (AbapSymbols.IsExternal(classSymbol))
-            {
-                var methodSymbol = AbapSymbols.Child(classSymbol, AbapSymbols.Method(methodToken.GetStr()));
-                EnsureExternal(methodSymbol, Kind.Method);
-                f.Add(FileState.RangeOf(methodToken), methodSymbol, SymbolRole.UnspecifiedSymbolRole);
-            }
-
             if (DescribeByNameArgument(method) is not { } argument || Known(f, argument) is not { } name)
             {
                 continue;

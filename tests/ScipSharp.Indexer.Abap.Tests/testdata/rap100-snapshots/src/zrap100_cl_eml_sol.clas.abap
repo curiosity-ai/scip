@@ -290,18 +290,22 @@
      "console output
      console_output->write( |Exercise 9.2: READ a Travel BO entity instance | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
      console_output->write( lt_travels_read ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                           ^^^^^^^^^^^^^^^ reference local 49
      IF failed IS NOT INITIAL.
 *       ^^^^^^ reference local 50
        console_output->write( |- Cause for failed read = { failed-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                          ^^^^^^ reference local 50
 *                                                                 ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      ENDIF.
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#READ_TRAVEL().
  
@@ -333,6 +337,7 @@
                            Description = | Vacation { cl_abap_context_info=>get_system_time( ) } |
 *                          ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DESCRIPTION.
 *                                                     ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
+*                                                                           ^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#GET_SYSTEM_TIME().
                        ) )
        FAILED DATA(failed)
 *                  ^^^^^^ definition local 52
@@ -360,13 +365,16 @@
      "console output
      console_output->write( |Exercise 9.3: UPDATE a Travel BO entity instance| ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
      console_output->write( |- TravelID = { travel_id } / Description was updated | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                           ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#TRAVEL_ID.
      IF failed IS NOT INITIAL.
 *       ^^^^^^ reference local 52
        console_output->write( |- Cause for failed update = { failed-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                            ^^^^^^ reference local 52
 *                                                                   ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
  *    ELSEIF failed_commit IS NOT INITIAL.
@@ -374,6 +382,7 @@
      ENDIF.
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#UPDATE_TRAVEL().
  
@@ -411,12 +420,15 @@
                            BeginDate   = cl_abap_context_info=>get_system_date( )
 *                          ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#BEGINDATE.
 *                                        ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
+*                                                              ^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#GET_SYSTEM_DATE().
                            EndDate     = cl_abap_context_info=>get_system_date( ) + 10
 *                          ^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#ENDDATE.
 *                                        ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
+*                                                              ^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#GET_SYSTEM_DATE().
                            Description = | ABAP DevDays { cl_abap_context_info=>get_system_time(  ) } |
 *                          ^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#DESCRIPTION.
 *                                                         ^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#
+*                                                                               ^^^^^^^^^^^^^^^ reference scip-abap abap . . CL_ABAP_CONTEXT_INFO#GET_SYSTEM_TIME().
                        ) )
  
  *      "execute action `rejectTravel`
@@ -473,25 +485,30 @@
      "console output
      console_output->write( |Exercise 9.4: CREATE a new Travel BO entity instance| ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
      console_output->write( mapped-travel ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                           ^^^^^^ reference local 54
 *                                  ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      IF failed IS NOT INITIAL.
 *       ^^^^^^ reference local 55
        console_output->write( |- Cause for failed create: { failed-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                           ^^^^^^ reference local 55
 *                                                                  ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      ELSEIF failed_commit IS NOT INITIAL.
 *           ^^^^^^^^^^^^^ reference local 57
        console_output->write( |- Cause for failed commit: { failed_commit-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                           ^^^^^^^^^^^^^ reference local 57
 *                                                                         ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      ENDIF.
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CREATE_TRAVEL().
  
@@ -560,24 +577,29 @@
      "console output
      console_output->write( |Exercise 9.5: DELETE a Travel BO entity instance | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
      console_output->write( |- TravelID = { travel_id } | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                           ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#TRAVEL_ID.
      IF failed IS NOT INITIAL.
 *       ^^^^^^ reference local 59
        console_output->write( |- Cause for failed delete: { failed-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                           ^^^^^^ reference local 59
 *                                                                  ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      ELSEIF failed_commit IS NOT INITIAL.
 *           ^^^^^^^^^^^^^ reference local 61
        console_output->write( |- Cause for failed commit: { failed_commit-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                           ^^^^^^^^^^^^^ reference local 61
 *                                                                         ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      ENDIF.
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DELETE_TRAVEL().
  
@@ -654,24 +676,29 @@
      "console output
      console_output->write( |Exercise 9.6: ACTIVATE a draft Travel BO entity instance | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
      console_output->write( |- TravelID = { travel_id } | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                           ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#TRAVEL_ID.
      IF failed IS NOT INITIAL.
 *       ^^^^^^ reference local 64
        console_output->write( |- Cause for failed activate: { failed-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                             ^^^^^^ reference local 64
 *                                                                    ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      ELSEIF failed_commit IS NOT INITIAL.
 *           ^^^^^^^^^^^^^ reference local 66
        console_output->write( |- Cause for failed commit: { failed_commit-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                           ^^^^^^^^^^^^^ reference local 66
 *                                                                         ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      ENDIF.
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#ACTIVATE_TRAVEL_DRAFT().
  
@@ -747,24 +774,29 @@
      "console output
      console_output->write( |Exercise 9.7: DISCARD a draft Travel BO entity instance | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
      console_output->write( |- TravelID = { travel_id } | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                           ^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#TRAVEL_ID.
      IF failed IS NOT INITIAL.
 *       ^^^^^^ reference local 69
        console_output->write( |- Cause for failed discard: { failed-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                            ^^^^^^ reference local 69
 *                                                                   ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      ELSEIF failed_commit IS NOT INITIAL.
 *           ^^^^^^^^^^^^^ reference local 71
        console_output->write( |- Cause for failed commit: { failed_commit-travel[ 1 ]-%fail-cause } | ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                      ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
 *                                                           ^^^^^^^^^^^^^ reference local 71
 *                                                                         ^^^^^^ reference scip-abap abap rap100 . ZRAP100_R_TRAVELTP_SOL#
      ENDIF.
      console_output->write( |--------------------------------------------- | ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap rap100 . ZRAP100_CL_EML_SOL#CONSOLE_OUTPUT.
+*                    ^^^^^ reference scip-abap abap . . IF_OO_ADT_CLASSRUN_OUT#WRITE().
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap100 . ZRAP100_CL_EML_SOL#DISCARD_TRAVEL_DRAFT().
  
