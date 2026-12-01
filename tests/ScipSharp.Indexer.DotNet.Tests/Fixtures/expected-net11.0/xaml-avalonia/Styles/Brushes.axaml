@@ -1,0 +1,10 @@
+  <ResourceDictionary xmlns="https://github.com/avaloniaui"
+// ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/ResourceDictionary#
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+      <SolidColorBrush x:Key="AccentBrush" Color="#FF3366"/>
+//     ^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Media/SolidColorBrush#
+//                            ^^^^^^^^^^^ definition scip-dotnet nuget . . AvaloniaApp/`Styles/Brushes.axaml`:AccentBrush.
+//                                        documentation ```xml\n<SolidColorBrush x:Key="AccentBrush">\n```
+//                                         ^^^^^ reference scip-dotnet nuget Avalonia.Base . Media/SolidColorBrush#Color.
+  </ResourceDictionary>
+//  ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/ResourceDictionary#

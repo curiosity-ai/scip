@@ -1,0 +1,36 @@
+  <Application x:Class="WpfApp.App"
+// ^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Application#
+//             ^^^^^^^ definition scip-dotnet nuget . . WpfApp/App#InitializeComponent().
+//                     documentation ```cs\npublic void App.InitializeComponent()\n```
+//                             ^^^ definition scip-dotnet nuget . . WpfApp/App#
+//                                 documentation ```cs\nclass App\n```
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               StartupUri="MainWindow.xaml">
+//             ^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Application#StartupUri.
+      <Application.Resources>
+//     ^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Application#
+//                 ^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Application#Resources.
+          <ResourceDictionary>
+//         ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#
+              <ResourceDictionary.MergedDictionaries>
+//             ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#
+//                                ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#MergedDictionaries.
+                  <ResourceDictionary Source="Themes/Styles.xaml"/>
+//                 ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#
+//                                    ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#Source.
+              </ResourceDictionary.MergedDictionaries>
+//              ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#
+//                                 ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#MergedDictionaries.
+              <SolidColorBrush x:Key="AccentBrush" Color="SteelBlue"/>
+//             ^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationCore . Media/SolidColorBrush#
+//                                    ^^^^^^^^^^^ definition scip-dotnet nuget . . WpfApp/`App.xaml`:AccentBrush.
+//                                                documentation ```xml\n<SolidColorBrush x:Key="AccentBrush">\n```
+//                                                 ^^^^^ reference scip-dotnet nuget PresentationCore . Media/SolidColorBrush#Color.
+          </ResourceDictionary>
+//          ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#
+      </Application.Resources>
+//      ^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Application#
+//                  ^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Application#Resources.
+  </Application>
+//  ^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Application#

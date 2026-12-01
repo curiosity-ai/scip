@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>ScipSharp.Indexer.DotNet</RootNamespace>
-    <Description>SCIP indexer for C#, Visual Basic (port of scip-dotnet).</Description>
+    <Description>SCIP indexer for C#, Visual Basic and XAML (port of scip-dotnet).</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" PrivateAssets="all" />

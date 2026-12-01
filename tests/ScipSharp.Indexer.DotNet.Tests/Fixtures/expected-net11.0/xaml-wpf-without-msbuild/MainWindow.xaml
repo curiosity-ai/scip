@@ -1,0 +1,109 @@
+  <Window x:Class="WpfApp.MainWindow"
+// ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Window#
+//        ^^^^^^^ definition scip-dotnet nuget . . WpfApp/MainWindow#InitializeComponent().
+//                documentation ```cs\npublic void MainWindow.InitializeComponent()\n```
+//                        ^^^^^^^^^^ definition scip-dotnet nuget . . WpfApp/MainWindow#
+//                                   documentation ```cs\nclass MainWindow\n```
+          xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+          xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+          xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+          xmlns:vm="clr-namespace:WpfApp.ViewModels"
+          xmlns:controls="clr-namespace:WpfApp.Controls"
+          xmlns:local="clr-namespace:WpfApp"
+          mc:Ignorable="d"
+          d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+//                                                 ^^^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/MainViewModel#
+          Title="{x:Static local:AppInfo.Title}" Height="350" Width="525">
+//        ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Window#Title.
+//                               ^^^^^^^ reference scip-dotnet nuget . . WpfApp/AppInfo#
+//                                       ^^^^^ reference scip-dotnet nuget . . WpfApp/AppInfo#Title.
+//                                               ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Window#Height.
+//                                                            ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Window#Width.
+      <Window.Resources>
+//     ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Window#
+//            ^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Window#Resources.
+          <DataTemplate x:Key="ItemTemplate" DataType="{x:Type vm:ItemViewModel}">
+//         ^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/DataTemplate#
+//                             ^^^^^^^^^^^^ definition scip-dotnet nuget . . WpfApp/`MainWindow.xaml`:ItemTemplate.
+//                                          documentation ```xml\n<DataTemplate x:Key="ItemTemplate">\n```
+//                                           ^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/DataTemplate#DataType.
+//                                                                ^^^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/ItemViewModel#
+              <TextBlock Text="{Binding Name}" ToolTip="{Binding Path=Details.Description}"/>
+//             ^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/TextBlock#
+//                       ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/TextBlock#Text.
+//                                      ^^^^ reference scip-dotnet nuget . . ViewModels/ItemViewModel#Name.
+//                                             ^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/TextBlock#ToolTip.
+//                                                                    ^^^^^^^ reference scip-dotnet nuget . . ViewModels/ItemViewModel#Details.
+//                                                                            ^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/ItemDetails#Description.
+          </DataTemplate>
+//          ^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/DataTemplate#
+      </Window.Resources>
+//      ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Window#
+//             ^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Window#Resources.
+      <Grid>
+//     ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#
+          <Grid.RowDefinitions>
+//         ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#
+//              ^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#RowDefinitions.
+              <RowDefinition Height="Auto"/>
+//             ^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/RowDefinition#
+//                           ^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/RowDefinition#Height.
+              <RowDefinition/>
+//             ^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/RowDefinition#
+          </Grid.RowDefinitions>
+//          ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#
+//               ^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#RowDefinitions.
+          <controls:SearchBox x:Name="search" Grid.Row="0"/>
+//                  ^^^^^^^^^ reference scip-dotnet nuget . . Controls/SearchBox#
+//                                    ^^^^^^ definition scip-dotnet nuget . . WpfApp/MainWindow#search.
+//                                           documentation ```cs\ninternal SearchBox MainWindow.search\n```
+//                                            ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#
+//                                                 ^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#Row.
+          <ListBox x:Name="itemsList" Grid.Row="1" ItemsSource="{Binding Items}"
+//         ^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/ListBox#
+//                         ^^^^^^^^^ definition scip-dotnet nuget . . WpfApp/MainWindow#itemsList.
+//                                   documentation ```cs\ninternal ListBox MainWindow.itemsList\n```
+//                                    ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#
+//                                         ^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#Row.
+//                                                 ^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/ListBox#ItemsSource.
+//                                                                       ^^^^^ reference scip-dotnet nuget . . ViewModels/MainViewModel#Items.
+                   ItemTemplate="{StaticResource ItemTemplate}" SelectionChanged="OnSelectionChanged"/>
+//                 ^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/ListBox#ItemTemplate.
+//                                               ^^^^^^^^^^^^ reference scip-dotnet nuget . . WpfApp/`MainWindow.xaml`:ItemTemplate.
+//                                                              ^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/ListBox#SelectionChanged#
+//                                                                                ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget . . WpfApp/MainWindow#OnSelectionChanged().
+          <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+//         ^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/StackPanel#
+//                    ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#
+//                         ^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#Row.
+//                                 ^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/StackPanel#Orientation.
+//                                                          ^^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/StackPanel#HorizontalAlignment.
+//                                                                                      ^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/StackPanel#VerticalAlignment.
+              <controls:Badge Text="{Binding Status, Mode=OneWay}" Background="{StaticResource AccentBrush}"/>
+//                      ^^^^^ reference scip-dotnet nuget . . Controls/Badge#
+//                            ^^^^ reference scip-dotnet nuget . . Controls/Badge#Text.
+//                                           ^^^^^^ reference scip-dotnet nuget . . ViewModels/MainViewModel#Status.
+//                                                                                             ^^^^^^^^^^^ reference scip-dotnet nuget . . WpfApp/`App.xaml`:AccentBrush.
+              <Button x:Name="okButton" Content="OK" Style="{StaticResource PrimaryButton}" Click="OnOkClick"
+//             ^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Button#
+//                            ^^^^^^^^ definition scip-dotnet nuget . . WpfApp/MainWindow#okButton.
+//                                     documentation ```cs\ninternal Button MainWindow.okButton\n```
+//                                      ^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Button#Content.
+//                                                   ^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Button#Style.
+//                                                                          ^^^^^^^^^^^^^ reference scip-dotnet nuget . . WpfApp/`Themes/Styles.xaml`:PrimaryButton.
+//                                                                                          ^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Button#Click#
+//                                                                                                 ^^^^^^^^^ reference scip-dotnet nuget . . WpfApp/MainWindow#OnOkClick().
+                      Command="{Binding SaveCommand}"/>
+//                    ^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Button#Command.
+//                                      ^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/MainViewModel#SaveCommand.
+              <TextBlock Text="{Binding ElementName=itemsList, Path=SelectedItem}"/>
+//             ^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/TextBlock#
+//                       ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/TextBlock#Text.
+//                                                  ^^^^^^^^^ reference scip-dotnet nuget . . WpfApp/MainWindow#itemsList.
+          </StackPanel>
+//          ^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/StackPanel#
+      </Grid>
+//      ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Grid#
+  </Window>
+//  ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Window#

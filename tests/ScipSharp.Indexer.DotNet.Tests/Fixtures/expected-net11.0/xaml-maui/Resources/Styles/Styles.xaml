@@ -1,0 +1,25 @@
+  <?xml version="1.0" encoding="UTF-8" ?>
+  <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+// ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#
+                      xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+      <Style x:Key="Headline" TargetType="Label">
+//     ^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Style#
+//                  ^^^^^^^^ definition scip-dotnet nuget . . MauiApp/`Resources/Styles/Styles.xaml`:Headline.
+//                           documentation ```xml\n<Style x:Key="Headline">\n```
+//                            ^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Style#TargetType.
+//                                        ^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Label#
+          <Setter Property="TextColor" Value="{StaticResource Primary}" />
+//         ^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Setter#
+//                ^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Setter#Property.
+//                          ^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Label#TextColor.
+//                                     ^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Setter#Value.
+//                                                            ^^^^^^^ reference scip-dotnet nuget . . MauiApp/`Resources/Styles/Colors.xaml`:Primary.
+          <Setter Property="FontSize" Value="32" />
+//         ^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Setter#
+//                ^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Setter#Property.
+//                          ^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Label#FontSize.
+//                                    ^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Setter#Value.
+      </Style>
+//      ^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/Style#
+  </ResourceDictionary>
+//  ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.Maui.Controls . Controls/ResourceDictionary#

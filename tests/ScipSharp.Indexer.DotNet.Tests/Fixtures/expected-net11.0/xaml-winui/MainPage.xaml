@@ -1,0 +1,75 @@
+  <?xml version="1.0" encoding="utf-8"?>
+  <Page
+// ^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Page#
+      x:Class="WinUIApp.MainPage"
+//    ^^^^^^^ definition scip-dotnet nuget . . WinUIApp/MainPage#InitializeComponent().
+//            documentation ```cs\npublic void MainPage.InitializeComponent()\n```
+//                      ^^^^^^^^ definition scip-dotnet nuget . . WinUIApp/MainPage#
+//                               documentation ```cs\nclass MainPage\n```
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:WinUIApp"
+      xmlns:models="using:WinUIApp.Models">
+      <Page.Resources>
+//     ^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Page#
+//          ^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Page#Resources.
+          <DataTemplate x:Key="ContactTemplate" x:DataType="models:Contact">
+//         ^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Xaml/DataTemplate#
+//                             ^^^^^^^^^^^^^^^ definition scip-dotnet nuget . . WinUIApp/`MainPage.xaml`:ContactTemplate.
+//                                             documentation ```xml\n<DataTemplate x:Key="ContactTemplate">\n```
+//                                                                 ^^^^^^^ reference scip-dotnet nuget . . Models/Contact#
+              <StackPanel>
+//             ^^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/StackPanel#
+                  <TextBlock Text="{x:Bind Name}"/>
+//                 ^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/TextBlock#
+//                           ^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/TextBlock#Text.
+//                                         ^^^^ reference scip-dotnet nuget . . Models/Contact#Name.
+                  <TextBlock Text="{x:Bind Email, Mode=OneWay}"/>
+//                 ^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/TextBlock#
+//                           ^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/TextBlock#Text.
+//                                         ^^^^^ reference scip-dotnet nuget . . Models/Contact#Email.
+              </StackPanel>
+//              ^^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/StackPanel#
+          </DataTemplate>
+//          ^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Xaml/DataTemplate#
+      </Page.Resources>
+//      ^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Page#
+//           ^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Page#Resources.
+      <Grid>
+//     ^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Grid#
+          <TextBlock x:Name="titleText" Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{ThemeResource TitleTextBlockStyle}"/>
+//         ^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/TextBlock#
+//                           ^^^^^^^^^ definition scip-dotnet nuget . . WinUIApp/MainPage#titleText.
+//                                     documentation ```cs\nprivate TextBlock MainPage.titleText\n```
+//                                      ^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/TextBlock#Text.
+//                                                    ^^^^^^^^^ reference scip-dotnet nuget . . WinUIApp/MainPage#ViewModel.
+//                                                              ^^^^^ reference scip-dotnet nuget . . WinUIApp/MainViewModel#Title.
+//                                                                                   ^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/TextBlock#Style.
+          <ListView ItemsSource="{x:Bind ViewModel.Contacts}" ItemTemplate="{StaticResource ContactTemplate}"/>
+//         ^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/ListView#
+//                  ^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/ListView#ItemsSource.
+//                                       ^^^^^^^^^ reference scip-dotnet nuget . . WinUIApp/MainPage#ViewModel.
+//                                                 ^^^^^^^^ reference scip-dotnet nuget . . WinUIApp/MainViewModel#Contacts.
+//                                                            ^^^^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/ListView#ItemTemplate.
+//                                                                                          ^^^^^^^^^^^^^^^ reference scip-dotnet nuget . . WinUIApp/`MainPage.xaml`:ContactTemplate.
+          <Button x:Name="addButton" Content="Add" Click="OnAddClick"
+//         ^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Button#
+//                        ^^^^^^^^^ definition scip-dotnet nuget . . WinUIApp/MainPage#addButton.
+//                                  documentation ```cs\nprivate Button MainPage.addButton\n```
+//                                   ^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Button#Content.
+//                                                 ^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Button#Click#
+//                                                        ^^^^^^^^^^ reference scip-dotnet nuget . . WinUIApp/MainPage#OnAddClick().
+                  IsEnabled="{x:Bind ViewModel.CanAdd(titleText.Text), Mode=OneWay}"/>
+//                ^^^^^^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Button#IsEnabled.
+//                                   ^^^^^^^^^ reference scip-dotnet nuget . . WinUIApp/MainPage#ViewModel.
+//                                             ^^^^^^ reference scip-dotnet nuget . . WinUIApp/MainViewModel#CanAdd().
+//                                                    ^^^^^^^^^ reference scip-dotnet nuget . . WinUIApp/MainPage#titleText.
+          <local:StatusControl Message="{x:Bind ViewModel.Status, Mode=OneWay}"/>
+//               ^^^^^^^^^^^^^ reference scip-dotnet nuget . . WinUIApp/StatusControl#
+//                             ^^^^^^^ reference scip-dotnet nuget . . WinUIApp/StatusControl#Message.
+//                                              ^^^^^^^^^ reference scip-dotnet nuget . . WinUIApp/MainPage#ViewModel.
+//                                                        ^^^^^^ reference scip-dotnet nuget . . WinUIApp/MainViewModel#Status.
+      </Grid>
+//      ^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Grid#
+  </Page>
+//  ^^^^ reference scip-dotnet nuget Microsoft.WinUI . Controls/Page#

@@ -1,0 +1,96 @@
+  <Window xmlns="https://github.com/avaloniaui"
+// ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Window#
+          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+          xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+          xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+          xmlns:vm="using:AvaloniaApp.ViewModels"
+          mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+          x:Class="AvaloniaApp.Views.MainWindow"
+//        ^^^^^^^ definition scip-dotnet nuget . . Views/MainWindow#InitializeComponent().
+//                documentation ```cs\nprivate void MainWindow.InitializeComponent()\n```
+//                                   ^^^^^^^^^^ definition scip-dotnet nuget . . Views/MainWindow#
+//                                              documentation ```cs\nclass MainWindow\n```
+          x:DataType="vm:MainWindowViewModel"
+//                       ^^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/MainWindowViewModel#
+          x:CompileBindings="True"
+          Title="{Binding Title}">
+//        ^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Window#Title.
+//                        ^^^^^ reference scip-dotnet nuget . . ViewModels/MainWindowViewModel#Title.
+      <Design.DataContext>
+//     ^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/Design#
+//            ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/Design#DataContext.
+          <vm:MainWindowViewModel/>
+//            ^^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/MainWindowViewModel#
+      </Design.DataContext>
+//      ^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/Design#
+//             ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/Design#DataContext.
+      <Window.Styles>
+//     ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Window#
+//            ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Window#Styles.
+          <Style Selector="Button.primary:pointerover">
+//         ^^^^^ reference scip-dotnet nuget Avalonia.Base . Styling/Style#
+//               ^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Styling/Style#Selector.
+//                         ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Button#
+              <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+//             ^^^^^^ reference scip-dotnet nuget Avalonia.Base . Styling/Setter#
+//                    ^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Styling/Setter#Property.
+//                              ^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Button#Background.
+//                                          ^^^^^ reference scip-dotnet nuget Avalonia.Base . Styling/Setter#Value.
+//                                                                 ^^^^^^^^^^^ reference scip-dotnet nuget . . AvaloniaApp/`Styles/Brushes.axaml`:AccentBrush.
+          </Style>
+//          ^^^^^ reference scip-dotnet nuget Avalonia.Base . Styling/Style#
+      </Window.Styles>
+//      ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Window#
+//             ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Window#Styles.
+      <DockPanel>
+//     ^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/DockPanel#
+          <TextBlock DockPanel.Dock="Top" Text="{Binding Greeting}"/>
+//         ^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/TextBlock#
+//                   ^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/DockPanel#
+//                             ^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/DockPanel#Dock.
+//                                        ^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/TextBlock#Text.
+//                                                       ^^^^^^^^ reference scip-dotnet nuget . . ViewModels/MainWindowViewModel#Greeting.
+          <ListBox x:Name="People" ItemsSource="{Binding People}">
+//         ^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/ListBox#
+//                         ^^^^^^ definition scip-dotnet nuget . . Views/MainWindow#People.
+//                                documentation ```cs\ninternal ListBox MainWindow.People\n```
+//                                 ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/ListBox#ItemsSource.
+//                                                       ^^^^^^ reference scip-dotnet nuget . . ViewModels/MainWindowViewModel#People.
+              <ListBox.ItemTemplate>
+//             ^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/ListBox#
+//                     ^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/ListBox#ItemTemplate.
+                  <DataTemplate x:DataType="vm:PersonViewModel">
+//                 ^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Markup.Xaml . Templates/DataTemplate#
+//                                             ^^^^^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/PersonViewModel#
+                      <TextBlock Text="{Binding FullName}"/>
+//                     ^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/TextBlock#
+//                               ^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/TextBlock#Text.
+//                                              ^^^^^^^^ reference scip-dotnet nuget . . ViewModels/PersonViewModel#FullName.
+                  </DataTemplate>
+//                  ^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Markup.Xaml . Templates/DataTemplate#
+              </ListBox.ItemTemplate>
+//              ^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/ListBox#
+//                      ^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/ListBox#ItemTemplate.
+          </ListBox>
+//          ^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/ListBox#
+          <Button x:Name="SaveButton" Classes="primary" Content="Save" Click="OnSaveClick"
+//         ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Button#
+//                        ^^^^^^^^^^ definition scip-dotnet nuget . . Views/MainWindow#SaveButton.
+//                                   documentation ```cs\ninternal Button MainWindow.SaveButton\n```
+//                                    ^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Button#Classes.
+//                                                      ^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Button#Content.
+//                                                                     ^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Button#Click#
+//                                                                            ^^^^^^^^^^^ reference scip-dotnet nuget . . Views/MainWindow#OnSaveClick().
+                  Command="{Binding SaveCommand}" IsEnabled="{Binding !IsBusy}"/>
+//                ^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Button#Command.
+//                                  ^^^^^^^^^^^ reference scip-dotnet nuget . . ViewModels/MainWindowViewModel#SaveCommand.
+//                                                ^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Button#IsEnabled.
+//                                                                     ^^^^^^ reference scip-dotnet nuget . . ViewModels/MainWindowViewModel#IsBusy.
+          <TextBlock Text="{Binding #People.SelectedItem}"/>
+//         ^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/TextBlock#
+//                   ^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/TextBlock#Text.
+//                                   ^^^^^^ reference scip-dotnet nuget . . Views/MainWindow#People.
+      </DockPanel>
+//      ^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/DockPanel#
+  </Window>
+//  ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Window#

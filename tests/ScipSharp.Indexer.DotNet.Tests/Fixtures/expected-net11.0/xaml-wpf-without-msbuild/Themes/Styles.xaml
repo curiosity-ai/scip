@@ -1,0 +1,59 @@
+  <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+// ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:controls="clr-namespace:WpfApp.Controls">
+      <Style x:Key="PrimaryButton" TargetType="Button">
+//     ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Style#
+//                  ^^^^^^^^^^^^^ definition scip-dotnet nuget . . WpfApp/`Themes/Styles.xaml`:PrimaryButton.
+//                                documentation ```xml\n<Style x:Key="PrimaryButton">\n```
+//                                 ^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Style#TargetType.
+//                                             ^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Button#
+          <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+//         ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#
+//                ^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#Property.
+//                          ^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Button#Background.
+//                                      ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#Value.
+//                                                              ^^^^^^^^^^^ reference scip-dotnet nuget . . WpfApp/`App.xaml`:AccentBrush.
+          <Setter Property="Margin" Value="4"/>
+//         ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#
+//                ^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#Property.
+//                          ^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Button#Margin.
+//                                  ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#Value.
+      </Style>
+//      ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Style#
+      <Style TargetType="{x:Type controls:Badge}">
+//     ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Style#
+//           ^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Style#TargetType.
+//                                        ^^^^^ reference scip-dotnet nuget . . Controls/Badge#
+          <Setter Property="Template">
+//         ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#
+//                ^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#Property.
+              <Setter.Value>
+//             ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#
+//                    ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#Value.
+                  <ControlTemplate TargetType="{x:Type controls:Badge}">
+//                 ^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/ControlTemplate#
+//                                 ^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/ControlTemplate#TargetType.
+//                                                              ^^^^^ reference scip-dotnet nuget . . Controls/Badge#
+                      <Border x:Name="PART_Border" Background="{TemplateBinding Background}">
+//                     ^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Border#
+//                                    ^^^^^^^^^^^ definition local 0
+//                                                documentation ```cs\nSystem.Windows.Controls.Border PART_Border\n```
+//                                                 ^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Border#Background.
+                          <TextBlock Text="{TemplateBinding Text}"/>
+//                         ^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/TextBlock#
+//                                   ^^^^ reference scip-dotnet nuget PresentationFramework . Controls/TextBlock#Text.
+//                                                          ^^^^ reference scip-dotnet nuget . . Controls/Badge#Text.
+                      </Border>
+//                      ^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/Border#
+                  </ControlTemplate>
+//                  ^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Controls/ControlTemplate#
+              </Setter.Value>
+//              ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#
+//                     ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#Value.
+          </Setter>
+//          ^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Setter#
+      </Style>
+//      ^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/Style#
+  </ResourceDictionary>
+//  ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework . Windows/ResourceDictionary#

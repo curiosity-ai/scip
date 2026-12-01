@@ -9,7 +9,7 @@ internal static class SnapshotFormatter
     public static string FormatDocument(Index index, Document document, string projectDirectory)
     {
         _ = index;
-        var commentChar = document.Language == "C#" ? "//" : "'";
+        var commentChar = document.Language is "C#" or "XAML" ? "//" : "'";
         var sb = new StringBuilder();
         var inputPath = Path.Combine(projectDirectory, document.RelativePath);
         var occurrences = document.Occurrences.OrderBy(Range.FromOccurrence).ToList();

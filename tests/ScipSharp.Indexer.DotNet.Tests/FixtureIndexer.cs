@@ -20,7 +20,8 @@ internal static partial class FixtureIndexer
             // Upstream fixtures multi-target net6.0..net10.0; only the running framework is available here.
             var text = File.ReadAllText(project);
             text = TargetFrameworksRegex().Replace(text, $"<TargetFramework>{Framework}</TargetFramework>");
-            text = TargetFrameworkRegex().Replace(text, $"<TargetFramework>{Framework}</TargetFramework>");
+            // A platform suffix (net10.0-windows for WPF) is kept: the Windows desktop SDK needs it.
+            text = TargetFrameworkRegex().Replace(text, match => $"<TargetFramework>{Framework}{PlatformSuffix(match.Groups[1].Value)}</TargetFramework>");
             File.WriteAllText(project, text);
         }
 
@@ -81,6 +82,9 @@ internal static partial class FixtureIndexer
     [GeneratedRegex("<TargetFrameworks>[^<]*</TargetFrameworks>")]
     private static partial Regex TargetFrameworksRegex();
 
-    [GeneratedRegex("<TargetFramework>[^<]*</TargetFramework>")]
+    private static string PlatformSuffix(string framework) =>
+        framework.StartsWith("net", StringComparison.Ordinal) && framework.IndexOf('-') is > 0 and var dash ? framework[dash..] : "";
+
+    [GeneratedRegex("<TargetFramework>([^<]*)</TargetFramework>")]
     private static partial Regex TargetFrameworkRegex();
 }

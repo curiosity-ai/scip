@@ -13,6 +13,10 @@ public class SnapshotTests
     [Arguments("symbol-kinds")]
     [Arguments("syntax")]
     [Arguments("syntax-slnx")]
+    [Arguments("xaml-wpf")]
+    [Arguments("xaml-maui")]
+    [Arguments("xaml-avalonia")]
+    [Arguments("xaml-winui")]
     public Task Snapshot(string fixture) => CompareAsync(fixture, ExpectedDirectory(fixture), update: true);
 
     /// <summary>
@@ -25,8 +29,20 @@ public class SnapshotTests
     [Arguments("symbol-kinds")]
     [Arguments("syntax")]
     [Arguments("syntax-slnx")]
+    [Arguments("xaml-maui")]
+    [Arguments("xaml-avalonia")]
+    [Arguments("xaml-winui")]
     public Task SnapshotWithoutMSBuild(string fixture) =>
         CompareAsync(fixture, ExpectedDirectory(fixture), update: false, "--without-msbuild");
+
+    /// <summary>
+    /// The WPF fixture has its own expected output without MSBuild: no Windows desktop reference assemblies are bundled, so
+    /// WPF types are best-effort external symbols (<c>scip-dotnet nuget PresentationFramework . Controls/Button#</c>), and
+    /// the members the markup compiler generates into obj/ come from the indexer's synthesised document instead.
+    /// </summary>
+    [Test]
+    public Task WpfSnapshotWithoutMSBuild() =>
+        CompareAsync("xaml-wpf", ExpectedDirectory("xaml-wpf-without-msbuild"), update: true, "--without-msbuild");
 
     /// <summary>The documents that use the DiffPlex package, which is not restored without MSBuild.</summary>
     private static readonly HashSet<string> WithoutMSBuildDifferences = ["Main/Packages.cs", "VBMain/Packages.vb"];
