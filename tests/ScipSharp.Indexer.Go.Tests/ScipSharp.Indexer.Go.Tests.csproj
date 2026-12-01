@@ -7,8 +7,12 @@
     <PackageReference Include="TUnit" />
     <ProjectReference Include="..\..\src\ScipSharp\ScipSharp.csproj" />
     <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.Go\ScipSharp.Indexer.Go.csproj" />
+    <!-- For scip lint (IndexLinter) checks of the produced indexes. -->
+    <ProjectReference Include="..\..\src\ScipSharp.Cli\ScipSharp.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="testdata\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="testdata" />
+    <!-- go/types cross-check program, run with the Go toolchain by GoTypesCrossCheckTests when available. -->
+    <Content Include="crosscheck\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="crosscheck" />
   </ItemGroup>
 </Project>
