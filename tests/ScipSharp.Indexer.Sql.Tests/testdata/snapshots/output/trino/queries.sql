@@ -61,6 +61,20 @@
 --      > ```sql
 --      > geo ROW(country VARCHAR, city VARCHAR)
 --      > ```
+--          ^^^^^^^ definition scip-sql . trino . hive/web/page_views#geo.country.
+--                  kind Field
+--                  display_name country
+--                  documentation
+--                  > ```sql
+--                  > country VARCHAR
+--                  > ```
+--                           ^^^^ definition scip-sql . trino . hive/web/page_views#geo.city.
+--                                kind Field
+--                                display_name city
+--                                documentation
+--                                > ```sql
+--                                > city VARCHAR
+--                                > ```
 --                                       ⌃ enclosing_range_end scip-sql . trino . hive/web/page_views#geo.
   )
   WITH (format = 'ORC', partitioned_by = ARRAY['view_time']);
@@ -168,6 +182,7 @@
     AND v.geo.country = 'NL';
 --      ^ reference local 0
 --        ^^^ reference scip-sql . trino . hive/web/page_views#geo.
+--            ^^^^^^^ reference scip-sql . trino . hive/web/page_views#geo.country.
   
   INSERT INTO hive.web.page_views (view_time, user_id, page_url)
 --            ^^^^ reference scip-sql . trino . hive/

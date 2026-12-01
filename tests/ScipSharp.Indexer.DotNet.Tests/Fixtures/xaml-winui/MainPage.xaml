@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WinUIApp.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:WinUIApp"
+    xmlns:models="using:WinUIApp.Models">
+    <Page.Resources>
+        <DataTemplate x:Key="ContactTemplate" x:DataType="models:Contact">
+            <StackPanel>
+                <TextBlock Text="{x:Bind Name}"/>
+                <TextBlock Text="{x:Bind Email, Mode=OneWay}"/>
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+    <Grid>
+        <TextBlock x:Name="titleText" Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{ThemeResource TitleTextBlockStyle}"/>
+        <ListView ItemsSource="{x:Bind ViewModel.Contacts}" ItemTemplate="{StaticResource ContactTemplate}"/>
+        <Button x:Name="addButton" Content="Add" Click="OnAddClick"
+                IsEnabled="{x:Bind ViewModel.CanAdd(titleText.Text), Mode=OneWay}"/>
+        <local:StatusControl Message="{x:Bind ViewModel.Status, Mode=OneWay}"/>
+    </Grid>
+</Page>

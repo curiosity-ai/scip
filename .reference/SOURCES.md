@@ -7,6 +7,7 @@ Shallow clones (history stripped) of the upstream projects being ported. Read-on
 | scip | https://github.com/scip-code/scip (local import of the original repo) | HEAD of this repo before the port (8fe5037) |
 | scip-clang | https://github.com/sourcegraph/scip-clang.git | e56254f5af540e11179a85d34a7266d370061273 |
 | scip-dart | https://github.com/Workiva/scip-dart.git | 0a59defff757c51bbddac59ebf03024c88b9495f |
+| scip-go | https://github.com/sourcegraph/scip-go.git | e44a76b2dc575355d159e4a08568cb110442b056 |
 | scip-dotnet | https://github.com/sourcegraph/scip-dotnet.git | c085bd3b15d755ba7815d38d97a068744cebfbd6 |
 | scip-java | https://github.com/sourcegraph/scip-java.git | 9bc3d4c76537617ae79f84dad926ae3dfb8090e2 |
 | scip-php | https://github.com/davidrjenni/scip-php.git | 71a5b117ec4c5dd2af302e363410e604e5df309e |

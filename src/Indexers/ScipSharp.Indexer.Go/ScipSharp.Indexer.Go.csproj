@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ScipSharp.Indexer.Go</RootNamespace>
+    <Description>SCIP indexer for Go (native C# port of scip-go).</Description>
+    <NoWarn>$(NoWarn);CA1822;CA1859;CA2016;CA1305;CA1307;CA1309;CA1310;CA1311;CA1304;CA1865;CA1866;CA1867;CA1847;CA1861;CA1716;CA1720;CA1711;CA1002;CA1051;CA1805;CA1812;CA1852;CA1854;CA1868;CA1845;CA1846;CA1864;CA2201;CA1064;CA1032;CA1508</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScipSharp.Indexer.Go.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\ScipSharp.Indexing\ScipSharp.Indexing.csproj" />
+  </ItemGroup>
+</Project>

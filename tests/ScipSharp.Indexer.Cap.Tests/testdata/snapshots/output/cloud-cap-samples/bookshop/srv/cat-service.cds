@@ -14,6 +14,9 @@
     /** For displaying lists of Books */
 //  ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 CatalogService/ListOfBooks#
     @readonly entity ListOfBooks as projection on Books
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . InsertRestrictions.
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . UpdateRestrictions.
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . DeleteRestrictions.
 //                   ^^^^^^^^^^^ definition scip-cap npm @capire/bookshop 1.0.0 CatalogService/ListOfBooks#
 //                               kind Class
 //                               display_name ListOfBooks
@@ -23,6 +26,8 @@
 //                               documentation
 //                               > For displaying lists of Books
 //                               relationship scip-cap npm @capire/bookshop 1.0.0 CatalogService/Books# reference
+//                               relationship scip-odata odata CatalogService . EntityContainer#ListOfBooks. reference
+//                               relationship scip-odata odata CatalogService . ListOfBooks# reference
 //                                                ^^^^^ reference scip-cap npm @capire/bookshop 1.0.0 CatalogService/Books#
     excluding { descr };
 //              ^^^^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#descr.
@@ -31,6 +36,9 @@
     /** For display in details pages */
 //  ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 CatalogService/Books#
     @readonly entity Books as projection on my.Books { *,
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . InsertRestrictions.
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . UpdateRestrictions.
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . DeleteRestrictions.
 //                   ^^^^^ definition scip-cap npm @capire/bookshop 1.0.0 CatalogService/Books#
 //                         kind Class
 //                         display_name Books
@@ -40,6 +48,8 @@
 //                         documentation
 //                         > For display in details pages
 //                         relationship scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books# reference
+//                         relationship scip-odata odata CatalogService . Books# reference
+//                         relationship scip-odata odata CatalogService . EntityContainer#Books. reference
 //                                          ^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/
 //                                             ^^^^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#
 //    ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 CatalogService/Books#author.
@@ -53,6 +63,7 @@
 //                          > author.name as author
 //                          enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 CatalogService/Books#
 //                          relationship scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Authors#name. reference
+//                          relationship scip-odata odata CatalogService . Books#author. reference
 //                        ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 CatalogService/Books#author.
     } excluding { createdBy, modifiedBy };
 //                ^^^^^^^^^ reference scip-cap npm @sap/cds . managed#createdBy.
@@ -71,6 +82,7 @@
 //                     signature_documentation
 //                     > action submitOrder ( book: Books:ID, quantity: Integer ) returns { stock: Integer }
 //                     enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 CatalogService/
+//                     relationship scip-odata odata CatalogService . submitOrder(). reference
 //                       ^^^^ definition scip-cap npm @capire/bookshop 1.0.0 CatalogService/submitOrder().(book)
 //                            kind Parameter
 //                            display_name book

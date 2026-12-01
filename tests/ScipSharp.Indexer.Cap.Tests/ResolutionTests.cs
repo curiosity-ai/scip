@@ -6,6 +6,11 @@ public class ResolutionTests
 {
     private const string Pkg = "test 1.0.0 ";
 
+    private const string Label = "com.sap.vocabularies.Common.v1 . Label.";
+
+    /// <summary>Relationships to CAP symbols (not to the OData symbols of service definitions).</summary>
+    private static IEnumerable<Relationship> CapRelationships(SymbolInformation info) => info.Relationships.Where(r => r.Symbol.StartsWith("scip-cap ", StringComparison.Ordinal));
+
     [Test]
     public async Task DefinitionSymbolsFollowTheScheme()
     {
@@ -121,15 +126,16 @@ public class ResolutionTests
         await Assert.That(Lint(index)).IsEmpty();
         await Assert.That(SymbolsAt(index, cds, "authorName", definitions: true)).IsEquivalentTo(new[] { Pkg + "S/List#authorName." });
         await Assert.That(SymbolsAt(index, cds, "authorName")).IsEquivalentTo(new[] { Pkg + "S/List#authorName." });
-        await Assert.That(SymbolsAt(index, cds, "title")).IsEquivalentTo(new[] { Pkg + "Books#title." });
+        // `@title` is CAP's shortcut for `@Common.Label`.
+        await Assert.That(SymbolsAt(index, cds, "title")).IsEquivalentTo(new[] { Pkg + "Books#title.", Label, Label, Label });
         await Assert.That(SymbolsAt(index, cds, "name")).IsEquivalentTo(new[] { Pkg + "Authors#name." });
         // descr is excluded from the projection.
         await Assert.That(unresolved.Any(u => u.EndsWith(": descr", StringComparison.Ordinal))).IsTrue();
         var list = Info(index, "S/List#")!;
-        await Assert.That(list.Relationships.Single().Symbol).EndsWith(" Books#");
-        await Assert.That(list.Relationships.Single().IsReference).IsTrue();
+        await Assert.That(CapRelationships(list).Single().Symbol).EndsWith(" Books#");
+        await Assert.That(CapRelationships(list).Single().IsReference).IsTrue();
         var authorName = Info(index, "S/List#authorName.")!;
-        await Assert.That(Descriptors(authorName.Relationships.Single().Symbol)).IsEqualTo("Authors#name.");
+        await Assert.That(Descriptors(CapRelationships(authorName).Single().Symbol)).IsEqualTo("Authors#name.");
     }
 
     [Test]
@@ -209,7 +215,7 @@ public class ResolutionTests
         var index = IndexCds(cds, unresolved);
         await Assert.That(Lint(index)).IsEmpty();
         await Assert.That(unresolved).IsEmpty();
-        await Assert.That(SymbolsAt(index, cds, "title")).IsEquivalentTo(new[] { Pkg + "Books#title.", Pkg + "Books#title." });
+        await Assert.That(SymbolsAt(index, cds, "title")).IsEquivalentTo(new[] { Pkg + "Books#title.", Pkg + "Books#title.", Label });
         await Assert.That(SymbolsAt(index, cds, "height")).IsEquivalentTo(new[] { Pkg + "Books#dims.height.", Pkg + "Books#dims.height." });
         await Assert.That(SymbolsAt(index, cds, "unit")).IsEquivalentTo(new[] { Pkg + "Books#dims.unit." });
         await Assert.That(SymbolsAt(index, cds, "order")).IsEquivalentTo(new[] { Pkg + "Books#order()." });
@@ -238,7 +244,7 @@ public class ResolutionTests
         await Assert.That(SymbolsAt(index, cds, "Items")).Contains(Pkg + "n/S/Items#");
         await Assert.That(SymbolsAt(index, cds, "customerName")).Contains(Pkg + "n/S/Customers#customerName.");
         var items = Info(index, "n/S/Items#")!;
-        await Assert.That(Descriptors(items.Relationships.Single().Symbol)).IsEqualTo("n/Items#");
+        await Assert.That(Descriptors(CapRelationships(items).Single().Symbol)).IsEqualTo("n/Items#");
     }
 
     [Test]

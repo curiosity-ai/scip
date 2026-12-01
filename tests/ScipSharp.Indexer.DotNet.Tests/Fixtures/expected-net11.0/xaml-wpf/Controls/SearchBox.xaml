@@ -1,0 +1,18 @@
+  <UserControl x:Class="WpfApp.Controls.SearchBox"
+// ^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework 11.0.0.0 Controls/UserControl#
+//             ^^^^^^^ definition scip-dotnet nuget . . Controls/SearchBox#InitializeComponent().
+//                     documentation ```cs\npublic void SearchBox.InitializeComponent()\n```
+//                     documentation <member name="M:WpfApp.Controls.SearchBox.InitializeComponent">\n    <summary>\n    InitializeComponent\n    </summary>\n</member>\n
+//                                      ^^^^^^^^^ definition scip-dotnet nuget . . Controls/SearchBox#
+//                                                documentation ```cs\nclass SearchBox\n```
+//                                                documentation <member name="T:WpfApp.Controls.SearchBox">\n    <summary>\n    SearchBox\n    </summary>\n</member>\n
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+      <TextBox x:Name="queryBox" TextChanged="OnQueryChanged"/>
+//     ^^^^^^^ reference scip-dotnet nuget PresentationFramework 11.0.0.0 Controls/TextBox#
+//                     ^^^^^^^^ definition scip-dotnet nuget . . Controls/SearchBox#queryBox.
+//                              documentation ```cs\ninternal TextBox SearchBox.queryBox\n```
+//                               ^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework 11.0.0.0 Primitives/TextBoxBase#TextChanged#
+//                                            ^^^^^^^^^^^^^^ reference scip-dotnet nuget . . Controls/SearchBox#OnQueryChanged().
+  </UserControl>
+//  ^^^^^^^^^^^ reference scip-dotnet nuget PresentationFramework 11.0.0.0 Controls/UserControl#

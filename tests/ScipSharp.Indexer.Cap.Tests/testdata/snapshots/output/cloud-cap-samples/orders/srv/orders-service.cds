@@ -20,6 +20,8 @@
 //                > entity Orders as projection on my.Orders
 //                enclosing_symbol scip-cap npm @capire/orders 1.0.0 OrdersService/
 //                relationship scip-cap npm @capire/orders 1.0.0 sap/capire/orders/Orders# reference
+//                relationship scip-odata odata OrdersService . EntityContainer#Orders. reference
+//                relationship scip-odata odata OrdersService . Orders# reference
 //                                 ^^ reference scip-cap npm @capire/orders 1.0.0 sap/capire/orders/
 //                                    ^^^^^^ reference scip-cap npm @capire/orders 1.0.0 sap/capire/orders/Orders#
 //                                          ⌃ enclosing_range_end scip-cap npm @capire/orders 1.0.0 OrdersService/Orders#
@@ -35,6 +37,8 @@
 //                       > entity OrdersNoDraft as projection on my.Orders
 //                       enclosing_symbol scip-cap npm @capire/orders 1.0.0 OrdersService/
 //                       relationship scip-cap npm @capire/orders 1.0.0 sap/capire/orders/Orders# reference
+//                       relationship scip-odata odata OrdersService . EntityContainer#OrdersNoDraft. reference
+//                       relationship scip-odata odata OrdersService . OrdersNoDraft# reference
 //                                        ^^ reference scip-cap npm @capire/orders 1.0.0 sap/capire/orders/
 //                                           ^^^^^^ reference scip-cap npm @capire/orders 1.0.0 sap/capire/orders/Orders#
 //                                                 ⌃ enclosing_range_end scip-cap npm @capire/orders 1.0.0 OrdersService/OrdersNoDraft#

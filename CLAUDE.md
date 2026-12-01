@@ -14,7 +14,7 @@ namespaces, primary constructors, collection expressions, `Span`-based parsing w
 |---|---|
 | `src/ScipSharp` | Core library: protobuf types (generated), `SymbolParser`, `SymbolFormatter`, `IndexWriter`. Port of `bindings/go/scip`. |
 | `src/ScipSharp.Indexing` | `IIndexer` abstraction + shared helpers used by every language indexer. |
-| `src/Indexers/ScipSharp.Indexer.*` | One project per language indexer (Java, TypeScript, Rust, Clang, Ruby, Python, DotNet, Dart, Php, Abap; native, no upstream: Cobol, Vb6, Pli, Fortran, Delphi, Pascal, Sql, Cap, Ui5). |
+| `src/Indexers/ScipSharp.Indexer.*` | One project per language indexer (Java, TypeScript, Go, Rust, Clang, Ruby, Python, DotNet, Dart, Php, Abap; native, no upstream: Cobol, Vb6, Pli, Fortran, Delphi, Pascal, Sql, Cap, Ui5; on FSharp.Compiler.Service: FSharp). |
 | `src/ScipSharp.Cli` | The `scip` dotnet tool (port of `cmd/scip`) + `scip index <lang>` entry points. |
 | `tests/ScipSharp.Tests` | TUnit tests (Microsoft.Testing.Platform). |
 | `tools/sync-proto.sh` | Regenerates `src/ScipSharp/Protos/scip.proto` from `.reference/scip/scip.proto`. |
@@ -24,7 +24,7 @@ namespaces, primary constructors, collection expressions, `Span`-based parsing w
 
 ## `.reference/` — upstream code, do not edit
 
-Shallow clones (no `.git`) of the upstream projects; pinned commits are listed in `.reference/SOURCES.md`.
+Shallow clones (no `.git`) of the upstream projects (incl. `scip-go`); pinned commits are listed in `.reference/SOURCES.md`.
 - All upstream `.github/workflows/*.y(a)ml` files were renamed `*.disabled`. Do not re-enable them.
 - Never build, format or modify anything in `.reference/`. It is only for reading while porting.
 - `.reference/scip` is the original Go repo (`scip.proto`, `bindings/go/scip`, `cmd/scip`, `docs/`).

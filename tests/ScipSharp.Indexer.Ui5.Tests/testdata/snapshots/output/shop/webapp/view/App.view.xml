@@ -14,14 +14,16 @@
 // ^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#displayBlock.
    <Shell>
 //  ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Shell#
+//  ^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#content.
     <App id="app" busy="{view>/busy}"/>
 //   ^^^ reference scip-ui5 ui5 sap.m . sap/m/App#
+//   ^^^ reference scip-ui5 ui5 sap.m . sap/m/Shell#app.
 //           ^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`App.view`#app.
 //               kind Field
 //               display_name app
 //               documentation
 //               > Control id app (sap.m.App)
-//                ^^^^ reference scip-ui5 ui5 sap.m . sap/m/App#busy.
+//                ^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/Control#busy.
 //                       ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.view.
    </Shell>
   </mvc:View>

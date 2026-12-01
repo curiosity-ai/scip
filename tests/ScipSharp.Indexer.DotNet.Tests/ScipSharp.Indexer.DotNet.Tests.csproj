@@ -5,6 +5,8 @@
   <ItemGroup>
     <PackageReference Include="TUnit" />
     <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.DotNet\ScipSharp.Indexer.DotNet.csproj" />
+    <!-- For the lint checks: the XAML fixtures are indexed and linted through the `scip` CLI (in process). -->
+    <ProjectReference Include="..\..\src\ScipSharp.Cli\ScipSharp.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Fixtures\**" />

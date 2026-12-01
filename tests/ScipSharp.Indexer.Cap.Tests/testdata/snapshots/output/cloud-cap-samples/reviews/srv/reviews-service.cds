@@ -22,6 +22,8 @@
 //                 > entity Reviews as projection on my.Reviews excluding { likes }
 //                 enclosing_symbol scip-cap npm @capire/reviews 1.0.0 ReviewsService/
 //                 relationship scip-cap npm @capire/reviews 1.0.0 sap/capire/reviews/Reviews# reference
+//                 relationship scip-odata odata ReviewsService . EntityContainer#Reviews. reference
+//                 relationship scip-odata odata ReviewsService . Reviews# reference
 //                                  ^^ reference scip-cap npm @capire/reviews 1.0.0 sap/capire/reviews/
 //                                     ^^^^^^^ reference scip-cap npm @capire/reviews 1.0.0 sap/capire/reviews/Reviews#
 //                                                         ^^^^^ reference scip-cap npm @capire/reviews 1.0.0 sap/capire/reviews/Reviews#likes.
@@ -35,6 +37,7 @@
 //              signature_documentation
 //              > action like (review: type of Reviews:ID)
 //              enclosing_symbol scip-cap npm @capire/reviews 1.0.0 ReviewsService/
+//              relationship scip-odata odata ReviewsService . like(). reference
 //               ^^^^^^ definition scip-cap npm @capire/reviews 1.0.0 ReviewsService/like().(review)
 //                      kind Parameter
 //                      display_name review
@@ -54,6 +57,7 @@
 //                signature_documentation
 //                > action unlike (review: type of Reviews:ID)
 //                enclosing_symbol scip-cap npm @capire/reviews 1.0.0 ReviewsService/
+//                relationship scip-odata odata ReviewsService . unlike(). reference
 //                 ^^^^^^ definition scip-cap npm @capire/reviews 1.0.0 ReviewsService/unlike().(review)
 //                        kind Parameter
 //                        display_name review
@@ -115,10 +119,14 @@
 //           ^^^^^^^ reference scip-cap npm @capire/reviews 1.0.0 ReviewsService/Reviews#
       subject  @mandatory;
 //    ^^^^^^^ reference scip-cap npm @capire/reviews 1.0.0 sap/capire/reviews/Reviews#subject.
+//              ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
       title    @mandatory;
 //    ^^^^^ reference scip-cap npm @capire/reviews 1.0.0 sap/capire/reviews/Reviews#title.
+//              ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
       rating   @assert.range;
 //    ^^^^^^ reference scip-cap npm @capire/reviews 1.0.0 sap/capire/reviews/Reviews#rating.
+//              ^^^^^^^^^^^^ reference scip-odata odata Org.OData.Validation.V1 . Minimum.
+//              ^^^^^^^^^^^^ reference scip-odata odata Org.OData.Validation.V1 . Maximum.
     }
   
   }

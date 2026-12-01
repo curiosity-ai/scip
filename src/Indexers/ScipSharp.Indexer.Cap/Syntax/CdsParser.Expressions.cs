@@ -397,9 +397,11 @@ public sealed partial class CdsParser
             }
             else if (Cur.IsPunct(".") && Peek().IsPunct("@") && Peek(2).IsName)
             {
+                // `@Common.Text.@UI.TextArrangement`: an annotation of the annotation; the part keeps its `@`.
                 Next();
-                Next();
-                parts.Add(Part(Next()));
+                var at = Next();
+                var n = Next();
+                parts.Add(new NamePart("@" + n.Value, new TextSpan(at.Start, n.End)));
             }
             else if (Cur.IsPunct("#") && Peek().IsName)
             {
@@ -488,10 +490,16 @@ public sealed partial class CdsParser
                         continue;
                     }
 
-                    Accept("@");
+                    var at = Cur.IsPunct("@") ? Next() : null;
                     var key = ParseAnnotationName();
                     if (key is not null)
                     {
+                        if (at is not null)
+                        {
+                            // `{ …, @UI.Importance: #High }`: an annotation of the record; the first part keeps its `@`.
+                            key[0] = new NamePart("@" + key[0].Text, new TextSpan(at.Start, key[0].Span.End));
+                        }
+
                         AnnotationValue? v = null;
                         if (Accept(":"))
                         {

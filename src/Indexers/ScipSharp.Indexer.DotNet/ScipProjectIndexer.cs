@@ -306,6 +306,14 @@ internal sealed partial class ScipProjectIndexer
                 }
             }
 
+            // XAML files: the members the XAML compiler generates are added to the compilation first (as a document without
+            // a file), so code-behind references to x:Name fields and InitializeComponent bind; the files are indexed last.
+            var xaml = Xaml.XamlProject.Load(project, options);
+            if (xaml is not null)
+            {
+                project = await xaml.AddGeneratedMembersAsync(project, cancellationToken);
+            }
+
             var globals = new Dictionary<ISymbol, ScipSymbol>(SymbolEqualityComparer.Default);
             foreach (var document in project.Documents)
             {
@@ -313,6 +321,14 @@ internal sealed partial class ScipProjectIndexer
                 if (document.FilePath is not null && options.Matcher.Match(options.WorkingDirectory.FullName, document.FilePath ?? "").HasMatches)
                 {
                     yield return await IndexDocument(document, options, globals, project.Language, cancellationToken);
+                }
+            }
+
+            if (xaml is not null)
+            {
+                foreach (var document in await xaml.IndexAsync(project, options, globals, ExternalSymbols, DefinedSymbols, _emittedRelationships, cancellationToken))
+                {
+                    yield return document;
                 }
             }
         }

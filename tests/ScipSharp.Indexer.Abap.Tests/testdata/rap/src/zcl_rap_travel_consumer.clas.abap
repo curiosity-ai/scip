@@ -14,6 +14,10 @@ CLASS zcl_rap_travel_consumer IMPLEMENTATION.
         EXECUTE acceptTravel FROM VALUE #( ( TravelID = iv_travel_id ) )
       FAILED DATA(failed)
       REPORTED DATA(reported).
+    IF failed-travel IS NOT INITIAL.
+      DATA ls_read TYPE STRUCTURE FOR READ RESULT zi_rap_travel.
+      ls_read-%data-Description = failed-travel[ 1 ]-%tky-TravelID.
+    ENDIF.
     COMMIT ENTITIES RESPONSE OF zi_rap_travel FAILED DATA(commit_failed).
   ENDMETHOD.
 

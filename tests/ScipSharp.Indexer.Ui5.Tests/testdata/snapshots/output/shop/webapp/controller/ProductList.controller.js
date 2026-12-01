@@ -15,9 +15,14 @@
 //                                                            documentation
 //                                                            > Controller demo.shop.controller.ProductList
     formatter: formatter,
+//  ^^^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductList.controller.js`/formatter0:
+//            kind Property
+//            display_name formatter
+//            documentation
+//            > Member formatter of demo.shop.controller.ProductList
   
     onInit: function () {
-//  ^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onInit().
+//  ^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductList.controller.js`/onInit0:
 //         kind Method
 //         display_name onInit
 //         documentation
@@ -27,7 +32,7 @@
     },
   
     onSearch: function (oEvent) {
-//  ^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onSearch().
+//  ^^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductList.controller.js`/onSearch0:
 //           kind Method
 //           display_name onSearch
 //           documentation
@@ -38,7 +43,7 @@
     },
   
     onPress: function (oEvent, sId) {
-//  ^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onPress().
+//  ^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductList.controller.js`/onPress0:
 //          kind Method
 //          display_name onPress
 //          documentation
@@ -60,7 +65,7 @@
     },
   
     onOpenDialog: async function () {
-//  ^^^^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onOpenDialog().
+//  ^^^^^^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductList.controller.js`/onOpenDialog0:
 //               kind Method
 //               display_name onOpenDialog
 //               documentation
@@ -71,7 +76,7 @@
     },
   
     onCloseDialog: function () {
-//  ^^^^^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onCloseDialog().
+//  ^^^^^^^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductList.controller.js`/onCloseDialog0:
 //                kind Method
 //                display_name onCloseDialog
 //                documentation

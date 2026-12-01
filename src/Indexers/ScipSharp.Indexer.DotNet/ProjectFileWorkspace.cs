@@ -132,6 +132,8 @@ internal static partial class ProjectFileWorkspace
         private readonly List<string> _usingRemoves = [];
         private readonly List<string> _vbImports = [];
         private readonly List<string> _frameworkReferences = [];
+        private readonly List<(string Directory, string Include)> _xamlIncludes = [];
+        private readonly List<string> _xamlRemoves = [];
 
         private ProjectModel(string path)
         {
@@ -270,6 +272,12 @@ internal static partial class ProjectFileWorkspace
                 case "FrameworkReference":
                     if (include.Length > 0) _frameworkReferences.Add(include);
                     break;
+
+                // The item types XAML files arrive in (WPF, UWP/WinUI, MAUI, Avalonia, or plain None/Content items).
+                case "Page" or "ApplicationDefinition" or "MauiXaml" or "AvaloniaXaml" or "AvaloniaResource" or "None" or "Content":
+                    if (include.Length > 0) _xamlIncludes.Add((thisFileDirectory, include));
+                    if (remove.Length > 0)  _xamlRemoves.Add(remove);
+                    break;
             }
         }
 
@@ -338,20 +346,7 @@ internal static partial class ProjectFileWorkspace
 
             if (defaults)
             {
-                var matcher = new Matcher(PathComparer == StringComparer.Ordinal ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
-                matcher.AddInclude($"**/*.{extension}");
-                matcher.AddExclude("bin/**");
-                matcher.AddExclude("obj/**");
-
-                // A project in a sub-folder compiles its own files; MSBuild would compile them in both, which would index them twice.
-                foreach (var nested in System.IO.Directory.EnumerateFiles(Directory, "*.*proj", SearchOption.AllDirectories))
-                {
-                    var folder = System.IO.Path.GetDirectoryName(nested)!;
-
-                    if (!PathComparer.Equals(folder, Directory)) matcher.AddExclude(System.IO.Path.GetRelativePath(Directory, folder).Replace('\\', '/') + "/**");
-                }
-
-                files.AddRange(matcher.GetResultsInFullPath(Directory));
+                files.AddRange(DefaultGlob($"**/*.{extension}"));
             }
 
             foreach (var (directory, include) in _linkedCompiles)
@@ -360,6 +355,50 @@ internal static partial class ProjectFileWorkspace
             }
 
             var removed = new HashSet<string>(_compileRemoves.SelectMany(Split).SelectMany(item => ExpandItem(Directory, item, extension)), PathComparer);
+
+            return files.Where(file => !removed.Contains(file)).Distinct(PathComparer).Order(PathComparer).ToList();
+        }
+
+        /// <summary>Files under the project directory matching <paramref name="patterns"/>, as the SDK's default item globs find them.</summary>
+        private IEnumerable<string> DefaultGlob(params string[] patterns)
+        {
+            var matcher = new Matcher(PathComparer == StringComparer.Ordinal ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            foreach (var pattern in patterns) matcher.AddInclude(pattern);
+            matcher.AddExclude("bin/**");
+            matcher.AddExclude("obj/**");
+
+            // A project in a sub-folder compiles its own files; MSBuild would compile them in both, which would index them twice.
+            foreach (var nested in System.IO.Directory.EnumerateFiles(Directory, "*.*proj", SearchOption.AllDirectories))
+            {
+                var folder = System.IO.Path.GetDirectoryName(nested)!;
+
+                if (!PathComparer.Equals(folder, Directory)) matcher.AddExclude(System.IO.Path.GetRelativePath(Directory, folder).Replace('\\', '/') + "/**");
+            }
+
+            return matcher.GetResultsInFullPath(Directory);
+        }
+
+        /// <summary>
+        /// The XAML files of the project: for an SDK-style project the default globs (<c>**/*.xaml</c> as the WPF, WinUI and
+        /// MAUI SDKs add them as <c>Page</c>/<c>MauiXaml</c> items, <c>**/*.axaml</c> as Avalonia's targets do), then the
+        /// <c>Page</c>, <c>ApplicationDefinition</c>, <c>MauiXaml</c>, <c>AvaloniaXaml</c>, <c>AvaloniaResource</c>, <c>None</c>
+        /// and <c>Content</c> items with a <c>.xaml</c>/<c>.axaml</c> extension, less their <c>Remove</c>s.
+        /// </summary>
+        public IReadOnlyList<string> XamlFiles()
+        {
+            var files = new List<string>();
+
+            if (IsSdkStyle && !string.Equals(Property("EnableDefaultItems"), "false", StringComparison.OrdinalIgnoreCase))
+            {
+                files.AddRange(DefaultGlob("**/*.xaml", "**/*.axaml"));
+            }
+
+            foreach (var (directory, include) in _xamlIncludes)
+            {
+                foreach (var item in Split(include)) files.AddRange(ExpandItem(directory, item, "xaml").Concat(ExpandItem(directory, item, "axaml")));
+            }
+
+            var removed = new HashSet<string>(_xamlRemoves.SelectMany(Split).SelectMany(item => ExpandItem(Directory, item, "xaml").Concat(ExpandItem(Directory, item, "axaml"))), PathComparer);
 
             return files.Where(file => !removed.Contains(file)).Distinct(PathComparer).Order(PathComparer).ToList();
         }

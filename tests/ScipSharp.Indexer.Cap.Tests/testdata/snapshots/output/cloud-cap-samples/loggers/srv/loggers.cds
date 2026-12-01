@@ -8,6 +8,9 @@
   
 //  ⌄ enclosing_range_start scip-cap npm @capire/loggers 1.0.0 LogService/Loggers#
     @readonly entity Loggers : Logger {};
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . InsertRestrictions.
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . UpdateRestrictions.
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . DeleteRestrictions.
 //                   ^^^^^^^ definition scip-cap npm @capire/loggers 1.0.0 LogService/Loggers#
 //                           kind Class
 //                           display_name Loggers
@@ -15,6 +18,8 @@
 //                           > entity Loggers : Logger
 //                           enclosing_symbol scip-cap npm @capire/loggers 1.0.0 LogService/
 //                           relationship scip-cap npm @capire/loggers 1.0.0 LogService/Logger# implementation
+//                           relationship scip-odata odata LogService . EntityContainer#Loggers. reference
+//                           relationship scip-odata odata LogService . Loggers# reference
 //                             ^^^^^^ reference scip-cap npm @capire/loggers 1.0.0 LogService/Logger#
 //                                      ⌃ enclosing_range_end scip-cap npm @capire/loggers 1.0.0 LogService/Loggers#
 //  ⌄ enclosing_range_start scip-cap npm @capire/loggers 1.0.0 LogService/Logger#
@@ -25,6 +30,8 @@
 //                signature_documentation
 //                > entity Logger
 //                enclosing_symbol scip-cap npm @capire/loggers 1.0.0 LogService/
+//                relationship scip-odata odata LogService . EntityContainer#Logger. reference
+//                relationship scip-odata odata LogService . Logger# reference
 //    ⌄ enclosing_range_start scip-cap npm @capire/loggers 1.0.0 LogService/Logger#id.
       key id : String;
 //        ^^ definition scip-cap npm @capire/loggers 1.0.0 LogService/Logger#id.
@@ -34,6 +41,7 @@
 //           > id : String
 //           enclosing_symbol scip-cap npm @capire/loggers 1.0.0 LogService/Logger#
 //           relationship scip-cap npm @sap/cds . cds/String# type_definition
+//           relationship scip-odata odata LogService . Logger#id. reference
 //             ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                  ⌃ enclosing_range_end scip-cap npm @capire/loggers 1.0.0 LogService/Logger#id.
 //    ⌄ enclosing_range_start scip-cap npm @capire/loggers 1.0.0 LogService/Logger#level.
@@ -45,6 +53,7 @@
 //          > level : String
 //          enclosing_symbol scip-cap npm @capire/loggers 1.0.0 LogService/Logger#
 //          relationship scip-cap npm @sap/cds . cds/String# type_definition
+//          relationship scip-odata odata LogService . Logger#level. reference
 //             ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                  ⌃ enclosing_range_end scip-cap npm @capire/loggers 1.0.0 LogService/Logger#level.
     }
@@ -58,6 +67,7 @@
 //                signature_documentation
 //                > action format ( timestamp : Boolean, level : Boolean, tenant : Boolean, reqid : Boolean, id : Boolean, )
 //                enclosing_symbol scip-cap npm @capire/loggers 1.0.0 LogService/
+//                relationship scip-odata odata LogService . format(). reference
 //    ⌄ enclosing_range_start scip-cap npm @capire/loggers 1.0.0 LogService/format().(timestamp)
       timestamp : Boolean,
 //    ^^^^^^^^^ definition scip-cap npm @capire/loggers 1.0.0 LogService/format().(timestamp)
@@ -125,6 +135,7 @@
 //               signature_documentation
 //               > action debug (logger : String) returns Logger
 //               enclosing_symbol scip-cap npm @capire/loggers 1.0.0 LogService/
+//               relationship scip-odata odata LogService . debug(). reference
 //                ^^^^^^ definition scip-cap npm @capire/loggers 1.0.0 LogService/debug().(logger)
 //                       kind Parameter
 //                       display_name logger
@@ -145,6 +156,7 @@
 //               signature_documentation
 //               > action reset (logger : String) returns Logger
 //               enclosing_symbol scip-cap npm @capire/loggers 1.0.0 LogService/
+//               relationship scip-odata odata LogService . reset(). reference
 //                ^^^^^^ definition scip-cap npm @capire/loggers 1.0.0 LogService/reset().(logger)
 //                       kind Parameter
 //                       display_name logger

@@ -14,12 +14,14 @@ namespace ScipSharp.Indexer.DotNet;
 /// <c>--skip-dotnet-restore</c>, <c>--nuget-config-path</c>, and <c>--working-directory</c>/<c>--output</c> overrides.
 /// With no .NET SDK installed, or with <c>--without-msbuild</c>, projects are read from their project files instead
 /// (<see cref="ProjectFileWorkspace"/>): no SDK and no network are needed, and types from NuGet packages stay unresolved.
+/// The XAML files of each project (WPF, UWP/WinUI, MAUI, Avalonia) are indexed too, with the C# symbols they name
+/// (<see cref="Xaml.XamlProject"/>).
 /// </summary>
 public sealed class DotNetIndexer : IIndexer
 {
     public string Name => "dotnet";
 
-    public string Languages => "C#, Visual Basic";
+    public string Languages => "C#, Visual Basic, XAML";
 
     public string UpstreamProject => "scip-dotnet";
 

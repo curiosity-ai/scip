@@ -1,4 +1,7 @@
+using ScipSharp.Indexer.Ui5.Controls;
 using ScipSharp.Indexer.Ui5.OData;
+using ScipSharp.Indexer.Ui5.Scripts;
+using Kind = ScipSharp.SymbolInformation.Types.Kind;
 using Suffix = ScipSharp.SymbolDescriptor.Types.Suffix;
 
 namespace ScipSharp.Indexer.Ui5.App;
@@ -21,6 +24,15 @@ internal sealed class Ui5Project(string packageName, string packageVersion)
     private readonly List<AppInfo> _appsByIdLength = [];
 
     public Ui5Libraries Libraries { get; } = new();
+
+    /// <summary>Control metadata: the embedded OpenUI5 libraries plus the project's custom controls.</summary>
+    public Ui5ClassRegistry Controls { get; } = new(Ui5Metadata.Default);
+
+    /// <summary>Predicts the TypeScript indexer's symbols of scripts (null: linking disabled).</summary>
+    public TypeScriptSymbols? TypeScript { get; set; }
+
+    /// <summary>(module name, member) → the TypeScript indexer's symbol of that controller/module member.</summary>
+    public Dictionary<(string Module, string Member), string> LinkedMembers { get; } = [];
 
     public EdmRegistry Edm { get; } = new();
 
@@ -110,6 +122,24 @@ internal sealed class Ui5Project(string packageName, string packageVersion)
     public string ViewSymbol(string viewName, AppInfo? current) => ModuleSymbol(viewName, current, ".view");
 
     public string FragmentSymbol(string fragmentName, AppInfo? current) => ModuleSymbol(fragmentName, current, ".fragment");
+
+    /// <summary>
+    /// The symbol of a member of a project controller or module (<c>my.app.controller.Main</c> + <c>onPress</c>): the
+    /// TypeScript indexer's symbol when the script's member has a predictable one, else this indexer's
+    /// <c>my/app/controller/Main#onPress().</c>.
+    /// </summary>
+    public string ScriptMemberSymbol(string module, string member, Suffix suffix, AppInfo? current)
+    {
+        var dotted = module.Replace('/', '.');
+        return LinkedMembers.TryGetValue((dotted, member), out var linked) ? linked : MemberSymbol(ModuleSymbol(dotted, current), member, suffix);
+    }
+
+    public static Kind MemberKindOf(MemberKind kind) => kind switch
+    {
+        MemberKind.Event => Kind.Event,
+        MemberKind.Aggregation or MemberKind.Association => Kind.Field,
+        _ => Kind.Property,
+    };
 
     /// <summary>A member of a module (<c>Button#press.</c>, <c>Controller#onPress().</c>).</summary>
     public static string MemberSymbol(string moduleSymbol, string member, Suffix suffix) => Symbols.Append(moduleSymbol, (member, suffix));

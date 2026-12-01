@@ -23,6 +23,8 @@
 //                             enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 UserService/
 //                             documentation
 //                             > The current user
+//                             relationship scip-odata odata UserService . EntityContainer#me. reference
+//                             relationship scip-odata odata UserService . me# reference
 //    ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 UserService/me#id.
       id     : String; // user id
 //    ^^ definition scip-cap npm @capire/bookshop 1.0.0 UserService/me#id.
@@ -32,6 +34,7 @@
 //       > id : String
 //       enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 UserService/me#
 //       relationship scip-cap npm @sap/cds . cds/String# type_definition
+//       relationship scip-odata odata UserService . me#id. reference
 //             ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                  ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 UserService/me#id.
 //    ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 UserService/me#locale.
@@ -43,6 +46,7 @@
 //           > locale : String
 //           enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 UserService/me#
 //           relationship scip-cap npm @sap/cds . cds/String# type_definition
+//           relationship scip-odata odata UserService . me#locale. reference
 //             ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                  ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 UserService/me#locale.
 //    ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 UserService/me#tenant.
@@ -54,6 +58,7 @@
 //           > tenant : String
 //           enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 UserService/me#
 //           relationship scip-cap npm @sap/cds . cds/String# type_definition
+//           relationship scip-odata odata UserService . me#tenant. reference
 //             ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                  ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 UserService/me#tenant.
     }
@@ -67,6 +72,7 @@
 //               signature_documentation
 //               > action login() returns me
 //               enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 UserService/
+//               relationship scip-odata odata UserService . login(). reference
 //                         ^^ reference scip-cap npm @capire/bookshop 1.0.0 UserService/me#
 //                           ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 UserService/login().
   }

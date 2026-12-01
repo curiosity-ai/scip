@@ -22,5 +22,7 @@
     <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.14" />
     <PackageVersion Include="System.CommandLine" Version="3.0.0" />
     <PackageVersion Include="TUnit" Version="1.87.12" />
+    <PackageVersion Include="FSharp.Compiler.Service" Version="43.13.101" />
+    <PackageVersion Include="FSharp.Core" Version="11.0.101" />
   </ItemGroup>
 </Project>

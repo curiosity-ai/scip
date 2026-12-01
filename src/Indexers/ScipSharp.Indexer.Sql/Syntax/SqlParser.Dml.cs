@@ -946,8 +946,10 @@ public sealed partial class SqlParser
                 else
                 {
                     var items = new List<ExprItem>();
+                    var typeStart = _p;
                     v.TypeText = ParseType(items);
                     v.TypeName = items.OfType<TypeRef>().FirstOrDefault()?.Name;
+                    v.Type = ScanTypeSpec(typeStart, _p);
                     if (AcceptOp("="))
                     {
                         v.Default = ParseExpr();
@@ -1048,6 +1050,7 @@ public sealed partial class SqlParser
         Query? cursor = null;
         var typeText = "";
         QName? typeName = null;
+        TypeSpec? spec = null;
         Expr? def = null;
         if (Accept("CURSOR"))
         {
@@ -1063,8 +1066,14 @@ public sealed partial class SqlParser
         else
         {
             var items = new List<ExprItem>();
-            typeText = ParseType(items, t => t.Is("DEFAULT"));
-            typeName = items.OfType<TypeRef>().FirstOrDefault()?.Name;
+            var typeStart = _p;
+            if (!Is("DEFAULT"))
+            {
+                typeText = ParseType(items, t => t.Is("DEFAULT"));
+                typeName = items.OfType<TypeRef>().FirstOrDefault()?.Name;
+                spec = ScanTypeSpec(typeStart, _p);
+            }
+
             if (Accept("DEFAULT"))
             {
                 def = ParseExpr();
@@ -1073,21 +1082,24 @@ public sealed partial class SqlParser
 
         foreach (var (name, start) in names)
         {
-            var v = new VarDecl(name) { TypeText = typeText, TypeName = typeName, Default = def, Cursor = cursor };
+            var v = new VarDecl(name) { TypeText = typeText, TypeName = typeName, Type = spec, Default = def, Cursor = cursor };
             decl.Vars.Add(Finish(v, start));
         }
 
         return decl;
     }
 
-    private Stmt? ParseExec()
+    private Stmt? ParseExec(bool keyword = true)
     {
-        if (_d != SqlDialect.TSql || At(1).IsOp("(") || At(1).Kind == TokenKind.String)
+        if (keyword && (_d != SqlDialect.TSql || At(1).IsOp("(") || At(1).Kind == TokenKind.String))
         {
             return ParseGeneric();
         }
 
-        _p++; // EXEC / EXECUTE
+        if (keyword)
+        {
+            _p++; // EXEC / EXECUTE
+        }
         if (Cur.Kind == TokenKind.Variable && At(1).IsOp("="))
         {
             _p += 2;
@@ -1113,6 +1125,11 @@ public sealed partial class SqlParser
             }
 
             var before = _p;
+            if (Cur.Kind == TokenKind.String && !(At(1).Kind == TokenKind.Op && !At(1).IsOp(",")))
+            {
+                call.Literals.Add(Cur);
+            }
+
             var e = ParseExpr();
             if (e.Items.Count > 0)
             {

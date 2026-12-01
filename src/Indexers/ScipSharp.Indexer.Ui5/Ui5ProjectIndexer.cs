@@ -19,6 +19,12 @@ public sealed record Ui5IndexerOptions
     /// <summary>Whether controller/module scripts (<c>.js</c>/<c>.ts</c>) get documents with their handler definitions and UI5 references.</summary>
     public bool IndexScripts { get; init; } = true;
 
+    /// <summary>
+    /// Whether controller/module members are named like <c>scip index typescript</c> names them (run on the same project
+    /// root), so that view handlers link to the TypeScript index; otherwise this indexer's own symbols are used.
+    /// </summary>
+    public bool LinkTypeScript { get; init; } = true;
+
     public IReadOnlyList<string> Arguments { get; init; } = [];
 
     /// <summary>Directory names that are never descended into.</summary>
@@ -150,6 +156,10 @@ public sealed class Ui5ProjectIndexer(string root, Ui5IndexerOptions options, Ac
         var files = DiscoverFiles();
         var project = new Ui5Project(options.PackageName ?? Path.GetFileName(Path.GetFullPath(BaseDirectory).TrimEnd(Path.DirectorySeparatorChar)), options.PackageVersion);
         var existing = new HashSet<string>(files.Select(f => f.Path), StringComparer.Ordinal);
+        if (options.LinkTypeScript)
+        {
+            project.TypeScript = new Scripts.TypeScriptSymbols(BaseDirectory);
+        }
 
         // 1. Descriptors.
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);

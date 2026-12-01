@@ -14,6 +14,8 @@
 //                          display_name Partners
 //                          documentation
 //                          > Business partners of the remote API.
+//                          relationship scip-odata odata API_PARTNER . EntityContainer#Partners. reference
+//                          relationship scip-odata odata API_PARTNER . Partners# reference
         "kind": "entity",
         "@cds.persistence.skip": true,
         "doc": "Business partners of the remote API.",
@@ -25,6 +27,7 @@
 //                   display_name PartnerID
 //                   enclosing_symbol scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#
 //                   relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                   relationship scip-odata odata API_PARTNER . Partners#PartnerID. reference
 //                                             ^^^ reference scip-cap npm @sap/cds . cds/
 //                                                 ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                                                                       ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#PartnerID.
@@ -37,8 +40,10 @@
 //              documentation
 //              > @title: Partner name
 //              relationship scip-cap npm @sap/cds . cds/String# type_definition
+//              relationship scip-odata odata API_PARTNER . Partners#Name. reference
 //                           ^^^ reference scip-cap npm @sap/cds . cds/
 //                               ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                        ^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Label.
 //                                                                 ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#Name.
 //        ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#to_Address.
           "to_Address": {
@@ -47,6 +52,7 @@
 //                    display_name to_Address
 //                    enclosing_symbol scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#
 //                    relationship scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses# type_definition
+//                    relationship scip-odata odata API_PARTNER . Partners#to_Address. reference
             "type": "cds.Association",
             "target": "API_PARTNER.Addresses",
 //                     ^^^^^^^^^^^ reference scip-cap npm @test/features 1.2.3 API_PARTNER/
@@ -64,6 +70,8 @@
 //                 ^^^^^^^^^ definition scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#
 //                           kind Class
 //                           display_name Addresses
+//                           relationship scip-odata odata API_PARTNER . Addresses# reference
+//                           relationship scip-odata odata API_PARTNER . EntityContainer#Addresses. reference
         "kind": "entity",
         "elements": {
 //        ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#AddressID.
@@ -73,6 +81,7 @@
 //                   display_name AddressID
 //                   enclosing_symbol scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#
 //                   relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                   relationship scip-odata odata API_PARTNER . Addresses#AddressID. reference
 //                                             ^^^ reference scip-cap npm @sap/cds . cds/
 //                                                 ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                                                         ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#AddressID.
@@ -83,6 +92,7 @@
 //              display_name City
 //              enclosing_symbol scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#
 //              relationship scip-cap npm @sap/cds . cds/String# type_definition
+//              relationship scip-odata odata API_PARTNER . Addresses#City. reference
 //                           ^^^ reference scip-cap npm @sap/cds . cds/
 //                               ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                                       ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#City.

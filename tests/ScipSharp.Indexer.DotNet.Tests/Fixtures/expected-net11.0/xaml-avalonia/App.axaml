@@ -1,0 +1,39 @@
+  <Application xmlns="https://github.com/avaloniaui"
+// ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               x:Class="AvaloniaApp.App"
+//             ^^^^^^^ definition scip-dotnet nuget . . AvaloniaApp/App#InitializeComponent().
+//                     documentation ```cs\nprivate void App.InitializeComponent()\n```
+//                                  ^^^ definition scip-dotnet nuget . . AvaloniaApp/App#
+//                                      documentation ```cs\nclass App\n```
+               RequestedThemeVariant="Default">
+//             ^^^^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#RequestedThemeVariant.
+      <Application.Resources>
+//     ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#
+//                 ^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#Resources.
+          <ResourceDictionary>
+//         ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/ResourceDictionary#
+              <ResourceDictionary.MergedDictionaries>
+//             ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/ResourceDictionary#
+//                                ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/ResourceDictionary#MergedDictionaries.
+                  <ResourceInclude Source="avares://AvaloniaApp/Styles/Brushes.axaml"/>
+//                 ^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Markup.Xaml . Styling/ResourceInclude#
+//                                 ^^^^^^ reference scip-dotnet nuget Avalonia.Markup.Xaml . Styling/ResourceInclude#Source.
+              </ResourceDictionary.MergedDictionaries>
+//              ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/ResourceDictionary#
+//                                 ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/ResourceDictionary#MergedDictionaries.
+          </ResourceDictionary>
+//          ^^^^^^^^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Base . Controls/ResourceDictionary#
+      </Application.Resources>
+//      ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#
+//                  ^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#Resources.
+      <Application.Styles>
+//     ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#
+//                 ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#Styles.
+          <FluentTheme />
+//         ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Themes.Fluent . Fluent/FluentTheme#
+      </Application.Styles>
+//      ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#
+//                  ^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#Styles.
+  </Application>
+//  ^^^^^^^^^^^ reference scip-dotnet nuget Avalonia.Controls . Controls/Application#

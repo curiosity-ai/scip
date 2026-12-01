@@ -34,7 +34,7 @@ public class Types
                         {
                             input.Issues.Add(SyntaxInput.SyntaxIssue(input, found.GetToken(), "Structure field name longer than 30 characters"));
                         }
-                        components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType() });
+                        components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType(), Declaration = found });
                     }
                 }
                 else if (ctyp is global::ScipSharp.Indexer.Abap.Statements.Statements.IncludeType)
@@ -59,7 +59,7 @@ public class Types
                     {
                         input.Issues.Add(SyntaxInput.SyntaxIssue(input, found.GetToken(), "Structure field name longer than 30 characters"));
                     }
-                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType() });
+                    components.Add(new IStructureComponent { Name = found.GetName(), Type = found.GetType(), Declaration = found });
                 }
             }
         }
@@ -79,6 +79,6 @@ public class Types
             qualifiedName = input.Scope.GetName() + "=>" + qualifiedName;
         }
 
-        return new TypedIdentifier(name, input.Filename, new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components, qualifiedName));
+        return IStructureComponent.Adopt(new TypedIdentifier(name, input.Filename, new global::ScipSharp.Indexer.Abap.Types.Basic.StructureType(components, qualifiedName)), components);
     }
 }

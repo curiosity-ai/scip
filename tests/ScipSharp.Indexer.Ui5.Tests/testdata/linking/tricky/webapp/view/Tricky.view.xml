@@ -1,0 +1,10 @@
+<mvc:View controllerName="my.app.controller.Tricky" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc">
+	<Page title="{ path: 'x', formatter: '.formatter.label' }">
+		<Button press=".onSave"/>
+		<Button press=".onCancel"/>
+		<Button press=".onDelete"/>
+		<Button press=".onShorthand"/>
+		<Button press=".onQuoted"/>
+		<Button press="onInit"/>
+	</Page>
+</mvc:View>

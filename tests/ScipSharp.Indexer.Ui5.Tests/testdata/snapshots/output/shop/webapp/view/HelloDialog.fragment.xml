@@ -32,7 +32,7 @@
 //                  ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
 //                       ^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#close.
 //                               ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#press.
-//                                       ^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onCloseDialog().
+//                                       ^^^^^^^^^^^^^ reference scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductList.controller.js`/onCloseDialog0:
     </beginButton>
    </Dialog>
   </core:FragmentDefinition>

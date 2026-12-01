@@ -41,6 +41,7 @@
 *                                          > METHODS accept IMPORTING iv_travel_id TYPE zi_rap_travel-travelid.
 *                                          > ```
 *                                               ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+*                                                             ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
      METHODS list RETURNING VALUE(rt_travels) TYPE tt_travels.
 *            ^^^^ definition scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#LIST().
 *                 kind Method
@@ -77,9 +78,10 @@
 *             ^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
          EXECUTE acceptTravel FROM VALUE #( ( TravelID = iv_travel_id ) )
 *                ^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#ACCEPTTRAVEL().
+*                                             ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
 *                                                        ^^^^^^^^^^^^ reference scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#ACCEPT().(IV_TRAVEL_ID)
        FAILED DATA(failed)
-*                  ^^^^^^ definition local 10
+*                  ^^^^^^ definition local 16
 *                         kind Variable
 *                         display_name failed
 *                         documentation
@@ -87,16 +89,35 @@
 *                         > MODIFY ENTITIES OF zi_rap_travel ENTITY Travel EXECUTE acceptTravel FROM VALUE #( ( TravelID = iv_travel_id ) ) FAILED DATA(failed) REPORTED DATA(reported).
 *                         > ```
        REPORTED DATA(reported).
-*                    ^^^^^^^^ definition local 11
+*                    ^^^^^^^^ definition local 17
 *                             kind Variable
 *                             display_name reported
 *                             documentation
 *                             > ```abap
 *                             > MODIFY ENTITIES OF zi_rap_travel ENTITY Travel EXECUTE acceptTravel FROM VALUE #( ( TravelID = iv_travel_id ) ) FAILED DATA(failed) REPORTED DATA(reported).
 *                             > ```
+     IF failed-travel IS NOT INITIAL.
+*       ^^^^^^ reference local 16
+*              ^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+       DATA ls_read TYPE STRUCTURE FOR READ RESULT zi_rap_travel.
+*           ^^^^^^^ definition local 18
+*                   kind Variable
+*                   display_name ls_read
+*                   documentation
+*                   > ```abap
+*                   > DATA ls_read TYPE STRUCTURE FOR READ RESULT zi_rap_travel.
+*                   > ```
+*                                                  ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+       ls_read-%data-Description = failed-travel[ 1 ]-%tky-TravelID.
+*      ^^^^^^^ reference local 18
+*                    ^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#DESCRIPTION.
+*                                  ^^^^^^ reference local 16
+*                                         ^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
+*                                                          ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#TRAVELID.
+     ENDIF.
      COMMIT ENTITIES RESPONSE OF zi_rap_travel FAILED DATA(commit_failed).
 *                                ^^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#
-*                                                          ^^^^^^^^^^^^^ definition local 12
+*                                                          ^^^^^^^^^^^^^ definition local 19
 *                                                                        kind Variable
 *                                                                        display_name commit_failed
 *                                                                        documentation
@@ -116,7 +137,7 @@
 *              > METHODS list RETURNING VALUE(rt_travels) TYPE tt_travels.
 *              > ```
      DATA lt_agencies TYPE STANDARD TABLE OF zirapagencyv WITH DEFAULT KEY.
-*         ^^^^^^^^^^^ definition local 13
+*         ^^^^^^^^^^^ definition local 20
 *                     kind Variable
 *                     display_name lt_agencies
 *                     documentation
@@ -136,7 +157,7 @@
      SELECT t~travel_id FROM zrap_atravel AS t INTO TABLE @DATA(lt_ids).
 *             ^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#TRAVEL_ID.
 *                            ^^^^^^^^^^^^ reference scip-abap abap rap . ZRAP_ATRAVEL#
-*                                                               ^^^^^^ definition local 14
+*                                                               ^^^^^^ definition local 21
 *                                                                      kind Variable
 *                                                                      display_name lt_ids
 *                                                                      documentation
@@ -145,10 +166,10 @@
 *                                                                      > ```
      SELECT * FROM zirapagencyv INTO TABLE @lt_agencies.
 *                  ^^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_AGENCY#
-*                                           ^^^^^^^^^^^ reference local 13
+*                                           ^^^^^^^^^^^ reference local 20
      LOOP AT rt_travels INTO DATA(ls_travel).
 *            ^^^^^^^^^^ reference scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#LIST().(RT_TRAVELS)
-*                                 ^^^^^^^^^ definition local 15
+*                                 ^^^^^^^^^ definition local 22
 *                                           kind Variable
 *                                           display_name ls_travel
 *                                           documentation
@@ -156,8 +177,10 @@
 *                                           > LOOP AT rt_travels INTO DATA(ls_travel).
 *                                           > ```
        ls_travel-description = ls_travel-agencyid.
-*      ^^^^^^^^^ reference local 15
-*                              ^^^^^^^^^ reference local 15
+*      ^^^^^^^^^ reference local 22
+*                ^^^^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#DESCRIPTION.
+*                              ^^^^^^^^^ reference local 22
+*                                        ^^^^^^^^ reference scip-abap abap rap . ZI_RAP_TRAVEL#AGENCYID.
      ENDLOOP.
    ENDMETHOD.
 *           ⌃ enclosing_range_end scip-abap abap rap . ZCL_RAP_TRAVEL_CONSUMER#LIST().

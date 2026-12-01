@@ -8,7 +8,7 @@ namespace ScipSharp.Indexer.Cap.Semantics;
 /// Pass 2: walks the syntax tree of one model file and emits definition and reference occurrences (plus symbol
 /// information for what the file defines) into a SCIP document.
 /// </summary>
-internal sealed class Emitter
+internal sealed partial class Emitter
 {
     private const int MaxDepth = 400;
 
@@ -18,6 +18,7 @@ internal sealed class Emitter
     private readonly ModelFile _file;
     private readonly DocumentBuilder _doc;
     private readonly SymbolRegistry _registry;
+    private readonly AppliedAnnotations _applied;
     private int _depth;
 
     /// <summary>The element whose default/value is being emitted (for <c>#enum</c> symbols).</summary>
@@ -26,8 +27,9 @@ internal sealed class Emitter
     /// <summary>The member the last path of the current expression sequence resolved to (for <c>x = #enum</c>).</summary>
     private Member? _lastPath;
 
-    private Emitter(CapModel model, I18nCatalog i18n, SymbolInfos infos, ModelFile file, DocumentBuilder doc, SymbolRegistry registry)
+    private Emitter(CapModel model, I18nCatalog i18n, SymbolInfos infos, ModelFile file, DocumentBuilder doc, SymbolRegistry registry, AppliedAnnotations applied)
     {
+        _applied = applied;
         _registry = registry;
         _model = model;
         _i18n = i18n;
@@ -36,12 +38,23 @@ internal sealed class Emitter
         _doc = doc;
     }
 
-    public static Document Emit(CapModel model, I18nCatalog i18n, SymbolInfos infos, SymbolRegistry registry, ModelFile file)
+    public static Document Emit(CapModel model, I18nCatalog i18n, SymbolInfos infos, SymbolRegistry registry, AppliedAnnotations applied, ModelFile file)
     {
         var doc = new DocumentBuilder(file.RelativePath, file.IsCsn ? "JSON" : "CDS", file.Source, registry);
-        var emitter = new Emitter(model, i18n, infos, file, doc, registry);
+        var emitter = new Emitter(model, i18n, infos, file, doc, registry, applied);
         emitter.EmitStatements(file.Syntax.Statements, null);
         return doc.Build();
+    }
+
+    /// <summary>
+    /// A first walk over a file that only records which vocabulary annotations are applied to which definitions and
+    /// elements (so that annotation paths such as <c>'@UI.FieldGroup#Details'</c> can find their target in any file).
+    /// </summary>
+    public static void CollectAnnotations(CapModel model, I18nCatalog i18n, SymbolInfos infos, AppliedAnnotations applied, ModelFile file)
+    {
+        var registry = new SymbolRegistry();
+        var doc = new DocumentBuilder(file.RelativePath, "", file.Source, registry) { Discard = true };
+        new Emitter(model, i18n, infos, file, doc, registry, applied).EmitStatements(file.Syntax.Statements, null);
     }
 
     private bool Enter()
@@ -90,7 +103,7 @@ internal sealed class Emitter
 
     private void Unresolved(TextSpan span, string name)
     {
-        if (_registry.Unresolved.Count < 100_000)
+        if (!_doc.Discard && _registry.Unresolved.Count < 100_000)
         {
             _registry.Unresolved.Add($"{_file.RelativePath}:{_file.Source.Position(span.Start).Line + 1}: {name}");
         }
@@ -225,7 +238,7 @@ internal sealed class Emitter
 
         var primary = def.Syntax == d;
         var self = CapModel.ElementScope(def);
-        EmitAnnotations(d.Annotations, self, scope);
+        EmitAnnotations(d.Annotations, self, scope, def);
         foreach (var p in d.Parameters)
         {
             if (primary && _model.MemberByDecl.TryGetValue(p, out var pm))
@@ -272,7 +285,7 @@ internal sealed class Emitter
 
         if (d.Action is { } action)
         {
-            EmitAnnotations(action.Annotations, self, scope);
+            EmitAnnotations(action.Annotations, self, scope, def);
             foreach (var p in action.Parameters)
             {
                 if (_model.MemberByDecl.TryGetValue(p, out var pm))
@@ -339,7 +352,7 @@ internal sealed class Emitter
             AddGeneratedInfo(generated);
         }
 
-        EmitAnnotations(e.Annotations, exprScope, scope);
+        EmitAnnotations(e.Annotations, exprScope, scope, m);
         if (e.Type is { } type)
         {
             EmitType(type, scope, exprScope, m, m.Owner);
@@ -374,7 +387,7 @@ internal sealed class Emitter
             Define(v.Name.Span, m.Symbol, m, v.Span);
         }
 
-        EmitAnnotations(v.Annotations, exprScope, scope);
+        EmitAnnotations(v.Annotations, exprScope, scope, _model.EnumByDecl.GetValueOrDefault(v));
         if (v.Value is { } value)
         {
             EmitExpr(value, exprScope, scope);
@@ -448,7 +461,7 @@ internal sealed class Emitter
     private void EmitAction(Member action, ActionDecl a, Scope scope, ExprScope self)
     {
         Define(a.Name.Span, action.Symbol, action, a.Span);
-        EmitAnnotations(a.Annotations, self, scope);
+        EmitAnnotations(a.Annotations, self, scope, action);
         foreach (var p in a.Parameters)
         {
             if (_model.MemberByDecl.TryGetValue(p, out var pm))
@@ -486,7 +499,7 @@ internal sealed class Emitter
         var container = Container(target, _model);
         var def = target as Def ?? (target as Member)?.Owner;
         var self = container is null ? new ExprScope(null) : CapModel.ElementScope(container);
-        EmitAnnotations(x.Annotations, self, scope);
+        EmitAnnotations(x.Annotations, self, scope, target);
         foreach (var include in x.Includes)
         {
             EmitName(include, scope);
@@ -540,7 +553,9 @@ internal sealed class Emitter
             _ => null,
         };
         var self = siblings is null ? new ExprScope(null) : CapModel.ElementScope(siblings);
-        EmitAnnotations(a.Annotations, self, scope);
+        // `annotate S.Books.texts with @…` names the entity an association leads to, not the association element.
+        var owner = target is Member { Kind: MemberKind.Element } tm && a.Target.ElementPath.Count == 0 && _model.NavigateTarget(tm) is Def targetDef ? targetDef : target;
+        EmitAnnotations(a.Annotations, self, scope, owner);
         if (Container(target, _model) is { } container)
         {
             EmitAnnotatedElements(a.Elements, container, CapModel.ElementScope(container), scope);
@@ -549,7 +564,7 @@ internal sealed class Emitter
         {
             foreach (var e in a.Elements)
             {
-                EmitAnnotations(e.Annotations, self, scope);
+                EmitAnnotations(e.Annotations, self, scope, null);
             }
         }
 
@@ -561,7 +576,7 @@ internal sealed class Emitter
                 Reference(action.Name.Span, am.Symbol, am);
             }
 
-            EmitAnnotations(action.Annotations, self, scope);
+            EmitAnnotations(action.Annotations, self, scope, am);
             foreach (var p in action.Parameters)
             {
                 var pm = am?.Children.FirstOrDefault(c => c.Name == p.Name.Text);
@@ -570,7 +585,7 @@ internal sealed class Emitter
                     Reference(p.Name.Span, pm.Symbol, pm);
                 }
 
-                EmitAnnotations(p.Annotations, self, scope);
+                EmitAnnotations(p.Annotations, self, scope, pm);
             }
         }
 
@@ -582,7 +597,7 @@ internal sealed class Emitter
                 Reference(p.Name.Span, pm.Symbol, pm);
             }
 
-            EmitAnnotations(p.Annotations, self, scope);
+            EmitAnnotations(p.Annotations, self, scope, pm);
         }
 
         Leave();
@@ -604,7 +619,7 @@ internal sealed class Emitter
             {
                 Unresolved(e.Name.Span, e.Name.Text);
             }
-            EmitAnnotations(e.Annotations, self, scope);
+            EmitAnnotations(e.Annotations, self, scope, m);
             if (e.Elements.Count > 0 && m is not null && Container(m, _model) is { } nested)
             {
                 // Paths in annotations of sub-elements are relative to the structure, then to the outer scope.
@@ -620,54 +635,6 @@ internal sealed class Emitter
     // ---------------------------------------------------------------------------------------------------------
     // Annotations
     // ---------------------------------------------------------------------------------------------------------
-
-    private void EmitAnnotations(List<Annotation> annotations, ExprScope self, Scope scope)
-    {
-        foreach (var a in annotations)
-        {
-            if (a.Value is { } v)
-            {
-                EmitAnnotationValue(v, self, scope);
-            }
-        }
-    }
-
-    private void EmitAnnotationValue(AnnotationValue value, ExprScope self, Scope scope)
-    {
-        if (!Enter())
-        {
-            return;
-        }
-
-        switch (value)
-        {
-            case LiteralValue { IsString: true } s:
-                EmitI18nReferences(s.Span);
-                break;
-            case ExpressionValue e:
-                EmitExpr(e.Expression, self, scope);
-                break;
-            case ArrayValue arr:
-                foreach (var item in arr.Items)
-                {
-                    EmitAnnotationValue(item, self, scope);
-                }
-
-                break;
-            case RecordValue rec:
-                foreach (var (_, v) in rec.Entries)
-                {
-                    if (v is not null)
-                    {
-                        EmitAnnotationValue(v, self, scope);
-                    }
-                }
-
-                break;
-        }
-
-        Leave();
-    }
 
     private void EmitI18nReferences(TextSpan span)
     {
@@ -793,7 +760,7 @@ internal sealed class Emitter
                 continue;
             }
 
-            EmitAnnotations(c.Annotations, self, scope);
+            EmitAnnotations(c.Annotations, self, scope, _model.ColumnMembers.GetValueOrDefault(c));
             object? origin = null;
             var declaresElement = c.Type is not null && c.Alias is null && c.Path is { Steps.Count: 1 };
             if (c.Expression is PathExpr { IsFunctionCall: false } path)
