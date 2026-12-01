@@ -7,6 +7,8 @@
     <PackageReference Include="TUnit" />
     <ProjectReference Include="..\..\src\ScipSharp\ScipSharp.csproj" />
     <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.Cap\ScipSharp.Indexer.Cap.csproj" />
+    <!-- Cross-check that CAP and UI5 indexes share the scip-odata symbols (VocabularyTests). -->
+    <ProjectReference Include="..\..\src\Indexers\ScipSharp.Indexer.Ui5\ScipSharp.Indexer.Ui5.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="testdata\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="testdata" />

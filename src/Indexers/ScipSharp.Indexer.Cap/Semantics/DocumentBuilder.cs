@@ -35,10 +35,13 @@ internal sealed class DocumentBuilder(string relativePath, string language, Sour
 
     public SourceText Source { get; } = source;
 
+    /// <summary>Drop everything (a walk that only collects facts, see <see cref="Emitter.CollectAnnotations"/>).</summary>
+    public bool Discard { get; init; }
+
     /// <summary>Adds symbol information unless some document already has it.</summary>
     public void AddInfo(string symbol, Func<SymbolInformation> create)
     {
-        if (registry.Claimed.Add(symbol))
+        if (!Discard && registry.Claimed.Add(symbol))
         {
             _infos.Add(create());
         }
@@ -46,7 +49,7 @@ internal sealed class DocumentBuilder(string relativePath, string language, Sour
 
     public void Add(TextSpan span, string symbol, SymbolRole role, object? target, TextSpan? enclosing = null)
     {
-        if (span.IsNone || span.End < span.Start || span.End > Source.Text.Length || symbol.Length == 0 || !_seen.Add((span.Start, span.End, symbol, (int)role)))
+        if (Discard || span.IsNone || span.End < span.Start || span.End > Source.Text.Length || symbol.Length == 0 || !_seen.Add((span.Start, span.End, symbol, (int)role)))
         {
             return;
         }

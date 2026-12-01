@@ -28,6 +28,8 @@
 //                > entity Travel as projection on my.Travel
 //                enclosing_symbol scip-cap npm @capire/sflight 1.0.0 TravelService/
 //                relationship scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel# reference
+//                relationship scip-odata odata TravelService . EntityContainer#Travel. reference
+//                relationship scip-odata odata TravelService . Travel# reference
 //                                 ^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/
 //                                    ^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //    ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#createTravelByTemplate().
@@ -38,6 +40,7 @@
 //                                  signature_documentation
 //                                  > action createTravelByTemplate() returns Travel
 //                                  enclosing_symbol scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#
+//                                  relationship scip-odata odata TravelService . createTravelByTemplate(). reference
 //                                            ^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#
 //                                                 ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#createTravelByTemplate().
 //    ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#rejectTravel().
@@ -48,6 +51,7 @@
 //                        signature_documentation
 //                        > action rejectTravel()
 //                        enclosing_symbol scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#
+//                        relationship scip-odata odata TravelService . rejectTravel(). reference
 //                        ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#rejectTravel().
 //    ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#acceptTravel().
       action acceptTravel();
@@ -57,6 +61,7 @@
 //                        signature_documentation
 //                        > action acceptTravel()
 //                        enclosing_symbol scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#
+//                        relationship scip-odata odata TravelService . acceptTravel(). reference
 //                        ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#acceptTravel().
 //    ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#deductDiscount().
 //                           ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#deductDiscount().(percent)
@@ -67,6 +72,7 @@
 //                          signature_documentation
 //                          > action deductDiscount( percent: Percentage not null ) returns Travel
 //                          enclosing_symbol scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#
+//                          relationship scip-odata odata TravelService . deductDiscount(). reference
 //                           ^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 TravelService/Travel#deductDiscount().(percent)
 //                                   kind Parameter
 //                                   display_name percent
@@ -93,5 +99,7 @@
 //                > type Percentage : Integer @assert.range: [1,100]
 //                relationship scip-cap npm @sap/cds . cds/Integer# type_definition
 //                  ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
+//                           ^^^^^^^^^^^^ reference scip-odata odata Org.OData.Validation.V1 . Minimum.
+//                           ^^^^^^^^^^^^ reference scip-odata odata Org.OData.Validation.V1 . Maximum.
 //                                                ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 Percentage#
   

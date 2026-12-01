@@ -718,7 +718,7 @@ internal sealed partial class CapModel
         return Redirect(service, t) ?? t;
     }
 
-    private static Def? ServiceOf(object? container)
+    public static Def? ServiceOf(object? container)
     {
         var d = container switch
         {
@@ -744,6 +744,7 @@ internal sealed partial class CapModel
         if (!_redirects.TryGetValue(service, out var map))
         {
             map = [];
+            var preferred = new HashSet<Def>();
             foreach (var d in ChildrenOf(service).Where(d => d.Kind == DefinitionKind.Entity))
             {
                 var source = d.ExposedFrom ?? (d.Query is SelectQuery { Sources.Count: 1 } q && q.Sources[0].Entity is { ElementPath.Count: 0 } name ? ResolveDefOnly(name, d.Scope) : null);
@@ -752,8 +753,23 @@ internal sealed partial class CapModel
                     continue;
                 }
 
-                // Several projections of the same entity: ambiguous, no redirection.
-                map[source] = map.ContainsKey(source) ? null : d;
+                // Several projections of the same entity: ambiguous, no redirection, unless one of them is annotated
+                // `@cds.redirection.target` (`@cds.redirection.target: false` excludes a projection).
+                var preference = RedirectionTarget(d);
+                if (preference == false)
+                {
+                    continue;
+                }
+
+                if (preference == true)
+                {
+                    map[source] = d;
+                    preferred.Add(source);
+                }
+                else if (!preferred.Contains(source))
+                {
+                    map[source] = map.ContainsKey(source) ? null : d;
+                }
             }
 
             _redirects[service] = map;

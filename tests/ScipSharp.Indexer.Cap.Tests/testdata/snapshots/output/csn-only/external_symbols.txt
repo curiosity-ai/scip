@@ -4,3 +4,10 @@ scip-cap npm @sap/cds . cds/Integer#
 scip-cap npm @sap/cds . cds/String#
 scip-cap npm @sap/cds . cds/Timestamp#
 scip-cap npm @sap/cds . cds/UUID#
+scip-odata odata ShopService . EntityContainer#Products.
+scip-odata odata ShopService . Products#
+scip-odata odata ShopService . Products#`@com.sap.vocabularies.UI.v1.LineItem`.
+scip-odata odata ShopService . Products#categoryCode.
+scip-odata odata com.sap.vocabularies.Common.v1 . Label.
+scip-odata odata com.sap.vocabularies.UI.v1 . DataField#Value.
+scip-odata odata com.sap.vocabularies.UI.v1 . LineItem.

@@ -14,6 +14,9 @@
   // ensure all masterdata entities are available to clients
 //⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/MasterData#
   @cds.autoexpose @readonly
+//                 ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . InsertRestrictions.
+//                 ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . UpdateRestrictions.
+//                 ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . DeleteRestrictions.
   aspect MasterData {}
 //       ^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/MasterData#
 //                  kind Mixin
@@ -66,6 +69,7 @@
 //                  ^^^^^^^^ reference scip-cap npm @sap/cds . Currency#
 //                         ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#CurrencyCode.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#AirlinePicURL.
+//                                     ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#AirlinePicURL.`@com.sap.vocabularies.UI.v1.IsImageURL`.
     AirlinePicURL : String      @UI : {IsImageURL : true};
 //  ^^^^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#AirlinePicURL.
 //                kind Field
@@ -75,6 +79,15 @@
 //                enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#
 //                relationship scip-cap npm @sap/cds . cds/String# type_definition
 //                  ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                     ^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . IsImageURL.
+//                                     ^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#AirlinePicURL.`@com.sap.vocabularies.UI.v1.IsImageURL`.
+//                                                kind Property
+//                                                display_name @IsImageURL
+//                                                enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#AirlinePicURL.
+//                                                documentation
+//                                                > Annotation `@com.sap.vocabularies.UI.v1.IsImageURL`
+//                                                relationship scip-odata odata com.sap.vocabularies.UI.v1 . IsImageURL. reference
+//                                                     ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#AirlinePicURL.`@com.sap.vocabularies.UI.v1.IsImageURL`.
 //                                                      ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#AirlinePicURL.
   
   };

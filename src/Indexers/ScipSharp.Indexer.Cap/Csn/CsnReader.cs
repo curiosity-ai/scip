@@ -560,7 +560,7 @@ internal static class CsnReader
                 return new EnumSymbolValue(symbol.Value, Span(o));
             case JsonObject o:
                 var entries = o.Properties
-                    .Select(p => (new List<NamePart> { new(p.Key.TrimStart('@'), new TextSpan(p.KeyStart, p.KeyEnd)) }, (AnnotationValue?)ReadAnnotationValue(p.Value, depth + 1)))
+                    .Select(p => (p.Key.Split('.').Select(s => new NamePart(s, new TextSpan(p.KeyStart, p.KeyEnd))).ToList(), (AnnotationValue?)ReadAnnotationValue(p.Value, depth + 1)))
                     .ToList();
                 return new RecordValue(entries, Span(o));
             default:

@@ -34,6 +34,7 @@
 //              relationship scip-cap npm @sap/cds . cds/String# type_definition
 //                           ^^^ reference scip-cap npm @sap/cds . cds/
 //                               ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                                       ^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Label.
 //                                                                                ⌃ enclosing_range_end scip-cap npm csn-only . shop/Products#name.
 //        ⌄ enclosing_range_start scip-cap npm csn-only . shop/Products#category.
           "category": { "type": "cds.Association", "target": "shop.Categories", "keys": [{ "ref": ["code"] }] },
@@ -163,6 +164,8 @@
 //                          kind Class
 //                          display_name Products
 //                          relationship scip-cap npm csn-only . shop/Products# reference
+//                          relationship scip-odata odata ShopService . EntityContainer#Products. reference
+//                          relationship scip-odata odata ShopService . Products# reference
         "kind": "entity",
         "projection": {
           "from": { "ref": ["shop.Products"] },
@@ -177,20 +180,43 @@
 //                                                                            display_name categoryCode
 //                                                                            enclosing_symbol scip-cap npm csn-only . ShopService/Products#
 //                                                                            relationship scip-cap npm csn-only . shop/Categories#code. reference
+//                                                                            relationship scip-odata odata ShopService . Products#categoryCode. reference
 //                                                                             ⌃ enclosing_range_end scip-cap npm csn-only . ShopService/Products#categoryCode.
           "excluding": ["createdAt"]
 //                       ^^^^^^^^^ reference scip-cap npm csn-only . shop/Tracked#createdAt.
         },
+//      ⌄ enclosing_range_start scip-cap npm csn-only . ShopService/Products#`@com.sap.vocabularies.UI.v1.LineItem`.
         "@UI.LineItem": [{ "Value": { "=": "name" } }]
+//      ^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . LineItem.
+//      ^^^^^^^^^^^^^^ definition scip-cap npm csn-only . ShopService/Products#`@com.sap.vocabularies.UI.v1.LineItem`.
+//                     kind Property
+//                     display_name @LineItem
+//                     enclosing_symbol scip-cap npm csn-only . ShopService/Products#
+//                     documentation
+//                     > Annotation `@com.sap.vocabularies.UI.v1.LineItem`
+//                     relationship scip-odata odata ShopService . Products#`@com.sap.vocabularies.UI.v1.LineItem`. reference
+//                     relationship scip-odata odata com.sap.vocabularies.UI.v1 . LineItem. reference
+//                         ^^^^^^^ reference scip-odata odata com.sap.vocabularies.UI.v1 . DataField#Value.
 //                                          ^^^^ reference scip-cap npm csn-only . shop/Products#name.
+//                                                   ⌃ enclosing_range_end scip-cap npm csn-only . ShopService/Products#`@com.sap.vocabularies.UI.v1.LineItem`.
       }
 //    ⌃ enclosing_range_end scip-cap npm csn-only . ShopService/Products#
     },
     "extensions": [
+//                                                           ⌄ enclosing_range_start scip-cap npm csn-only . shop/Products#name.`@com.sap.vocabularies.Common.v1.Label`.
       { "annotate": "shop.Products", "elements": { "name": { "@Common.Label": "Name" } } }
 //                   ^^^^ reference scip-cap npm csn-only . shop/
 //                        ^^^^^^^^ reference scip-cap npm csn-only . shop/Products#
 //                                                  ^^^^ reference scip-cap npm csn-only . shop/Products#name.
+//                                                           ^^^^^^^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Label.
+//                                                           ^^^^^^^^^^^^^^^ definition scip-cap npm csn-only . shop/Products#name.`@com.sap.vocabularies.Common.v1.Label`.
+//                                                                           kind Property
+//                                                                           display_name @Label
+//                                                                           enclosing_symbol scip-cap npm csn-only . shop/Products#name.
+//                                                                           documentation
+//                                                                           > Annotation `@com.sap.vocabularies.Common.v1.Label`
+//                                                                           relationship scip-odata odata com.sap.vocabularies.Common.v1 . Label. reference
+//                                                                                 ⌃ enclosing_range_end scip-cap npm csn-only . shop/Products#name.`@com.sap.vocabularies.Common.v1.Label`.
     ]
   }
   

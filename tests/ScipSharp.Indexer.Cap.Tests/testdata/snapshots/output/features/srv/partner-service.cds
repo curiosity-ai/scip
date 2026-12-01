@@ -20,6 +20,8 @@
 //                  > entity Partners as projection on external.Partners { key PartnerID as ID, Name, to_Address.City as city }
 //                  enclosing_symbol scip-cap npm @test/features 1.2.3 PartnerService/
 //                  relationship scip-cap npm @test/features 1.2.3 API_PARTNER/Partners# reference
+//                  relationship scip-odata odata PartnerService . EntityContainer#Partners. reference
+//                  relationship scip-odata odata PartnerService . Partners# reference
 //                                   ^^^^^^^^ reference scip-cap npm @test/features 1.2.3 API_PARTNER/
 //                                            ^^^^^^^^ reference scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#
 //    ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 PartnerService/Partners#ID.
@@ -32,6 +34,7 @@
 //                        > key PartnerID as ID
 //                        enclosing_symbol scip-cap npm @test/features 1.2.3 PartnerService/Partners#
 //                        relationship scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#PartnerID. reference
+//                        relationship scip-odata odata PartnerService . Partners#ID. reference
 //                      ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 PartnerService/Partners#ID.
       Name,
 //    ^^^^ reference scip-cap npm @test/features 1.2.3 API_PARTNER/Partners#Name.
@@ -46,6 +49,7 @@
 //                            > to_Address.City as city
 //                            enclosing_symbol scip-cap npm @test/features 1.2.3 PartnerService/Partners#
 //                            relationship scip-cap npm @test/features 1.2.3 API_PARTNER/Addresses#City. reference
+//                            relationship scip-odata odata PartnerService . Partners#city. reference
 //                          ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 PartnerService/Partners#city.
     };
 //   ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 PartnerService/Partners#
@@ -62,6 +66,8 @@
 //               documentation
 //               > Ratings come from a package that is not installed.
 //               relationship scip-cap npm @ext/ratings . Ratings# reference
+//               relationship scip-odata odata PartnerService . EntityContainer#Rated. reference
+//               relationship scip-odata odata PartnerService . Rated# reference
 //                                ^^^^^^^ reference scip-cap npm @ext/ratings . Ratings#
       key ID,
 //        ^^ reference scip-cap npm @ext/ratings . Ratings#ID.

@@ -21,6 +21,7 @@
   /** A book in the library. */
 //⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 test/library/Books#
   @title: '{i18n>Book}'
+// ^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Label.
 //               ^^^^ reference scip-cap npm @test/features 1.2.3 i18n:Book.
   entity Books : cuid, managed {
 //       ^^^^^ definition scip-cap npm @test/features 1.2.3 test/library/Books#
@@ -47,6 +48,7 @@
 //        enclosing_symbol scip-cap npm @test/features 1.2.3 test/library/Books#
 //        relationship scip-cap npm @sap/cds . cds/String# type_definition
 //                       ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                    ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                            ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 test/library/Books#title.
 //  ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 test/library/Books#descr.
     descr    : localized String(1111);
@@ -507,6 +509,7 @@
 //       ^^^^^^^ reference scip-cap npm @test/features 1.2.3 test/library/Authors#
 //  ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 test/library/Authors#nickname.
     @title: '{i18n>Nickname}'
+//   ^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Label.
 //                 ^^^^^^^^ reference scip-cap npm @test/features 1.2.3 i18n:Nickname.
     nickname : String;
 //  ^^^^^^^^ definition scip-cap npm @test/features 1.2.3 test/library/Authors#nickname.

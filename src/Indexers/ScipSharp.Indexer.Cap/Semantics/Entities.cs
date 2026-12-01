@@ -107,6 +107,9 @@ internal sealed class Member(string name, MemberKind kind, Def owner, Member? pa
 
     public bool IsPhantom { get; init; }
 
+    /// <summary>Documentation of a generated element (<c>ID_texts</c>, draft elements).</summary>
+    public string? GeneratedDoc { get; init; }
+
     /// <summary>For generated associations (<c>texts</c>, <c>localized</c>, <c>up_</c>): the target.</summary>
     public Def? GeneratedTarget { get; init; }
 

@@ -64,12 +64,26 @@ public sealed class CapProjectIndexer(string root, CapIndexerOptions options, Ac
         var i18n = new I18nCatalog(options.IndexI18n ? loader.I18nFiles : [], File.Exists(fullRoot) ? BaseDirectory : fullRoot, loader.Packages, warn);
         var registry = new SymbolRegistry();
         var infos = new SymbolInfos(model, i18n, registry);
-        foreach (var file in loader.Files.Where(f => f.IsDocument).OrderBy(f => f.RelativePath, StringComparer.Ordinal))
+        var applied = new AppliedAnnotations();
+        var documents = loader.Files.Where(f => f.IsDocument).OrderBy(f => f.RelativePath, StringComparer.Ordinal).ToList();
+        foreach (var file in documents)
+        {
+            try
+            {
+                Emitter.CollectAnnotations(model, i18n, infos, applied, file);
+            }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException or IndexOutOfRangeException or NullReferenceException or KeyNotFoundException)
+            {
+                // Reported by the emission below.
+            }
+        }
+
+        foreach (var file in documents)
         {
             Document doc;
             try
             {
-                doc = Emitter.Emit(model, i18n, infos, registry, file);
+                doc = Emitter.Emit(model, i18n, infos, registry, applied, file);
             }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException or IndexOutOfRangeException or NullReferenceException or KeyNotFoundException)
             {

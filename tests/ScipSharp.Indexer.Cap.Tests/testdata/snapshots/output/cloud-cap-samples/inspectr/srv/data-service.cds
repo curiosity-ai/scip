@@ -25,6 +25,8 @@
 //                  enclosing_symbol scip-cap npm @capire/data-viewer 0.1.0 DataService/
 //                  documentation
 //                  > Metadata like name and columns/elements
+//                  relationship scip-odata odata DataService . Entities# reference
+//                  relationship scip-odata odata DataService . EntityContainer#Entities. reference
 //    ⌄ enclosing_range_start scip-cap npm @capire/data-viewer 0.1.0 DataService/Entities#name.
       key name : String;
 //        ^^^^ definition scip-cap npm @capire/data-viewer 0.1.0 DataService/Entities#name.
@@ -34,6 +36,7 @@
 //             > name : String
 //             enclosing_symbol scip-cap npm @capire/data-viewer 0.1.0 DataService/Entities#
 //             relationship scip-cap npm @sap/cds . cds/String# type_definition
+//             relationship scip-odata odata DataService . Entities#name. reference
 //               ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                    ⌃ enclosing_range_end scip-cap npm @capire/data-viewer 0.1.0 DataService/Entities#name.
 //    ⌄ enclosing_range_start scip-cap npm @capire/data-viewer 0.1.0 DataService/Entities#columns.
@@ -44,6 +47,7 @@
 //            signature_documentation
 //            > columns: Composition of many { name : String; type : String; isKey: Boolean; }
 //            enclosing_symbol scip-cap npm @capire/data-viewer 0.1.0 DataService/Entities#
+//            relationship scip-odata odata DataService . Entities#columns. reference
 //      ⌄ enclosing_range_start scip-cap npm @capire/data-viewer 0.1.0 DataService/Entities#columns.name.
         name :  String;
 //      ^^^^ definition scip-cap npm @capire/data-viewer 0.1.0 DataService/Entities#columns.name.
@@ -95,6 +99,8 @@
 //              enclosing_symbol scip-cap npm @capire/data-viewer 0.1.0 DataService/
 //              documentation
 //              > The actual data, organized by column name
+//              relationship scip-odata odata DataService . Data# reference
+//              relationship scip-odata odata DataService . EntityContainer#Data. reference
 //    ⌄ enclosing_range_start scip-cap npm @capire/data-viewer 0.1.0 DataService/Data#ID.
       key ID   : String;   // to be OData-compliant
 //        ^^ definition scip-cap npm @capire/data-viewer 0.1.0 DataService/Data#ID.
@@ -104,6 +110,7 @@
 //           > ID : String
 //           enclosing_symbol scip-cap npm @capire/data-viewer 0.1.0 DataService/Data#
 //           relationship scip-cap npm @sap/cds . cds/String# type_definition
+//           relationship scip-odata odata DataService . Data#ID. reference
 //               ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                    ⌃ enclosing_range_end scip-cap npm @capire/data-viewer 0.1.0 DataService/Data#ID.
 //    ⌄ enclosing_range_start scip-cap npm @capire/data-viewer 0.1.0 DataService/Data#record.
@@ -114,6 +121,7 @@
 //           signature_documentation
 //           > record : array of { column : String; data : String; }
 //           enclosing_symbol scip-cap npm @capire/data-viewer 0.1.0 DataService/Data#
+//           relationship scip-odata odata DataService . Data#record. reference
 //      ⌄ enclosing_range_start scip-cap npm @capire/data-viewer 0.1.0 DataService/Data#record.column.
         column : String;
 //      ^^^^^^ definition scip-cap npm @capire/data-viewer 0.1.0 DataService/Data#record.column.

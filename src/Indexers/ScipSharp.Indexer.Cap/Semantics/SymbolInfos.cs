@@ -1,6 +1,7 @@
 using System.Text;
 using ScipSharp.Indexer.Cap.Model;
 using ScipSharp.Indexer.Cap.Syntax;
+using ScipSharp.Indexer.Cap.Vocabularies;
 
 namespace ScipSharp.Indexer.Cap.Semantics;
 
@@ -23,10 +24,81 @@ internal sealed class SymbolInfos(CapModel model, I18nCatalog i18n, SymbolRegist
             Member m => ForMember(m),
             NamespaceRef n => new SymbolInformation { Kind = SymbolInformation.Types.Kind.Namespace, DisplayName = n.FullName[(n.FullName.LastIndexOf('.') + 1)..] },
             I18nTarget t => ForI18n(t),
+            VocabTerm t => Vocabulary(SymbolInformation.Types.Kind.Property, t.Name, t.Description, $"Term `{t.FullName}`" + (t.Type.Length > 0 ? $": `{t.Type}`" : "")),
+            VocabType t => Vocabulary(
+                t.Kind switch
+                {
+                    VocabTypeKind.Enum => SymbolInformation.Types.Kind.Enum,
+                    VocabTypeKind.Definition => SymbolInformation.Types.Kind.TypeAlias,
+                    _ => SymbolInformation.Types.Kind.Struct,
+                },
+                t.Name,
+                t.Description,
+                $"Vocabulary type `{t.FullName}`" + (t.BaseType is { } b ? $": `{b}`" : "")),
+            VocabProperty p => Vocabulary(SymbolInformation.Types.Kind.Property, p.Name, p.Description, $"Property `{p.Name}` of `{p.RecordType.FullName}`: `{p.Type}`", ODataSymbols.Type(p.RecordType)),
+            VocabEnumMember m => Vocabulary(SymbolInformation.Types.Kind.EnumMember, m.Name, m.Description, $"Member `{m.Name}` of `{m.Enum.FullName}`", ODataSymbols.Type(m.Enum)),
+            AppliedAnnotation a => ForAppliedAnnotation(symbol, a),
+            ODataTarget o => new SymbolInformation { Kind = o.Kind, DisplayName = DisplayFromSymbol(symbol), Documentation = { o.Documentation } },
             _ => new SymbolInformation { DisplayName = DisplayFromSymbol(symbol) },
         };
         info.Symbol = symbol;
         return info;
+    }
+
+    private static SymbolInformation Vocabulary(SymbolInformation.Types.Kind kind, string name, string description, string signature, string? enclosing = null)
+    {
+        var info = new SymbolInformation { Kind = kind, DisplayName = name };
+        info.Documentation.Add(signature);
+        if (description.Length > 0)
+        {
+            info.Documentation.Add(description);
+        }
+
+        if (enclosing is not null)
+        {
+            info.EnclosingSymbol = enclosing;
+        }
+
+        return info;
+    }
+
+    private SymbolInformation ForAppliedAnnotation(string symbol, AppliedAnnotation a)
+    {
+        var info = new SymbolInformation
+        {
+            Kind = SymbolInformation.Types.Kind.Property,
+            DisplayName = "@" + a.Term.Name + (string.IsNullOrEmpty(a.Qualifier) ? "" : "#" + a.Qualifier),
+            EnclosingSymbol = a.OwnerSymbol,
+        };
+        info.Documentation.Add($"Annotation `@{a.Key}`");
+        var relationships = new List<Relationship>();
+        AddRelationship(relationships, symbol, ODataSymbols.Term(a.Term), a.Term, r => r.IsReference = true);
+        if (ODataOwner(a.Owner) is { } odataOwner)
+        {
+            var odata = ODataSymbols.Annotation(odataOwner, a.Term.FullName, a.Qualifier);
+            AddRelationship(relationships, symbol, odata, new ODataTarget(SymbolInformation.Types.Kind.Property, $"Annotation `@{a.Key}` in the OData service"), r => r.IsReference = true);
+        }
+
+        info.Relationships.AddRange(relationships);
+        return info;
+    }
+
+    /// <summary>The <c>scip-odata</c> symbol of a CAP service entity, bound action or element of a service entity (see <see cref="CapModel.ODataSymbol(object)"/>).</summary>
+    private string? ODataOwner(object owner) => model.ODataSymbol(owner)?.Symbol;
+
+    /// <summary>Relationships from CAP service definitions to the symbols of the OData service CAP serves.</summary>
+    private void AddODataRelationships(List<Relationship> relationships, string self, object target)
+    {
+        if (model.ODataSymbol(target) is not { } odata)
+        {
+            return;
+        }
+
+        AddRelationship(relationships, self, odata.Symbol, new ODataTarget(odata.Kind, odata.Documentation), r => r.IsReference = true);
+        if (odata.EntitySet is { } set)
+        {
+            AddRelationship(relationships, self, set, new ODataTarget(SymbolInformation.Types.Kind.Field, odata.Documentation.Replace("Entity type", "Entity set", StringComparison.Ordinal)), r => r.IsReference = true);
+        }
     }
 
     private static SymbolInformation ForI18n(I18nTarget t)
@@ -119,6 +191,7 @@ internal sealed class SymbolInfos(CapModel model, I18nCatalog i18n, SymbolRegist
             AddRelationship(relationships, d.Symbol, type, r => r.IsTypeDefinition = true);
         }
 
+        AddODataRelationships(relationships, d.Symbol, d);
         info.Relationships.AddRange(relationships);
         return info;
     }
@@ -167,7 +240,11 @@ internal sealed class SymbolInfos(CapModel model, I18nCatalog i18n, SymbolRegist
             SetSignature(info, m.File, v.Span);
         }
 
-        if (m.GeneratedTarget is { } generated)
+        if (m.GeneratedDoc is { } generatedDoc)
+        {
+            info.Documentation.Add(generatedDoc);
+        }
+        else if (m.GeneratedTarget is { } generated)
         {
             info.Documentation.Add($"Generated association to `{generated.FullName}`.");
         }
@@ -195,6 +272,7 @@ internal sealed class SymbolInfos(CapModel model, I18nCatalog i18n, SymbolRegist
             AddRelationship(relationships, m.Symbol, typeDef, r => r.IsTypeDefinition = true);
         }
 
+        AddODataRelationships(relationships, m.Symbol, m);
         info.Relationships.AddRange(relationships);
         return info;
     }
@@ -207,6 +285,11 @@ internal sealed class SymbolInfos(CapModel model, I18nCatalog i18n, SymbolRegist
             Member m => m.Symbol,
             _ => "",
         };
+        AddRelationship(into, self, symbol, target, configure);
+    }
+
+    private void AddRelationship(List<Relationship> into, string self, string symbol, object target, Action<Relationship> configure)
+    {
         if (symbol.Length == 0 || symbol == self)
         {
             return;

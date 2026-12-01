@@ -64,7 +64,7 @@ public class SnapshotTests
 
     /// <summary>The real-world samples resolve (almost) every reference.</summary>
     [Test]
-    [Arguments("cloud-cap-samples", 2)]
+    [Arguments("cloud-cap-samples", 0)]
     [Arguments("cap-sflight", 0)]
     [Arguments("incidents-app", 0)]
     [Arguments("features", 0)]

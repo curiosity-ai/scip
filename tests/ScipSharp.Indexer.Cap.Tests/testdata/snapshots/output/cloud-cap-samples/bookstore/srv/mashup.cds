@@ -55,6 +55,7 @@
 //                  > @title: Anzahl der Reviews
 //                  relationship scip-cap npm @sap/cds . cds/Integer# type_definition
 //                    ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
+//                             ^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Label.
 //                                            ^^^^^^^^^^^^^^^ reference scip-cap npm @capire/reviews 1.0.0 i18n:NumberOfReviews.
 //                                                            ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#numberOfReviews.
   }
