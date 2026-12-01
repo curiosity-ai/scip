@@ -102,9 +102,16 @@ internal sealed class Loader : IImporter
 
     public int ParseErrors { get; private set; }
 
+    /// <summary>
+    /// Finds a Go installation with sources: <paramref name="explicitRoot"/> if given (and nothing else, so that a wrong
+    /// <c>--goroot</c> does not silently pick another installation), else $GOROOT and the usual install locations.
+    /// </summary>
     public static string? FindGoRoot(string? explicitRoot)
     {
-        foreach (var candidate in new[] { explicitRoot, Environment.GetEnvironmentVariable("GOROOT"), "/usr/local/go", "/usr/lib/go", "C:\\Program Files\\Go" })
+        string?[] candidates = !string.IsNullOrEmpty(explicitRoot)
+            ? [explicitRoot]
+            : [Environment.GetEnvironmentVariable("GOROOT"), "/usr/local/go", "/usr/lib/go", "C:\\Program Files\\Go"];
+        foreach (var candidate in candidates)
         {
             if (!string.IsNullOrEmpty(candidate) && Directory.Exists(Path.Combine(candidate, "src", "fmt")))
             {
@@ -378,20 +385,30 @@ internal sealed class Loader : IImporter
             path = ".";
         }
 
+        version = version.Length == 0
+            ? nested || path == _opts.ModulePath || path == _mainModPath ? _opts.ModuleVersion : "."
+            : NormalizeVersion(version);
+        return new ModuleInfo(path, version);
+    }
+
+    /// <summary>
+    /// Port of scip-go's version normalization: pseudo-versions become their revision, build metadata is dropped and
+    /// an unknown version is <c>.</c>.
+    /// </summary>
+    public static string NormalizeVersion(string version)
+    {
         if (version.Length == 0)
         {
-            version = nested || path == _opts.ModulePath || path == _mainModPath ? _opts.ModuleVersion : ".";
-        }
-        else if (GoMod.PseudoVersionRev(version) is { } rev)
-        {
-            version = rev;
-        }
-        else if (version.IndexOf('+', StringComparison.Ordinal) is var plus and >= 0)
-        {
-            version = version[..plus];
+            return ".";
         }
 
-        return new ModuleInfo(path, version);
+        if (GoMod.PseudoVersionRev(version) is { } rev)
+        {
+            return rev;
+        }
+
+        var plus = version.IndexOf('+', StringComparison.Ordinal);
+        return plus >= 0 ? version[..plus] : version;
     }
 
     private void LoadProjectDir(string dir)
@@ -665,6 +682,7 @@ internal sealed class Loader : IImporter
             var dir = Path.Combine(modDir, path.Length == modPath.Length ? "" : path[(modPath.Length + 1)..]);
             if (Directory.Exists(dir))
             {
+                ReadDependencyGoMod(modDir);
                 return ImportResolved(path, dir, isStd: false, Normalize(diskPath, diskVersion, false, false));
             }
         }
@@ -691,18 +709,141 @@ internal sealed class Loader : IImporter
         return !first.Contains('.', StringComparison.Ordinal);
     }
 
+    private Dictionary<string, string>? _requirements;
+    private readonly HashSet<string> _readModuleFiles = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The module providing <paramref name="path"/> and its version: the longest matching module path among the
+    /// requirements of the main go.mod and of the go.mod files of dependencies read so far, taking the highest version
+    /// when several modules require the same one (a simplified minimal version selection).
+    /// </summary>
     private (string Path, string Version)? FindRequirement(string path)
     {
-        ModuleVersion? best = null;
-        foreach (var r in _mainMod.Require)
+        if (_requirements is null)
         {
-            if ((path == r.Path || path.StartsWith(r.Path + "/", StringComparison.Ordinal)) && (best is null || r.Path.Length > best.Path.Length))
+            _requirements = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var r in _mainMod.Require)
             {
-                best = r;
+                Require(r.Path, r.Version);
             }
         }
 
-        return best is null ? null : (best.Path, best.Version);
+        string? best = null;
+        foreach (var modPath in _requirements.Keys)
+        {
+            if ((path == modPath || path.StartsWith(modPath + "/", StringComparison.Ordinal)) && (best is null || modPath.Length > best.Length))
+            {
+                best = modPath;
+            }
+        }
+
+        return best is null ? null : (best, _requirements[best]);
+    }
+
+    private void Require(string modPath, string version)
+    {
+        _requirements ??= new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!_requirements.TryGetValue(modPath, out var current) || CompareSemver(version, current) > 0)
+        {
+            _requirements[modPath] = version;
+        }
+    }
+
+    /// <summary>Merges the requirements of a dependency's go.mod (once per module directory).</summary>
+    private void ReadDependencyGoMod(string modDir)
+    {
+        if (!_readModuleFiles.Add(modDir))
+        {
+            return;
+        }
+
+        var gomod = Path.Combine(modDir, "go.mod");
+        if (!File.Exists(gomod))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var r in GoMod.Parse(File.ReadAllText(gomod)).Require)
+            {
+                Require(r.Path, r.Version);
+            }
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    /// <summary>Compares semantic versions (vMAJOR.MINOR.PATCH[-pre][+build]); invalid versions sort first.</summary>
+    public static int CompareSemver(string a, string b)
+    {
+        static (int[] Nums, string Pre)? Parse(string v)
+        {
+            if (!v.StartsWith('v'))
+            {
+                return null;
+            }
+
+            v = v[1..];
+            var plus = v.IndexOf('+', StringComparison.Ordinal);
+            if (plus >= 0)
+            {
+                v = v[..plus];
+            }
+
+            var dash = v.IndexOf('-', StringComparison.Ordinal);
+            var pre = dash >= 0 ? v[(dash + 1)..] : "";
+            var core = dash >= 0 ? v[..dash] : v;
+            var parts = core.Split('.');
+            var nums = new int[3];
+            for (var i = 0; i < 3; i++)
+            {
+                if (i < parts.Length && !int.TryParse(parts[i], out nums[i]))
+                {
+                    return null;
+                }
+            }
+
+            return (nums, pre);
+        }
+
+        var x = Parse(a);
+        var y = Parse(b);
+        if (x is null || y is null)
+        {
+            return x is null ? (y is null ? string.CompareOrdinal(a, b) : -1) : 1;
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            var c = x.Value.Nums[i].CompareTo(y.Value.Nums[i]);
+            if (c != 0)
+            {
+                return c;
+            }
+        }
+
+        var (pa, pb) = (x.Value.Pre, y.Value.Pre);
+        if (pa.Length == 0 || pb.Length == 0)
+        {
+            return pa.Length == 0 ? (pb.Length == 0 ? 0 : 1) : -1;
+        }
+
+        var ia = pa.Split('.');
+        var ib = pb.Split('.');
+        for (var i = 0; i < Math.Min(ia.Length, ib.Length); i++)
+        {
+            var na = int.TryParse(ia[i], out var va);
+            var nb = int.TryParse(ib[i], out var vb);
+            var c = na && nb ? va.CompareTo(vb) : na ? -1 : nb ? 1 : string.CompareOrdinal(ia[i], ib[i]);
+            if (c != 0)
+            {
+                return c;
+            }
+        }
+
+        return ia.Length.CompareTo(ib.Length);
     }
 
     public static string DefaultPackageName(string path)

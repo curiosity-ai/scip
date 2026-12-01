@@ -222,11 +222,6 @@ internal sealed class ConstValue
         }
 
         var exp = dp - 1;
-        if (nd == 0)
-        {
-            exp = 0;
-        }
-
         if (exp < -4 || exp >= eprec)
         {
             if (prec > nd)

@@ -29,6 +29,11 @@ internal sealed partial class Checker
                         arg = Expr(ctx, a, t);
                     }
 
+                    if (arg is null || arg.IsInvalid)
+                    {
+                        return Operand.Invalid;
+                    }
+
                     if (arg is { Mode: Mode.Constant } && TypeUtil.IsConstType(t) && TypeUtil.Under(t) is Basic tb)
                     {
                         var v = arg.Val!;
@@ -457,12 +462,13 @@ internal sealed partial class Checker
                 {
                     var s = Arg(0, hint);
                     var elem = s.Type is not null && TypeUtil.CoreType(s.Type) is Slice sl ? sl.Elem : null;
+                    var anyInvalid = false;
                     for (var i = 1; i < args.Count; i++)
                     {
-                        Expr(ctx, args[i], call.Ellipsis != 0 ? s.Type : elem);
+                        anyInvalid |= Expr(ctx, args[i], call.Ellipsis != 0 ? s.Type : elem).IsInvalid;
                     }
 
-                    if (s.IsInvalid || s.Type is null || TypeUtil.IsUntyped(s.Type))
+                    if (anyInvalid || s.IsInvalid || s.Type is null || TypeUtil.IsUntyped(s.Type))
                     {
                         return Operand.Invalid;
                     }
@@ -485,8 +491,13 @@ internal sealed partial class Checker
                 }
 
             case BuiltinId.Copy:
-                Rest(0);
-                return Operand.Value(intT);
+                {
+                    var a0 = Arg(0);
+                    var a1 = Arg(1);
+                    Rest(2);
+                    return a0.IsInvalid || a1.IsInvalid ? Operand.Invalid : Operand.Value(intT);
+                }
+
             case BuiltinId.Delete or BuiltinId.Close or BuiltinId.Clear or BuiltinId.Panic or BuiltinId.Print or BuiltinId.Println:
                 Rest(0);
                 return new Operand { Mode = Mode.NoValue, Type = Universe.Invalid };

@@ -738,12 +738,8 @@ internal sealed partial class Checker
         var y = Expr(ctx, b.Y, TypeUtil.IsUntyped(x.Type!) ? hint : x.Type);
         if (x.IsInvalid || y.IsInvalid)
         {
-            if (Tokens.IsComparison(b.Op) || b.Op is Tok.LAnd or Tok.LOr)
-            {
-                return Operand.Value(Universe.Typ(BasicKind.UntypedBool));
-            }
-
-            return x.IsInvalid ? y.IsInvalid ? x : Operand.Value(y.Type!) : Operand.Value(x.Type!);
+            // Like go/types, an invalid operand makes the whole expression invalid.
+            return Operand.Invalid;
         }
 
         var xt = x.Type!;

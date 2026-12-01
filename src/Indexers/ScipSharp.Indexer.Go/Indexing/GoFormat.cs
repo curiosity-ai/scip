@@ -30,6 +30,14 @@ internal static class GoFormat
         private int _indent;
         private int _depth;
 
+        /// <summary>When positive, printing stops once the output exceeds this many characters (for size probes).</summary>
+        private int _limit;
+
+        /// <summary>Memoized one-line sizes (like go/printer's nodeSizes), shared with probe printers.</summary>
+        private Dictionary<(GoType, bool), int> _sizes = new();
+
+        private bool Exceeded => _limit > 0 && _b.Length > _limit;
+
         public override string ToString() => _b.ToString();
 
         private void Linebreak(bool formfeed)
@@ -41,7 +49,22 @@ internal static class GoFormat
         /// <summary>Prints <paramref name="t"/> in raw mode on its own and returns its single-line size, or int.MaxValue.</summary>
         private int RawSize(GoType t, bool asFunc = false)
         {
-            var p = new Printer(qf) { _depth = _depth };
+            if (_sizes.TryGetValue((t, asFunc), out var known))
+            {
+                return known;
+            }
+
+            _sizes[(t, asFunc)] = int.MaxValue;
+            var size = ComputeRawSize(t, asFunc);
+            _sizes[(t, asFunc)] = size;
+            return size;
+        }
+
+        private int ComputeRawSize(GoType t, bool asFunc)
+        {
+            // Like go/printer's nodeSize, only whether the type fits matters: stop printing once it is too long, which
+            // keeps deeply nested anonymous types linear instead of exponential.
+            var p = new Printer(qf) { _depth = _depth, _limit = MaxOneLineSize * 4, _sizes = _sizes };
             if (asFunc && t is Signature s)
             {
                 p._b.Append("func");
@@ -53,7 +76,7 @@ internal static class GoFormat
             }
 
             var text = p.ToString();
-            if (text.Contains('\n', StringComparison.Ordinal) || text.Contains(FormFeed, StringComparison.Ordinal))
+            if (p.Exceeded || text.Contains('\n', StringComparison.Ordinal) || text.Contains(FormFeed, StringComparison.Ordinal))
             {
                 return int.MaxValue;
             }
@@ -77,6 +100,11 @@ internal static class GoFormat
             if (t is null)
             {
                 _b.Append("<nil>");
+                return;
+            }
+
+            if (Exceeded)
+            {
                 return;
             }
 
