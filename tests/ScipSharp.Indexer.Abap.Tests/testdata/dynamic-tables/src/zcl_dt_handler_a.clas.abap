@@ -1,0 +1,13 @@
+CLASS zcl_dt_handler_a DEFINITION PUBLIC CREATE PUBLIC.
+  PUBLIC SECTION.
+    INTERFACES zif_dt_handler.
+    CLASS-METHODS run.
+ENDCLASS.
+
+CLASS zcl_dt_handler_a IMPLEMENTATION.
+  METHOD zif_dt_handler~handle.
+  ENDMETHOD.
+
+  METHOD run.
+  ENDMETHOD.
+ENDCLASS.

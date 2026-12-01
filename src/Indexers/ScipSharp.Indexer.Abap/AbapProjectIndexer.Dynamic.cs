@@ -45,6 +45,14 @@ internal sealed partial class AbapProjectIndexer
     private sealed record KnownName(string Text, AbstractToken Token, int Column)
     {
         public bool IsLiteral => Column >= 0;
+
+        /// <summary>
+        /// For a value of a database column (a possible target, see <c>AbapProjectIndexer.Provenance.cs</c>): where it is spelled in the
+        /// table contents of the repository. Null for a name known statically.
+        /// </summary>
+        public IReadOnlyList<Cell>? Spots { get; init; }
+
+        public bool IsCandidate => Spots != null;
     }
 
     /// <summary>One resolved part of a name: its offset and length in the name and the symbol it refers to.</summary>
@@ -84,7 +92,7 @@ internal sealed partial class AbapProjectIndexer
         switch (s.Get())
         {
             case St.CreateObject:
-                if (s.FindDirectExpression<Ex.Dynamic>() is { } cls && Known(f, cls) is { } cn)
+                foreach (var cn in Names(f, s.FindDirectExpression<Ex.Dynamic>()))
                 {
                     Emit(f, cn, ResolveClass(f, cn.Text, out var hits) != null, hits);
                 }
@@ -107,18 +115,24 @@ internal sealed partial class AbapProjectIndexer
                 Perform(f, s);
                 break;
             case St.Submit:
-                if (s.FindDirectExpression<Ex.Dynamic>() is { } prog && Known(f, prog) is { } pn && IsName(pn.Text))
+                foreach (var pn in Names(f, s.FindDirectExpression<Ex.Dynamic>()))
                 {
-                    Emit(f, pn, true, [new Hit(0, pn.Text.Length, ProgramSymbol(pn.Text), Kind.Namespace)], SymbolRole.Import);
+                    if (IsName(pn.Text) && (!pn.IsCandidate || _programs.Contains(pn.Text)))
+                    {
+                        Emit(f, pn, true, [new Hit(0, pn.Text.Length, ProgramSymbol(pn.Text), Kind.Namespace)], SymbolRole.Import);
+                    }
                 }
 
                 break;
             case St.CallFunction:
                 // the literal is linked in StatementOccurrences; a constant or a variable assigned once is linked here
-                if (s.FindDirectExpression<Ex.FunctionName>()?.FindDirectExpression<Ex.FieldChain>() is { } fm && Known(f, fm) is { } fn && IsName(fn.Text))
+                foreach (var fn in Names(f, s.FindDirectExpression<Ex.FunctionName>()?.FindDirectExpression<Ex.FieldChain>()))
                 {
-                    var symbol = _functionModules.Contains(fn.Text) ? _symbols.Global(AbapSymbols.Method(fn.Text)) : _symbols.External(AbapSymbols.Method(fn.Text));
-                    Emit(f, fn, true, [new Hit(0, fn.Text.Length, symbol, Kind.Function)]);
+                    if (IsName(fn.Text))
+                    {
+                        var symbol = _functionModules.Contains(fn.Text) ? _symbols.Global(AbapSymbols.Method(fn.Text)) : _symbols.External(AbapSymbols.Method(fn.Text));
+                        Emit(f, fn, true, [new Hit(0, fn.Text.Length, symbol, Kind.Function)]);
+                    }
                 }
 
                 break;
@@ -137,7 +151,7 @@ internal sealed partial class AbapProjectIndexer
         var children = s.GetChildren();
         for (var i = 0; i < children.Count; i++)
         {
-            if (children[i] is not ExpressionNode { } dynamic || dynamic.Get() is not Ex.Dynamic || Known(f, dynamic) is not { } name)
+            if (children[i] is not ExpressionNode { } dynamic || dynamic.Get() is not Ex.Dynamic)
             {
                 continue;
             }
@@ -152,14 +166,17 @@ internal sealed partial class AbapProjectIndexer
                 }
             }
 
-            var hits = new List<Hit>();
-            var complete = keyword switch
+            foreach (var name in Names(f, dynamic))
             {
-                "TYPE" => ResolveType(f, name.Token, name.Text, hits),
-                "LIKE" => ResolveData(f, name.Token, name.Text, hits),
-                _ => false,
-            };
-            Emit(f, name, complete, hits);
+                var hits = new List<Hit>();
+                var complete = keyword switch
+                {
+                    "TYPE" => ResolveType(f, name.Token, name.Text, hits),
+                    "LIKE" => ResolveData(f, name.Token, name.Text, hits),
+                    _ => false,
+                };
+                Emit(f, name, complete, hits);
+            }
         }
     }
 
@@ -169,7 +186,7 @@ internal sealed partial class AbapProjectIndexer
         if (children.Count == 1 && children[0] is ExpressionNode { } only && only.Get() is Ex.Dynamic)
         {
             // CALL METHOD ('METH'): a method of the class it is called in (or 'CLS=>METH')
-            if (Known(f, only) is { } name)
+            foreach (var name in Names(f, only))
             {
                 var hits = new List<Hit>();
                 var parts = SplitName(name.Text);
@@ -193,52 +210,75 @@ internal sealed partial class AbapProjectIndexer
             return;
         }
 
+        // the class: one known name, or the possible targets from a column
         var isStatic = arrow.GetFirstToken().GetStr() == "=>";
-        string? classSymbol = null;
+        var classSymbols = new List<string>();
         switch (children[0])
         {
             case ExpressionNode { } d when d.Get() is Ex.Dynamic && isStatic:
-                if (Known(f, d) is { } cn)
+                foreach (var cn in Names(f, d))
                 {
-                    classSymbol = ResolveClass(f, cn.Text, out var hits);
-                    Emit(f, cn, classSymbol != null, hits);
+                    if (ResolveClass(f, cn.Text, out var hits) is { } resolved)
+                    {
+                        Emit(f, cn, true, hits);
+                        if (!cn.IsCandidate || !AbapSymbols.IsExternal(resolved))
+                        {
+                            classSymbols.Add(resolved);
+                        }
+                    }
                 }
 
                 break;
             case ExpressionNode { } c when c.Get() is Ex.ClassName && isStatic:
                 if (c.GetFirstToken() is { } ct && ct.GetStart() is not VirtualPosition && IsName(ct.GetStr()))
                 {
-                    classSymbol = ResolveOo(ct.GetStr(), f.Path);
+                    classSymbols.Add(ResolveOo(ct.GetStr(), f.Path));
                 }
 
                 break;
             case ExpressionNode { } field when field.Get() is Ex.SourceField && !isStatic:
-                classSymbol = ClassOf(ShapeAtToken(f, field.GetFirstToken()));
+                if (ClassOf(ShapeAtToken(f, field.GetFirstToken())) is { } typed)
+                {
+                    classSymbols.Add(typed);
+                }
+
                 break;
         }
 
-        if (classSymbol == null || children.Count != 3 || children[2] is not ExpressionNode member)
+        if (classSymbols.Count == 0 || children.Count != 3 || children[2] is not ExpressionNode member)
         {
             return;
         }
 
         if (member.Get() is Ex.Dynamic)
         {
-            if (Known(f, member) is { } mn && SplitName(mn.Text) is [var m])
+            // a method of each class (bounded: at most MaxCandidates classes and names)
+            foreach (var mn in Names(f, member))
             {
-                var hits = new List<Hit>();
-                Emit(f, mn, MemberHits(f, classSymbol, m.Name, 0, MemberKind.Method, hits, out _), hits);
+                if (SplitName(mn.Text) is not [var m])
+                {
+                    continue;
+                }
+
+                foreach (var classSymbol in classSymbols)
+                {
+                    var hits = new List<Hit>();
+                    Emit(f, mn, MemberHits(f, classSymbol, m.Name, 0, MemberKind.Method, hits, out _), hits);
+                }
             }
         }
         else if (children[0] is ExpressionNode { } first && first.Get() is Ex.Dynamic)
         {
             // CALL METHOD ('CLS')=>meth: the syntax check cannot resolve the static method name of a dynamic class
             var token = member.GetFirstToken();
-            var hits = new List<Hit>();
-            if (token.GetStart() is not VirtualPosition && IsName(token.GetStr())
-                && MemberHits(f, classSymbol, AbapSymbols.Upper(token.GetStr()), 0, MemberKind.Method, hits, out _))
+            foreach (var classSymbol in classSymbols)
             {
-                Emit(f, new KnownName(AbapSymbols.Upper(token.GetStr()), token, token.GetStart().GetCol() - 1), true, hits);
+                var hits = new List<Hit>();
+                if (token.GetStart() is not VirtualPosition && IsName(token.GetStr())
+                    && MemberHits(f, classSymbol, AbapSymbols.Upper(token.GetStr()), 0, MemberKind.Method, hits, out _))
+                {
+                    Emit(f, new KnownName(AbapSymbols.Upper(token.GetStr()), token, token.GetStart().GetCol() - 1), true, hits);
+                }
             }
         }
     }
@@ -249,7 +289,12 @@ internal sealed partial class AbapProjectIndexer
         var children = s.GetChildren();
         for (var i = 1; i < children.Count; i++)
         {
-            if (children[i] is ExpressionNode { } d && d.Get() is Ex.Dynamic && children[i - 1] is TokenNode k && Known(f, d) is { } cast)
+            if (children[i] is not ExpressionNode { } d || d.Get() is not Ex.Dynamic || children[i - 1] is not TokenNode k)
+            {
+                continue;
+            }
+
+            foreach (var cast in Names(f, d))
             {
                 var hits = new List<Hit>();
                 var complete = k.GetFirstToken().GetStr().ToUpperInvariant() switch
@@ -271,10 +316,15 @@ internal sealed partial class AbapProjectIndexer
         if (parts.Count == 5 && parts[0] is TokenNode c && c.GetFirstToken().GetStr().Equals("COMPONENT", StringComparison.OrdinalIgnoreCase))
         {
             // ASSIGN COMPONENT 'NAME' OF STRUCTURE s: a component of the type of s
-            if (Known(f, parts[1]) is { } comp && IsName(comp.Text) && parts[4] is ExpressionNode structure && SimpleHead(structure) is { } head
-                && Member(ShapeAtToken(f, head), comp.Text, null) is { Symbol: { } symbol })
+            if (parts[4] is ExpressionNode structure && SimpleHead(structure) is { } head)
             {
-                Emit(f, comp, true, [new Hit(0, comp.Text.Length, symbol, Kind.Field)]);
+                foreach (var comp in Names(f, parts[1]))
+                {
+                    if (IsName(comp.Text) && Member(ShapeAtToken(f, head), comp.Text, null) is { Symbol: { } symbol })
+                    {
+                        Emit(f, comp, true, [new Hit(0, comp.Text.Length, symbol, Kind.Field)]);
+                    }
+                }
             }
 
             return;
@@ -283,7 +333,7 @@ internal sealed partial class AbapProjectIndexer
         if (parts.Count == 1 && parts[0] is ExpressionNode { } alone && alone.Get() is Ex.Dynamic)
         {
             // ASSIGN ('NAME') / ('CLS=>ATTR') / ('(PROG)VAR') TO <fs>
-            if (Known(f, alone) is { } name)
+            foreach (var name in Names(f, alone))
             {
                 var hits = new List<Hit>();
                 Emit(f, name, ResolveData(f, name.Token, name.Text, hits), hits);
@@ -297,39 +347,59 @@ internal sealed partial class AbapProjectIndexer
             return;
         }
 
-        string? cls = null;
+        var classes = new List<string>();
         if (arrow.GetFirstToken().GetStr() == "=>")
         {
             if (parts[0] is ExpressionNode { } d && d.Get() is Ex.Dynamic)
             {
                 // ASSIGN ('CLS')=>('ATTR')
-                if (Known(f, d) is { } cn)
+                foreach (var cn in Names(f, d))
                 {
-                    cls = ResolveClass(f, cn.Text, out var hits);
-                    Emit(f, cn, cls != null, hits);
+                    if (ResolveClass(f, cn.Text, out var hits) is { } resolved)
+                    {
+                        Emit(f, cn, true, hits);
+                        if (!cn.IsCandidate || !AbapSymbols.IsExternal(resolved))
+                        {
+                            classes.Add(resolved);
+                        }
+                    }
                 }
             }
             else if (parts[0] is ExpressionNode { } src && SimpleHead(src) is { } ct && ct.GetStart() is not VirtualPosition && IsName(ct.GetStr())
                      && ShapeAtToken(f, ct) == null)
             {
                 // ASSIGN cls=>('ATTR'): the syntax check records nothing for the class name
-                cls = ResolveOo(ct.GetStr(), f.Path);
+                var cls = ResolveOo(ct.GetStr(), f.Path);
                 EnsureExternal(cls, Kind.Class);
                 f.Add(FileState.RangeOf(ct), cls, SymbolRole.UnspecifiedSymbolRole);
+                classes.Add(cls);
             }
         }
-        else if (parts[0] is ExpressionNode { } src && SimpleHead(src) is { } head)
+        else if (parts[0] is ExpressionNode { } src && SimpleHead(src) is { } head && ClassOf(ShapeAtToken(f, head)) is { } typed)
         {
             // ASSIGN obj->('ATTR'): an attribute of the static type of obj
-            cls = ClassOf(ShapeAtToken(f, head));
+            classes.Add(typed);
         }
 
-        if (cls != null && Known(f, attribute) is { } an && SplitName(an.Text) is { Count: > 0 } names && names[0].Separator == "")
+        if (classes.Count == 0)
         {
-            var hits = new List<Hit>();
-            var complete = MemberHits(f, cls, names[0].Name, 0, MemberKind.Attribute, hits, out var shape)
-                           && ComponentHits(names, 1, shape, null, hits);
-            Emit(f, an, complete, hits);
+            return;
+        }
+
+        foreach (var an in Names(f, attribute))
+        {
+            if (SplitName(an.Text) is not { Count: > 0 } names || names[0].Separator != "")
+            {
+                continue;
+            }
+
+            foreach (var cls in classes)
+            {
+                var hits = new List<Hit>();
+                var complete = MemberHits(f, cls, names[0].Name, 0, MemberKind.Attribute, hits, out var shape)
+                               && ComponentHits(names, 1, shape, null, hits);
+                Emit(f, an, complete, hits);
+            }
         }
     }
 
@@ -350,16 +420,16 @@ internal sealed partial class AbapProjectIndexer
             ReadOfUncheckedVariable(f, dynamic);
         }
 
-        KnownName? form = children[1] switch
+        List<KnownName> forms = children[1] switch
         {
-            ExpressionNode { } d when d.Get() is Ex.Dynamic => Known(f, d),
+            ExpressionNode { } d when d.Get() is Ex.Dynamic => Names(f, d),
             ExpressionNode { } n when n.Get() is Ex.FormName && n.GetFirstToken() is { } t && t.GetStart() is not VirtualPosition && n.GetChildren().Count == 1
-                => new KnownName(AbapSymbols.Upper(t.GetStr()), t, t.GetStart().GetCol() - 1),
-            _ => null,
+                => [new KnownName(AbapSymbols.Upper(t.GetStr()), t, t.GetStart().GetCol() - 1)],
+            _ => [],
         };
 
         // the program: PERFORM form(prog), or IN PROGRAM prog / (prog)
-        KnownName? program = null;
+        List<KnownName> programs = [];
         var hasProgram = false;
         for (var i = 2; i < children.Count; i++)
         {
@@ -374,47 +444,60 @@ internal sealed partial class AbapProjectIndexer
             hasProgram = true;
             if (e.Get() is Ex.Dynamic)
             {
-                program = Known(f, e);
+                programs = Names(f, e);
             }
             else if (e.Get() is Ex.IncludeName && e.GetChildren().Count == 1 && e.GetFirstToken() is { } t && t.GetStart() is not VirtualPosition)
             {
-                program = new KnownName(AbapSymbols.Upper(t.GetStr()), t, t.GetStart().GetCol() - 1);
+                programs = [new KnownName(AbapSymbols.Upper(t.GetStr()), t, t.GetStart().GetCol() - 1)];
             }
 
             break;
         }
 
-        if (program != null && IsName(program.Text))
+        // a possible target from the table contents is a program of the sources
+        programs = [.. programs.Where(p => IsName(p.Text) && (!p.IsCandidate || _programs.Contains(p.Text)))];
+        foreach (var program in programs)
         {
             Emit(f, program, true, [new Hit(0, program.Text.Length, ProgramSymbol(program.Text), Kind.Namespace)], SymbolRole.Import);
         }
 
-        if (form == null || !IsName(form.Text) || (hasProgram && (program == null || !IsName(program.Text))))
+        if (hasProgram && programs.Count == 0)
         {
             return;
         }
 
-        string? symbol;
-        if (program != null)
+        foreach (var form in forms)
         {
-            symbol = _programs.Contains(program.Text)
-                ? FormsByProgram().GetValueOrDefault(program.Text)?.GetValueOrDefault(form.Text)
-                : _symbols.External(AbapSymbols.Namespace(program.Text), AbapSymbols.Method(form.Text));
-        }
-        else if (children[1] is ExpressionNode { } formDynamic && formDynamic.Get() is Ex.Dynamic)
-        {
-            // PERFORM ('FORM') / (constant) in the program itself; a static name is resolved by the syntax check
-            var found = ScopeAt(f, form.Token)?.FindFormDefinition(form.Text);
-            symbol = found != null ? _declarations.GetValueOrDefault(Key(found.GetFilename(), found.GetToken(), found.GetName())) : null;
-        }
-        else
-        {
-            symbol = null;
-        }
+            if (!IsName(form.Text))
+            {
+                continue;
+            }
 
-        if (symbol != null)
-        {
-            Emit(f, form, true, [new Hit(0, form.Text.Length, symbol, Kind.Function)]);
+            if (!hasProgram)
+            {
+                if (children[1] is ExpressionNode { } formDynamic && formDynamic.Get() is Ex.Dynamic)
+                {
+                    // PERFORM ('FORM') / (constant) in the program itself; a static name is resolved by the syntax check
+                    var found = ScopeAt(f, form.Token)?.FindFormDefinition(form.Text);
+                    if (found != null && _declarations.GetValueOrDefault(Key(found.GetFilename(), found.GetToken(), found.GetName())) is { } own)
+                    {
+                        Emit(f, form, true, [new Hit(0, form.Text.Length, own, Kind.Function)]);
+                    }
+                }
+
+                continue;
+            }
+
+            foreach (var program in programs)
+            {
+                var symbol = _programs.Contains(program.Text)
+                    ? FormsByProgram().GetValueOrDefault(program.Text)?.GetValueOrDefault(form.Text)
+                    : _symbols.External(AbapSymbols.Namespace(program.Text), AbapSymbols.Method(form.Text));
+                if (symbol != null)
+                {
+                    Emit(f, form, true, [new Hit(0, form.Text.Length, symbol, Kind.Function)]);
+                }
+            }
         }
     }
 
@@ -449,10 +532,13 @@ internal sealed partial class AbapProjectIndexer
         {
             if (table.GetChildren() is [ExpressionNode { } d] && d.Get() is Ex.Dynamic)
             {
-                if (Known(f, d) is { } name && IsName(name.Text))
+                foreach (var name in Names(f, d))
                 {
-                    Emit(f, name, true, [new Hit(0, name.Text.Length, EntitySymbol(name.Text), Kind.Struct)]);
-                    only = name.Text;
+                    if (IsName(name.Text) && (!name.IsCandidate || IsProjectEntity(name.Text)))
+                    {
+                        Emit(f, name, true, [new Hit(0, name.Text.Length, EntitySymbol(name.Text), Kind.Struct)]);
+                        only = name.IsCandidate ? null : name.Text;
+                    }
                 }
             }
             else if (table.GetFirstToken() is { } t && IsName(t.GetStr()))
@@ -471,9 +557,12 @@ internal sealed partial class AbapProjectIndexer
         {
             foreach (var d in list.FindDirectExpressions<Ex.Dynamic>())
             {
-                if (Known(f, d) is { } field && IsName(field.Text) && MemberSymbol(only, field.Text) is { } symbol)
+                foreach (var field in Names(f, d))
                 {
-                    Emit(f, field, true, [new Hit(0, field.Text.Length, symbol, Kind.Field)]);
+                    if (IsName(field.Text) && MemberSymbol(only, field.Text) is { } symbol)
+                    {
+                        Emit(f, field, true, [new Hit(0, field.Text.Length, symbol, Kind.Field)]);
+                    }
                 }
             }
         }
@@ -486,27 +575,34 @@ internal sealed partial class AbapProjectIndexer
         {
             var c = chain.GetChildren();
             if (c.Count < 5 || c[0] is not ExpressionNode head || head.Get() is not (Ex.SourceField or Ex.SourceFieldSymbol)
-                || c[1] is not TokenNode sep || c[2] is not TokenNode { } open || open.GetFirstToken().GetStr() != "(" || Known(f, c[3]) is not { } name
-                || !IsName(name.Text))
+                || c[1] is not TokenNode sep || c[2] is not TokenNode { } open || open.GetFirstToken().GetStr() != "(")
             {
                 continue;
             }
 
             var shape = ShapeAtToken(f, head.GetFirstToken());
-            var hits = new List<Hit>();
-            if (sep.GetFirstToken().GetStr() == "-")
+            foreach (var name in Names(f, c[3]))
             {
-                if (Member(shape, name.Text, null) is { Symbol: { } symbol })
+                if (!IsName(name.Text))
                 {
-                    hits.Add(new Hit(0, name.Text.Length, symbol, Kind.Field));
+                    continue;
                 }
-            }
-            else if (sep.GetFirstToken().GetStr() == "->" && ClassOf(shape) is { } cls)
-            {
-                MemberHits(f, cls, name.Text, 0, MemberKind.Attribute, hits, out _);
-            }
 
-            Emit(f, name, hits.Count > 0, hits);
+                var hits = new List<Hit>();
+                if (sep.GetFirstToken().GetStr() == "-")
+                {
+                    if (Member(shape, name.Text, null) is { Symbol: { } symbol })
+                    {
+                        hits.Add(new Hit(0, name.Text.Length, symbol, Kind.Field));
+                    }
+                }
+                else if (sep.GetFirstToken().GetStr() == "->" && ClassOf(shape) is { } cls)
+                {
+                    MemberHits(f, cls, name.Text, 0, MemberKind.Attribute, hits, out _);
+                }
+
+                Emit(f, name, hits.Count > 0, hits);
+            }
         }
     }
 
@@ -532,14 +628,12 @@ internal sealed partial class AbapProjectIndexer
                 continue;
             }
 
-            if (DescribeByNameArgument(method) is not { } argument || Known(f, argument) is not { } name)
+            foreach (var name in Names(f, DescribeByNameArgument(method)))
             {
-                continue;
+                var hits = new List<Hit>();
+                var complete = objects ? ResolveClass(f, name.Text, out hits) != null : ResolveType(f, name.Token, name.Text, hits);
+                Emit(f, name, complete, hits);
             }
-
-            var hits = new List<Hit>();
-            var complete = objects ? ResolveClass(f, name.Text, out hits) != null : ResolveType(f, name.Token, name.Text, hits);
-            Emit(f, name, complete, hits);
         }
     }
 
@@ -576,9 +670,17 @@ internal sealed partial class AbapProjectIndexer
 
         if (!name.IsLiteral)
         {
-            if (complete)
+            // a possible target from the table contents must be in the sources: an external name may be anything
+            if (complete && (!name.IsCandidate || !AbapSymbols.IsExternal(hits[^1].Symbol)))
             {
                 Add(f, FileState.RangeOf(name.Token), hits[^1].Symbol, hits[^1].Kind, role);
+                foreach (var spot in name.Spots ?? [])
+                {
+                    if (_files.TryGetValue(spot.File, out var data))
+                    {
+                        Add(data, [spot.Line, spot.Column, spot.Column + spot.Length], hits[^1].Symbol, hits[^1].Kind, SymbolRole.UnspecifiedSymbolRole);
+                    }
+                }
             }
 
             return;
@@ -762,37 +864,7 @@ internal sealed partial class AbapProjectIndexer
 
     private (string? Value, Position? Init) SingleAssignmentOf(FileState f, TypedIdentifier id, DeclKey key)
     {
-        if (id.GetFilename() != f.Path || f.Abap == null || id.GetToken().GetStart() is VirtualPosition
-            || !_declarations.TryGetValue(key, out var symbol) || id.GetMeta().Contains(IdentifierMeta.ReadOnly))
-        {
-            return (null, null);
-        }
-
-        // the range the variable lives in
-        Position from;
-        Position? to;
-        if (SymbolParser.IsLocalSymbol(symbol))
-        {
-            var node = ScopeAt(f, id.GetToken());
-            while (node != null && !ProcedureScopes.Contains(node.GetIdentifier().Stype))
-            {
-                node = node.GetParent();
-            }
-
-            if (node == null || node.GetIdentifier().Filename != f.Path)
-            {
-                return (null, null);
-            }
-
-            (from, to) = node.CalcCoverage();
-        }
-        else if (f.Owner is Program p && p.GetABAPFiles().Count == 1
-                 && symbol == _symbols.Global(AbapSymbols.Namespace(OwnerName(f.Path)), AbapSymbols.Term(id.GetName())))
-        {
-            from = new Position(1, 1);
-            to = null;
-        }
-        else
+        if (!VariableRange(f, id, key, out var from, out var to))
         {
             return (null, null);
         }
@@ -848,7 +920,50 @@ internal sealed partial class AbapProjectIndexer
             }
         }
 
-        // every spelling of the name in its range is the declaration or a reference the syntax check recorded
+        return AllSpellingsRecorded(f, id, at, from, to) ? (value, init) : (null, null);
+    }
+
+    /// <summary>
+    /// The range a variable lives in when it is analysed here: a local of a method, form or function module (its procedure), or a
+    /// global of a program that is a single file (the file). Not for constants or variables of other files.
+    /// </summary>
+    private bool VariableRange(FileState f, TypedIdentifier id, DeclKey key, out Position from, out Position? to)
+    {
+        from = new Position(1, 1);
+        to = null;
+        if (id.GetFilename() != f.Path || f.Abap == null || id.GetToken().GetStart() is VirtualPosition
+            || !_declarations.TryGetValue(key, out var symbol) || id.GetMeta().Contains(IdentifierMeta.ReadOnly))
+        {
+            return false;
+        }
+
+        if (SymbolParser.IsLocalSymbol(symbol))
+        {
+            var node = ScopeAt(f, id.GetToken());
+            while (node != null && !ProcedureScopes.Contains(node.GetIdentifier().Stype))
+            {
+                node = node.GetParent();
+            }
+
+            if (node == null || node.GetIdentifier().Filename != f.Path)
+            {
+                return false;
+            }
+
+            (from, to) = node.CalcCoverage();
+            return true;
+        }
+
+        return f.Owner is Program p && p.GetABAPFiles().Count == 1
+               && symbol == _symbols.Global(AbapSymbols.Namespace(OwnerName(f.Path)), AbapSymbols.Term(id.GetName()));
+    }
+
+    /// <summary>
+    /// Every spelling of the name in its range is the declaration or a reference the syntax check recorded (<paramref name="at"/>):
+    /// no macro or unknown statement touches it. <c>PERFORM (x) IN PROGRAM p</c> is a read the syntax check does not record.
+    /// </summary>
+    private bool AllSpellingsRecorded(FileState f, TypedIdentifier id, HashSet<(int, int)> at, Position from, Position? to)
+    {
         foreach (var t in NamesIn(f).GetValueOrDefault(AbapSymbols.Upper(id.GetName())) ?? [])
         {
             var p = t.GetStart();
@@ -857,15 +972,14 @@ internal sealed partial class AbapProjectIndexer
                 continue;
             }
 
-            // PERFORM (x) IN PROGRAM p: a read the syntax check does not record
             if (!at.Contains((t.GetRow(), t.GetCol()))
                 && (f.StatementAt(t) is not { } s || s.Get() is not St.Perform || PathTo(s, t) is not { } path || !path.Any(e => e.Get() is Ex.Dynamic)))
             {
-                return (null, null);
+                return false;
             }
         }
 
-        return (value, init);
+        return true;
     }
 
     /// <summary>The literal of <c>x = 'lit'.</c> or <c>DATA(x) = 'lit'.</c>, where <paramref name="target"/> is x.</summary>

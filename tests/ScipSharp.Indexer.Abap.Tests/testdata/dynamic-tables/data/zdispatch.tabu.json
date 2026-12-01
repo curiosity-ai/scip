@@ -1,0 +1,32 @@
+[
+  {
+    "mandt": "000",
+    "event": "ORDER",
+    "handler_class": "ZCL_DT_HANDLER_A",
+    "method_name": "RUN",
+    "program": "ZDT_TARGET",
+    "form_name": "DO_IT",
+    "function_name": "Z_DT_HANDLE",
+    "table_name": "ZDT_LOG"
+  },
+  {
+    "mandt": "000",
+    "event": "PRINT",
+    "handler_class": "ZCL_DT_HANDLER_B",
+    "method_name": "RUN",
+    "program": "ZDT_TARGET",
+    "form_name": "DO_IT",
+    "function_name": "Z_DT_HANDLE",
+    "table_name": "ZDISPATCH_CFG"
+  },
+  {
+    "mandt": "000",
+    "event": "GHOST",
+    "handler_class": "ZCL_DOES_NOT_EXIST",
+    "method_name": "NOPE",
+    "program": "ZNOT_THERE",
+    "form_name": "NO_FORM",
+    "function_name": "Z_NOT_THERE",
+    "table_name": "ZNO_TABLE"
+  }
+]

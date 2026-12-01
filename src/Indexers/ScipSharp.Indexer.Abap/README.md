@@ -26,6 +26,8 @@ If the root has an `abaplint.json`, its syntax settings (release, error namespac
 | SCIP emission | `AbapProjectIndexer.cs`, `AbapSymbols.cs`, `AbapIndexer.cs` |
 | Components of structures (`ls-field`, `VALUE #( field = … )`, `%tky-TravelID`) | `AbapProjectIndexer.Components.cs` |
 | Dynamic ABAP whose names are known statically (`CREATE OBJECT x TYPE ('ZCL_X')`, `PERFORM … IN PROGRAM`, …) | `AbapProjectIndexer.Dynamic.cs` |
+| Dynamic operands read from database columns, and the table contents in the repository (`data/*.tabu.json`, BC Sets) | `AbapProjectIndexer.Provenance.cs`, `AbapProjectIndexer.TableContents.cs` |
+| Methods of classes outside the sources | `AbapProjectIndexer.ExternalMethods.cs` |
 | CDS and RAP: what the sources declare and reference, readers for DCLS, SRVD and SRVB (no abaplint counterpart) | `Rap/` |
 
 The `Language/` folder is a C# port of the abaplint core (`packages/core` of https://github.com/abaplint/abaplint, MIT;
@@ -124,9 +126,58 @@ literal in the constant's own `VALUE` is not linked. Names that are not plain na
 | `cl_abap_typedescr=>describe_by_name( 'T' )`, `describe_by_name( p_name = 'T' )` of `CL_ABAP_TYPEDESCR`/`DATADESCR`/`ELEMDESCR`/`STRUCTDESCR`/`TABLEDESCR`/`REFDESCR`/`COMPLEXDESCR` | the type, as `CREATE DATA … TYPE ('T')` (the method is the external `CL_ABAP_TYPEDESCR#DESCRIBE_BY_NAME().`, as every method of a class outside the sources) |
 | `cl_abap_classdescr=>describe_by_name( 'C' )` (also `INTFDESCR`, `OBJECTDESCR`) | the class or interface |
 
-Not linked: names known only at run time (computed, read from a table, parameters, class attributes, globals of function
-groups and of programs with includes), dynamic `WHERE`/`SET`/field lists of more than one name, `CALL TRANSACTION` and `CALL SCREEN`
-(no symbols), `CALL METHOD cl_abap_typedescr=>describe_by_name EXPORTING p_name = … RECEIVING …`.
+Not linked: names known only at run time (computed, parameters, class attributes, globals of function groups and of programs
+with includes; read from a table, see below), dynamic `WHERE`/`SET`/field lists of more than one name, `CALL TRANSACTION` and
+`CALL SCREEN` (no symbols), `CALL METHOD cl_abap_typedescr=>describe_by_name EXPORTING p_name = … RECEIVING …`.
+
+### Names read from database tables
+
+Dynamic code often takes its names from a customizing table (`SELECT SINGLE handler_class FROM zdispatch … INTO @lv`,
+`CREATE OBJECT lo TYPE (lv)`). When the operand of any of the dynamic positions above certainly holds a value of a database
+column, it gets a **reference to the column**: `ZDISPATCH#HANDLER_CLASS.` for a table of the sources, the element
+`ZI_X#HANDLERCLASS.` for a CDS entity, `scip-abap abap . . T000#MTEXT.` for a table outside the sources. So *find references* on
+a column (or on `<FIELDNAME>` in the table's `.tabl.xml`) lists the dynamic calls, instantiations, `SUBMIT`s, … that it drives.
+The flows followed, within one method, form or function module (`AbapProjectIndexer.Provenance.cs`):
+
+| Flow | The operand … is the column |
+|---|---|
+| `SELECT SINGLE col FROM tab … INTO @lv` / `INTO @DATA(lv)` / `INTO lv` (old syntax) / `SELECT … ENDSELECT` | `lv` → `TAB#COL.` |
+| `SELECT SINGLE a, b FROM tab INTO (@lv1, @lv2)` | `lv1` → `TAB#A.`, `lv2` → `TAB#B.` (by position) |
+| `SELECT SINGLE * FROM tab INTO @ls`, `SELECT a, b … INTO @ls` (by position into the components), `INTO CORRESPONDING FIELDS OF @ls`, `INTO @DATA(ls)` (by the field's name or `AS` alias) | `ls-col` |
+| `SELECT … INTO TABLE @lt` / `@DATA(lt)` / `APPENDING TABLE`, then `LOOP AT lt INTO ls` / `ASSIGNING <fs>` / `REFERENCE INTO lr`, `READ TABLE lt INTO ls` / `ASSIGNING <fs>`, `lt[ … ]-col`, `VALUE #( lt[ … ]-col OPTIONAL )` | `ls-col`, `<fs>-col`, `lr->col`, `lt[ … ]-col` |
+| `SELECT … FROM zi_cds_entity`, joins with `tab~col` / `alias~col` and `AS` aliases | the CDS element, the column of the table named by the prefix |
+| `lv = ls-col.`, `DATA(lv) = <fs>-col.`, `lv = other.` (copies, at most 8 deep) | what the source holds |
+
+A variable is followed like a variable assigned a literal once: a local of the procedure (or a global of a single-file program),
+never passed where it can change, never spelled where the syntax check recorded nothing; every write to it must be one of the
+flows above (`CLEAR`, `FREE`, `REFRESH`, `SORT` and `DELETE` of a table add no value and are allowed), and no field symbol or
+reference bound to the rows of a table (`LOOP AT lt ASSIGNING <fs>`) may write to them. Several such writes before the operand
+(`IF … SELECT … INTO @lv. ELSE. SELECT … INTO @lv. ENDIF.`) give a reference to each column. Anything else gives no link: a
+value passed through a method parameter or returned, a class attribute, `CONCATENATE` or a string template, `CASE`, a literal
+assigned too, a computed field (`upper( col )`), `SELECT *` from a join, a dynamic `FROM`. SCIP occurrences carry no text of
+their own, so the link is a plain reference (no hover note).
+
+**Possible targets from the table contents.** abapGit's data feature (`zcl_abapgit_data_serializer`, `zcl_abapgit_data_utils`,
+`zif_abapgit_data_config`) writes the rows of a table to `/data/<table>.tabu.json` at the root of the repository (the name in
+lower case, `/` of a namespace as `#`, e.g. `data/#dmo#flight.tabu.json`): a JSON array with one object per row whose keys are the
+lower-case field names (`[ { "mandt": "000", "event": "ORDER", "handler_class": "ZCL_ORDER_HANDLER" } ]`); its settings are in
+`data/<table>.conf.json`. Every `*.tabu.json` of the project (outside hidden folders) is read, and the rows of BC Sets
+(`.scp1.xml`, `SCPRVALS`/`SCPRVALL` entries: table, record number, field, value) are read too. When an operand comes from a column
+whose table has contents, each distinct value of the column is resolved as the dynamic position resolves a literal (a class or
+interface for `CREATE OBJECT`/`CALL METHOD`, a method of the resolved class, a program for `SUBMIT`/`PERFORM … IN PROGRAM`, a form,
+a function module for `CALL FUNCTION`, a table or entity for `FROM (…)`, a type for `CREATE DATA`, …); a value that resolves to
+something in the sources gets a reference on the operand, values that do not resolve (or name something outside the sources)
+are skipped. These are *possible* targets: SCIP has no role for that, so they are ordinary references next to the column's.
+Only the rows a `WHERE` certainly selects are used: the literal (or constant) equalities on key fields among the conditions
+joined by `AND` (`WHERE event = 'ORDER' AND …`, case-insensitive, numbers by value); with `OR`/`NOT` at the top, conditions on
+other fields, or a table expression's key, all rows. The `.tabu.json` files are indexed as `json` documents: the field names of
+the first row are references to the columns, and each value that resolved for some operand is a reference to its target; in a
+BC Set, the table and field names and the resolved values are.
+
+Limits: at most 50 values per operand (the first distinct values in row order), 20 occurrences per value in the data
+documents, 10,000 rows per table, data files of at most 16 MB (larger ones are skipped and logged), JSON nested at most 16 deep;
+malformed JSON or XML (and XML with a DTD) is skipped without an error. Copies are followed 8 steps, a variable with more than
+64 writes is not followed, and at most 4,096 writes are analysed for one operand.
 
 ## CDS and RAP
 
@@ -223,6 +274,12 @@ external class (the syntax check records nothing there).
 - A method called on a class outside the sources is linked only where the class is certain (see "Symbols"): not on the result
   of an external call, on a variable declared from one, or in `CALL METHOD cls=>meth`. abaplint reports a call of a method that a
   class of the sources inherits from a super class outside them as an error, so those calls (and the rest of the block) are missing.
+- Names read from tables (see "Names read from database tables") are followed only within one procedure and only through the
+  flows listed there: not through method parameters, returning values, class attributes, `MOVE-CORRESPONDING`, `ls2 = ls`
+  (structure copies), `CONV`/`COND`/string templates, `LOOP AT … GROUP BY`, `FOR` expressions, `SELECT … INTO TABLE` of elementary
+  rows, or `SELECT *` from joins; the key conditions of `LOOP AT … WHERE`, `READ TABLE … WITH KEY` and table expressions do not
+  narrow the rows; only abapGit's `.tabu.json` and BC Sets are read as table contents (not `.tdat`/view maintenance data or
+  other serializers).
 - Function-module parameters have no definition occurrence (they are declared in the XML).
 - Where the syntax check meets an error (an unknown `Z` object, say), it skips the rest of the enclosing block, as
   abaplint does; references after the error in that block are missing.

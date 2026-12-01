@@ -121,6 +121,7 @@ internal sealed partial class AbapProjectIndexer
         }
 
         ExternalMethodCalls();
+        LoadTableContents(_contentFiles);
         ReferenceCds();
         DeclareRapShapes();
         foreach (var f in _files.Values.Where(f => f.Abap != null))
@@ -165,11 +166,14 @@ internal sealed partial class AbapProjectIndexer
         }
 
         var reg = new Registry(new Config(conf));
-        foreach (var path in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)
-                     .Where(IsSource)
-                     .Select(p => Path.GetRelativePath(_root, p).Replace(Path.DirectorySeparatorChar, '/'))
-                     .Where(p => !p.Split('/').Any(part => part.StartsWith('.') || part is "node_modules" or "bin" or "obj"))
-                     .OrderBy(p => p, StringComparer.Ordinal))
+        var paths = Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)
+            .Where(p => IsSource(p) || IsTableContents(p))
+            .Select(p => Path.GetRelativePath(_root, p).Replace(Path.DirectorySeparatorChar, '/'))
+            .Where(p => !p.Split('/').Any(part => part.StartsWith('.') || part is "node_modules" or "bin" or "obj"))
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToList();
+        _contentFiles.AddRange(paths.Where(IsTableContents));
+        foreach (var path in paths.Where(IsSource))
         {
             var text = new UTF8Encoding(false, false).GetString(File.ReadAllBytes(Path.Combine(_root, path)));
             reg.AddFile(new MemoryFile(path, text));
@@ -1186,6 +1190,7 @@ internal sealed partial class AbapProjectIndexer
             {
                 ".abap" => "abap",
                 ".xml" => "xml",
+                ".json" => "json",
                 ".asbdef" => "bdef",
                 _ => "cds",
             };
