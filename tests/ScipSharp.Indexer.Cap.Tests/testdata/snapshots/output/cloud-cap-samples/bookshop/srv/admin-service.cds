@@ -19,6 +19,8 @@
 //                 > entity Authors as projection on my.Authors
 //                 enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 AdminService/
 //                 relationship scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Authors# reference
+//                 relationship scip-odata odata AdminService . Authors# reference
+//                 relationship scip-odata odata AdminService . EntityContainer#Authors. reference
 //                                  ^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/
 //                                     ^^^^^^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Authors#
 //                                            ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 AdminService/Authors#
@@ -31,6 +33,8 @@
 //               > entity Books as projection on my.Books
 //               enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 AdminService/
 //               relationship scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books# reference
+//               relationship scip-odata odata AdminService . Books# reference
+//               relationship scip-odata odata AdminService . EntityContainer#Books. reference
 //                                ^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/
 //                                   ^^^^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#
 //                                        ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 AdminService/Books#
@@ -43,6 +47,8 @@
 //                > entity Genres as projection on my.Genres
 //                enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 AdminService/
 //                relationship scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Genres# reference
+//                relationship scip-odata odata AdminService . EntityContainer#Genres. reference
+//                relationship scip-odata odata AdminService . Genres# reference
 //                                 ^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/
 //                                    ^^^^^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Genres#
 //                                          ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 AdminService/Genres#

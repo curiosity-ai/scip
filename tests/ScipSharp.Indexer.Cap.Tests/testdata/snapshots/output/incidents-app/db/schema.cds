@@ -106,6 +106,7 @@
 //               enclosing_symbol scip-cap npm @capire/incidents 1.0.0 sap/capire/incidents/Customers#
 //               relationship scip-cap npm @sap/cds . cds/String# type_definition
 //                   ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                               ^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Validation.V1 . Pattern.
 //                                                            ⌃ enclosing_range_end scip-cap npm @capire/incidents 1.0.0 sap/capire/incidents/Customers#creditCardNo.
 //  ⌄ enclosing_range_start scip-cap npm @capire/incidents 1.0.0 sap/capire/incidents/Customers#addresses.
     addresses      : Composition of many Addresses on addresses.customer = $self;
@@ -234,6 +235,7 @@
 //        > @title: Title
 //        relationship scip-cap npm @sap/cds . cds/String# type_definition
 //                   ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                           ^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Label.
 //                                        ⌃ enclosing_range_end scip-cap npm @capire/incidents 1.0.0 sap/capire/incidents/Incidents#title.
 //  ⌄ enclosing_range_start scip-cap npm @capire/incidents 1.0.0 sap/capire/incidents/Incidents#urgency.
     urgency        : Association to Urgency default 'M';

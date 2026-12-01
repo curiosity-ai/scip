@@ -39,6 +39,7 @@
 //        enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#
 //        relationship scip-cap npm @sap/cds . cds/String# type_definition
 //                       ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                     ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                             ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#title.
 //  ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#descr.
     descr    : localized String(1111);
@@ -61,6 +62,7 @@
 //         enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#
 //         relationship scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Authors# type_definition
 //                            ^^^^^^^ reference scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Authors#
+//                                     ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                             ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#author.
 //  ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#genre.
     genre    : Association to Genres;
@@ -107,6 +109,7 @@
 //             ^^^^^^^^ reference scip-cap npm @sap/cds . Currency#
 //                    ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#currency.
 //  ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#image.
+//                         ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#image.`@Org.OData.Core.V1.MediaType`.
     image    : LargeBinary @Core.MediaType: 'image/png';
 //  ^^^^^ definition scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#image.
 //        kind Field
@@ -116,7 +119,16 @@
 //        enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#
 //        relationship scip-cap npm @sap/cds . cds/LargeBinary# type_definition
 //             ^^^^^^^^^^^ reference scip-cap npm @sap/cds . cds/LargeBinary#
+//                          ^^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . MediaType.
+//                          ^^^^^^^^^^^^^^ definition scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#image.`@Org.OData.Core.V1.MediaType`.
+//                                         kind Property
+//                                         display_name @MediaType
+//                                         enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#image.
+//                                         documentation
+//                                         > Annotation `@Org.OData.Core.V1.MediaType`
+//                                         relationship scip-odata odata Org.OData.Core.V1 . MediaType. reference
 //                                                    ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#image.
+//                                                    ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#image.`@Org.OData.Core.V1.MediaType`.
   }
 //⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Books#
   
@@ -150,6 +162,7 @@
 //       enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Authors#
 //       relationship scip-cap npm @sap/cds . cds/String# type_definition
 //                 ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                              ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                      ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Authors#name.
 //  ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 sap/capire/bookshop/Authors#dateOfBirth.
     dateOfBirth  : Date;

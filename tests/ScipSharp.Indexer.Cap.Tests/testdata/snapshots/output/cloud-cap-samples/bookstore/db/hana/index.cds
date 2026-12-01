@@ -19,6 +19,7 @@
 //                                                         > YEARS_BETWEEN(dateOfBirth, dateOfDeath) as age
 //                                                         enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 AdminService/Authors#
 //                                                         relationship scip-cap npm @sap/cds . cds/Integer# type_definition
+//                                                         relationship scip-odata odata AdminService . Authors#age. reference
 //                                                          ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
 //                                                       ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 AdminService/Authors#age.
 //  ⌄ enclosing_range_start scip-cap npm @capire/bookshop 1.0.0 AdminService/Authors#lifetime.
@@ -32,6 +33,7 @@
 //                                                              > YEAR(dateOfBirth) || ' – ' || YEAR(dateOfDeath) as lifetime
 //                                                              enclosing_symbol scip-cap npm @capire/bookshop 1.0.0 AdminService/Authors#
 //                                                              relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                                                              relationship scip-odata odata AdminService . Authors#lifetime. reference
 //                                                                ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                                                            ⌃ enclosing_range_end scip-cap npm @capire/bookshop 1.0.0 AdminService/Authors#lifetime.
   }

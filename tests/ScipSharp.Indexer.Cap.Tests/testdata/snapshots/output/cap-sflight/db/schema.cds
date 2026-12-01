@@ -73,6 +73,7 @@
 //           enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //           relationship scip-cap npm @sap/cds . cds/Integer# type_definition
 //                   ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
+//                                      ^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
 //                                             ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TravelID.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#BeginDate.
     BeginDate      : Date @mandatory;
@@ -84,6 +85,7 @@
 //            enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //            relationship scip-cap npm @sap/cds . cds/Date# type_definition
 //                   ^^^^ reference scip-cap npm @sap/cds . cds/Date#
+//                         ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                 ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#BeginDate.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#EndDate.
     EndDate        : Date @mandatory;
@@ -95,6 +97,7 @@
 //          enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //          relationship scip-cap npm @sap/cds . cds/Date# type_definition
 //                   ^^^^ reference scip-cap npm @sap/cds . cds/Date#
+//                         ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                 ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#EndDate.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#BookingFee.
     BookingFee     : Decimal(16,3) default 0;
@@ -117,6 +120,7 @@
 //             enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //             relationship scip-cap npm @sap/cds . cds/Decimal# type_definition
 //                   ^^^^^^^ reference scip-cap npm @sap/cds . cds/Decimal#
+//                                  ^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
 //                                         ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TotalPrice.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#CurrencyCode.
     CurrencyCode   : Currency default 'EUR';
@@ -150,6 +154,7 @@
 //               enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //               relationship scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/TravelStatus# type_definition
 //                                  ^^^^^^^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/TravelStatus#
+//                                                            ^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
 //                                                                   ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TravelStatus.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#to_Agency.
     to_Agency      : Association to TravelAgency @mandatory;
@@ -161,6 +166,7 @@
 //            enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //            relationship scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/TravelAgency# type_definition
 //                                  ^^^^^^^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/TravelAgency#
+//                                                ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                                        ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#to_Agency.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#to_Customer.
     to_Customer    : Association to Passenger @mandatory;
@@ -172,6 +178,7 @@
 //              enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //              relationship scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Passenger# type_definition
 //                                  ^^^^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Passenger#
+//                                             ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                                     ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#to_Customer.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#to_Booking.
     to_Booking     : Composition of many Booking on to_Booking.to_Travel = $self;
@@ -189,11 +196,28 @@
   };
 // ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
   
+//                     ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#`@Org.OData.Capabilities.V1.FilterRestrictions`.
   annotate Travel with @Capabilities.FilterRestrictions.FilterExpressionRestrictions: [
 //         ^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
+//                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . FilterRestrictions.
+//                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#`@Org.OData.Capabilities.V1.FilterRestrictions`.
+//                                                      kind Property
+//                                                      display_name @FilterRestrictions
+//                                                      enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
+//                                                      documentation
+//                                                      > Annotation `@Org.OData.Capabilities.V1.FilterRestrictions`
+//                                                      relationship scip-odata odata Org.OData.Capabilities.V1 . FilterRestrictions. reference
+//                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . FilterRestrictionsType#FilterExpressionRestrictions.
     { Property: 'BeginDate', AllowedExpressions : 'SingleRange' },
+//    ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . FilterExpressionRestrictionType#Property.
+//               ^^^^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#BeginDate.
+//                           ^^^^^^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . FilterExpressionRestrictionType#AllowedExpressions.
     { Property: 'EndDate', AllowedExpressions : 'SingleRange' }
+//    ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . FilterExpressionRestrictionType#Property.
+//               ^^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#EndDate.
+//                         ^^^^^^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . FilterExpressionRestrictionType#AllowedExpressions.
   ];
+//⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#`@Org.OData.Capabilities.V1.FilterRestrictions`.
   
   
 //⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#
@@ -217,6 +241,7 @@
 //                      ^^^^ reference scip-cap npm @sap/cds . cds/UUID#
 //                         ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingUUID.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingID.
+//                              ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingID.`@Org.OData.Core.V1.Computed`.
     BookingID         : Integer @Core.Computed;
 //  ^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingID.
 //            kind Field
@@ -226,7 +251,16 @@
 //            enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#
 //            relationship scip-cap npm @sap/cds . cds/Integer# type_definition
 //                      ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
+//                               ^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
+//                               ^^^^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingID.`@Org.OData.Core.V1.Computed`.
+//                                             kind Property
+//                                             display_name @Computed
+//                                             enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingID.
+//                                             documentation
+//                                             > Annotation `@Org.OData.Core.V1.Computed`
+//                                             relationship scip-odata odata Org.OData.Core.V1 . Computed. reference
 //                                           ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingID.
+//                                           ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingID.`@Org.OData.Core.V1.Computed`.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingDate.
     BookingDate       : Date;
 //  ^^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingDate.
@@ -248,6 +282,7 @@
 //               enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#
 //               relationship scip-cap npm @sap/cds . cds/String# type_definition
 //                      ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                                 ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                         ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#ConnectionID.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#FlightDate.
     FlightDate        : Date @mandatory;
@@ -259,6 +294,7 @@
 //             enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#
 //             relationship scip-cap npm @sap/cds . cds/Date# type_definition
 //                      ^^^^ reference scip-cap npm @sap/cds . cds/Date#
+//                            ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                    ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#FlightDate.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#FlightPrice.
     FlightPrice       : Decimal(16,3) @mandatory;
@@ -270,6 +306,7 @@
 //              enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#
 //              relationship scip-cap npm @sap/cds . cds/Decimal# type_definition
 //                      ^^^^^^^ reference scip-cap npm @sap/cds . cds/Decimal#
+//                                     ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                             ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#FlightPrice.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#CurrencyCode.
     CurrencyCode      : Currency;
@@ -292,6 +329,7 @@
 //                enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#
 //                relationship scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingStatus# type_definition
 //                                     ^^^^^^^^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingStatus#
+//                                                                ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                                                        ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#BookingStatus.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#to_BookSupplement.
     to_BookSupplement : Composition of many BookingSupplement on to_BookSupplement.to_Booking = $self;
@@ -316,6 +354,7 @@
 //             enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#
 //             relationship scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline# type_definition
 //                                     ^^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Airline#
+//                                              ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                                      ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#to_Carrier.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#to_Customer.
     to_Customer       : Association to Passenger @mandatory;
@@ -327,6 +366,7 @@
 //              enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#
 //              relationship scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Passenger# type_definition
 //                                     ^^^^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Passenger#
+//                                                ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                                        ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#to_Customer.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Booking#to_Travel.
     to_Travel         : Association to Travel;
@@ -386,6 +426,7 @@
 //                        ^^^^ reference scip-cap npm @sap/cds . cds/UUID#
 //                           ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#BookSupplUUID.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#BookingSupplementID.
+//                                ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#BookingSupplementID.`@Org.OData.Core.V1.Computed`.
     BookingSupplementID : Integer @Core.Computed;
 //  ^^^^^^^^^^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#BookingSupplementID.
 //                      kind Field
@@ -395,7 +436,16 @@
 //                      enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#
 //                      relationship scip-cap npm @sap/cds . cds/Integer# type_definition
 //                        ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
+//                                 ^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
+//                                 ^^^^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#BookingSupplementID.`@Org.OData.Core.V1.Computed`.
+//                                               kind Property
+//                                               display_name @Computed
+//                                               enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#BookingSupplementID.
+//                                               documentation
+//                                               > Annotation `@Org.OData.Core.V1.Computed`
+//                                               relationship scip-odata odata Org.OData.Core.V1 . Computed. reference
 //                                             ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#BookingSupplementID.
+//                                             ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#BookingSupplementID.`@Org.OData.Core.V1.Computed`.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#Price.
     Price               : Decimal(16,3) @mandatory;
 //  ^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#Price.
@@ -406,6 +456,7 @@
 //        enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#
 //        relationship scip-cap npm @sap/cds . cds/Decimal# type_definition
 //                        ^^^^^^^ reference scip-cap npm @sap/cds . cds/Decimal#
+//                                       ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                               ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#Price.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#CurrencyCode.
     CurrencyCode        : Currency;
@@ -450,6 +501,7 @@
 //                enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#
 //                relationship scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Supplement# type_definition
 //                                       ^^^^^^^^^^ reference scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Supplement#
+//                                                   ^^^^^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . FieldControl.
 //                                                           ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#to_Supplement.
   };
 // ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/BookingSupplement#
@@ -597,6 +649,7 @@
 //                   ^^^^^^^ reference scip-cap npm @sap/cds . cds/Boolean#
 //                                       ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#GoGreen.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#GreenFee.
+//                                  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#GreenFee.`@Org.OData.Core.V1.Computed`.
     GreenFee       : Decimal(16, 3) @Core.Computed @readonly;
 //  ^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#GreenFee.
 //           kind Field
@@ -606,8 +659,19 @@
 //           enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //           relationship scip-cap npm @sap/cds . cds/Decimal# type_definition
 //                   ^^^^^^^ reference scip-cap npm @sap/cds . cds/Decimal#
+//                                   ^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
+//                                   ^^^^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#GreenFee.`@Org.OData.Core.V1.Computed`.
+//                                                 kind Property
+//                                                 display_name @Computed
+//                                                 enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#GreenFee.
+//                                                 documentation
+//                                                 > Annotation `@Org.OData.Core.V1.Computed`
+//                                                 relationship scip-odata odata Org.OData.Core.V1 . Computed. reference
+//                                                  ^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
+//                                               ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#GreenFee.`@Org.OData.Core.V1.Computed`.
 //                                                         ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#GreenFee.
 //  ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TreesPlanted.
+//                           ⌄ enclosing_range_start scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TreesPlanted.`@Org.OData.Core.V1.Computed`.
     TreesPlanted   : Integer @Core.Computed @readonly;  
 //  ^^^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TreesPlanted.
 //               kind Field
@@ -617,6 +681,16 @@
 //               enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#
 //               relationship scip-cap npm @sap/cds . cds/Integer# type_definition
 //                   ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
+//                            ^^^^^^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
+//                            ^^^^^^^^^^^^^ definition scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TreesPlanted.`@Org.OData.Core.V1.Computed`.
+//                                          kind Property
+//                                          display_name @Computed
+//                                          enclosing_symbol scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TreesPlanted.
+//                                          documentation
+//                                          > Annotation `@Org.OData.Core.V1.Computed`
+//                                          relationship scip-odata odata Org.OData.Core.V1 . Computed. reference
+//                                           ^^^^^^^^ reference scip-odata odata Org.OData.Core.V1 . Computed.
+//                                        ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TreesPlanted.`@Org.OData.Core.V1.Computed`.
 //                                                  ⌃ enclosing_range_end scip-cap npm @capire/sflight 1.0.0 sap/fe/cap/travel/Travel#TreesPlanted.
   };
   

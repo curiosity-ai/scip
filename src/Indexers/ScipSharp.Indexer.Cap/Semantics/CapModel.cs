@@ -99,8 +99,10 @@ internal sealed partial class CapModel
 
         RegisterPhantoms();
         ApplyExtensions();
+        CollectDefAnnotations();
         GenerateTexts();
         AutoExpose();
+        GenerateDraftElements();
     }
 
     /// <summary>Does <paramref name="def"/> (or an aspect it includes) declare a <c>localized</c> element?</summary>
@@ -133,6 +135,7 @@ internal sealed partial class CapModel
     /// </summary>
     private void GenerateTexts()
     {
+        var fioriDraft = FioriDraftEnabled();
         foreach (var def in Defs.Values.Where(d => d.Kind == DefinitionKind.Entity && d.Syntax is not null && d.Query is null && !d.IsPhantom).ToList())
         {
             if (!HasLocalized(def, 0) || Defs.ContainsKey(def.FullName + ".texts"))
@@ -153,6 +156,14 @@ internal sealed partial class CapModel
             def.OwnElements.Add(textsAssociation);
             def.OwnElements.Add(localizedAssociation);
             def.Generated.AddRange([texts, locale, textsAssociation, localizedAssociation]);
+            if (fioriDraft.Contains(def))
+            {
+                // Draft-enabled localized data: the texts entity gets a generated UUID key `ID_texts`.
+                var idTexts = new Member("ID_texts", MemberKind.Element, texts, null, def.File, def.Scope) { GeneratedDoc = "Generated key of the texts entity of a `@fiori.draft.enabled` entity." };
+                idTexts.Symbol = MemberSymbol(texts.Symbol, idTexts);
+                texts.OwnElements.Insert(0, idTexts);
+                def.Generated.Add(idTexts);
+            }
         }
 
         ClearMemberCaches();

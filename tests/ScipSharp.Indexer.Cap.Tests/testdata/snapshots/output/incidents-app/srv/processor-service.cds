@@ -20,6 +20,8 @@
 //                   > entity Incidents as projection on my.Incidents
 //                   enclosing_symbol scip-cap npm @capire/incidents 1.0.0 ProcessorService/
 //                   relationship scip-cap npm @capire/incidents 1.0.0 sap/capire/incidents/Incidents# reference
+//                   relationship scip-odata odata ProcessorService . EntityContainer#Incidents. reference
+//                   relationship scip-odata odata ProcessorService . Incidents# reference
 //                                    ^^ reference scip-cap npm @capire/incidents 1.0.0 sap/capire/incidents/
 //                                       ^^^^^^^^^ reference scip-cap npm @capire/incidents 1.0.0 sap/capire/incidents/Incidents#
 //                                                ⌃ enclosing_range_end scip-cap npm @capire/incidents 1.0.0 ProcessorService/Incidents#

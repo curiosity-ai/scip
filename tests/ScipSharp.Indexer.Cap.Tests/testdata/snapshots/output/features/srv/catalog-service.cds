@@ -14,6 +14,9 @@
     /** Books for browsing. */
 //  ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 CatalogService/Books#
     @readonly entity Books as projection on lib.Books {
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . InsertRestrictions.
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . UpdateRestrictions.
+//   ^^^^^^^^ reference scip-odata odata Org.OData.Capabilities.V1 . DeleteRestrictions.
 //                   ^^^^^ definition scip-cap npm @test/features 1.2.3 CatalogService/Books#
 //                         kind Class
 //                         display_name Books
@@ -23,6 +26,8 @@
 //                         documentation
 //                         > Books for browsing.
 //                         relationship scip-cap npm @test/features 1.2.3 test/library/Books# reference
+//                         relationship scip-odata odata CatalogService . Books# reference
+//                         relationship scip-odata odata CatalogService . EntityContainer#Books. reference
 //                                          ^^^ reference scip-cap npm @test/features 1.2.3 test/library/
 //                                              ^^^^^ reference scip-cap npm @test/features 1.2.3 test/library/Books#
       *,
@@ -37,6 +42,7 @@
 //                              > author.name as authorName
 //                              enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/Books#
 //                              relationship scip-cap npm @test/features 1.2.3 test/library/Authors#name. reference
+//                              relationship scip-odata odata CatalogService . Books#authorName. reference
 //                            ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 CatalogService/Books#authorName.
       genre : redirected to Genres,
 //    ^^^^^ reference scip-cap npm @test/features 1.2.3 test/library/Books#genre.
@@ -48,6 +54,7 @@
 //          enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/Books#
 //          relationship scip-cap npm @test/features 1.2.3 CatalogService/Genres# type_definition
 //          relationship scip-cap npm @test/features 1.2.3 test/library/Books#genre. reference
+//          relationship scip-odata odata CatalogService . Books#genre. reference
 //                          ^^^^^^ reference scip-cap npm @test/features 1.2.3 CatalogService/Genres#
 //    ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 CatalogService/Books#writer.
       author as writer { name, born }
@@ -59,6 +66,7 @@
 //                     > author as writer { name, born }
 //                     enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/Books#
 //                     relationship scip-cap npm @test/features 1.2.3 test/library/Books#author. reference
+//                     relationship scip-odata odata CatalogService . Books#writer. reference
 //                       ^^^^ reference scip-cap npm @test/features 1.2.3 test/library/Authors#name.
 //                             ^^^^ reference scip-cap npm @test/features 1.2.3 test/library/Authors#born.
 //                                  ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 CatalogService/Books#writer.
@@ -74,6 +82,7 @@
 //                     signature_documentation
 //                     > action addToCart(quantity : Integer @assert.range: [1, 10]) returns Cart
 //                     enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/Books#
+//                     relationship scip-odata odata CatalogService . addToCart(). reference
 //                     ^^^^^^^^ definition scip-cap npm @test/features 1.2.3 CatalogService/Books#addToCart().(quantity)
 //                              kind Parameter
 //                              display_name quantity
@@ -82,6 +91,8 @@
 //                              enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/Books#addToCart().
 //                              relationship scip-cap npm @sap/cds . cds/Integer# type_definition
 //                                ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
+//                                         ^^^^^^^^^^^^ reference scip-odata odata Org.OData.Validation.V1 . Minimum.
+//                                         ^^^^^^^^^^^^ reference scip-odata odata Org.OData.Validation.V1 . Maximum.
 //                                                                        ^^^^ reference scip-cap npm @test/features 1.2.3 CatalogService/Cart#
 //                                                             ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 CatalogService/Books#addToCart().(quantity)
 //                                                                           ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 CatalogService/Books#addToCart().
@@ -93,6 +104,7 @@
 //                        signature_documentation
 //                        > function stockLevel() returns Integer
 //                        enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/Books#
+//                        relationship scip-odata odata CatalogService . stockLevel(). reference
 //                                  ^^^^^^^ reference scip-cap npm @sap/cds . cds/Integer#
 //                                        ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 CatalogService/Books#stockLevel().
     };
@@ -107,6 +119,8 @@
 //                 > entity Authors as projection on lib.Authors
 //                 enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/
 //                 relationship scip-cap npm @test/features 1.2.3 test/library/Authors# reference
+//                 relationship scip-odata odata CatalogService . Authors# reference
+//                 relationship scip-odata odata CatalogService . EntityContainer#Authors. reference
 //                                  ^^^ reference scip-cap npm @test/features 1.2.3 test/library/
 //                                      ^^^^^^^ reference scip-cap npm @test/features 1.2.3 test/library/Authors#
 //                                             ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 CatalogService/Authors#
@@ -120,6 +134,8 @@
 //                > entity Genres as projection on lib.Genres
 //                enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/
 //                relationship scip-cap npm @test/features 1.2.3 test/library/Genres# reference
+//                relationship scip-odata odata CatalogService . EntityContainer#Genres. reference
+//                relationship scip-odata odata CatalogService . Genres# reference
 //                                 ^^^ reference scip-cap npm @test/features 1.2.3 test/library/
 //                                     ^^^^^^ reference scip-cap npm @test/features 1.2.3 test/library/Genres#
 //                                           ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 CatalogService/Genres#
@@ -132,6 +148,7 @@
 //            signature_documentation
 //            > type Cart
 //            enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/
+//            relationship scip-odata odata CatalogService . Cart# reference
 //    ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 CatalogService/Cart#items.
       items : many {
 //    ^^^^^ definition scip-cap npm @test/features 1.2.3 CatalogService/Cart#items.
@@ -177,6 +194,7 @@
 //                     signature_documentation
 //                     > action submitOrder(book : Books:ID, quantity : Integer) returns { orderID : UUID; }
 //                     enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/
+//                     relationship scip-odata odata CatalogService . submitOrder(). reference
 //                     ^^^^ definition scip-cap npm @test/features 1.2.3 CatalogService/submitOrder().(book)
 //                          kind Parameter
 //                          display_name book
@@ -255,6 +273,8 @@
 //                 > entity Popular as select from lib.Books mixin { toAuthor : Association to Authors on toAuthor.ID = $projection.authorID; } into { ID, title, author.ID as authorID, toAuthor } where stock > 0
 //                 enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/
 //                 relationship scip-cap npm @test/features 1.2.3 test/library/Books# reference
+//                 relationship scip-odata odata CatalogService . EntityContainer#Popular. reference
+//                 relationship scip-odata odata CatalogService . Popular# reference
 //                                ^^^ reference scip-cap npm @test/features 1.2.3 test/library/
 //                                    ^^^^^ reference scip-cap npm @test/features 1.2.3 test/library/Books#
 //    ⌄ enclosing_range_start scip-cap npm @test/features 1.2.3 CatalogService/Popular#toAuthor.
@@ -266,6 +286,7 @@
 //             > toAuthor : Association to Authors on toAuthor.ID = $projection.authorID
 //             enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/Popular#
 //             relationship scip-cap npm @test/features 1.2.3 CatalogService/Authors# type_definition
+//             relationship scip-odata odata CatalogService . Popular#toAuthor. reference
 //                              ^^^^^^^ reference scip-cap npm @test/features 1.2.3 CatalogService/Authors#
 //                                         ^^^^^^^^ reference scip-cap npm @test/features 1.2.3 CatalogService/Popular#toAuthor.
 //                                                  ^^ reference scip-cap npm @sap/cds . cuid#ID.
@@ -287,6 +308,7 @@
 //                          > author.ID as authorID
 //                          enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/Popular#
 //                          relationship scip-cap npm @sap/cds . cuid#ID. reference
+//                          relationship scip-odata odata CatalogService . Popular#authorID. reference
 //                        ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 CatalogService/Popular#authorID.
       toAuthor
 //    ^^^^^^^^ reference scip-cap npm @test/features 1.2.3 CatalogService/Popular#toAuthor.
@@ -309,6 +331,7 @@
 //                                       > name || ' (' || born || ')' as label
 //                                       enclosing_symbol scip-cap npm @test/features 1.2.3 CatalogService/Authors#
 //                                       relationship scip-cap npm @sap/cds . cds/String# type_definition
+//                                       relationship scip-odata odata CatalogService . Authors#label. reference
 //                                         ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
 //                                     ⌃ enclosing_range_end scip-cap npm @test/features 1.2.3 CatalogService/Authors#label.
   }

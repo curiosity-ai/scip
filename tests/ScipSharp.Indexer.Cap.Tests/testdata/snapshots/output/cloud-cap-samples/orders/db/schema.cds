@@ -33,6 +33,7 @@
 //          > @title: Order Number
 //          relationship scip-cap npm @sap/cds . cds/String# type_definition
 //             ^^^^^^ reference scip-cap npm @sap/cds . cds/String#
+//                         ^^^^^ reference scip-odata odata com.sap.vocabularies.Common.v1 . Label.
 //                                            ⌃ enclosing_range_end scip-cap npm @capire/orders 1.0.0 sap/capire/orders/Orders#OrderNo.
 //  ⌄ enclosing_range_start scip-cap npm @capire/orders 1.0.0 sap/capire/orders/Orders#Items.
     Items    : Composition of many {
