@@ -45,7 +45,7 @@ internal static class TestSupport
     }
 
     /// <summary>The symbols referenced (or defined) at each occurrence of <paramref name="text"/> in a document's source, in order.</summary>
-    public static List<string> SymbolsAt(Index index, string path, string source, string text, bool definitions = false)
+    public static List<string> SymbolsAt(Index index, string path, string source, string text, bool definitions = false, bool shorten = true)
     {
         var doc = index.Documents.Single(d => d.RelativePath == path);
         var lines = source.Split('\n');
@@ -66,7 +66,7 @@ internal static class TestSupport
                 var isDef = (occ.SymbolRoles & (int)SymbolRole.Definition) != 0;
                 if (isDef == definitions && occ.SingleLineRange is { } r && r.Line == line && r.StartCharacter == col && r.EndCharacter == col + text.Length)
                 {
-                    result.Add(Short(occ.Symbol));
+                    result.Add(shorten ? Short(occ.Symbol) : occ.Symbol);
                 }
             }
 

@@ -9,9 +9,12 @@
 // ^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#controllerName.
 //                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductDetail#
    xmlns="sap.m"
+   xmlns:c="demo.shop.control"
+   xmlns:core="sap.ui.core"
    xmlns:mvc="sap.ui.core.mvc">
    <Page id="detailPage" title="{i18n>detailTitle}" showNavButton="true" navButtonPress="onNavBack"
 //  ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#
+//  ^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#content.
 //           ^^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`ProductDetail.view`#detailPage.
 //                      kind Field
 //                      display_name detailPage
@@ -22,11 +25,12 @@
 //                                    ^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#detailTitle.
 //                                                  ^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#showNavButton.
 //                                                                       ^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#navButtonPress.
-//                                                                                       ^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductDetail#onNavBack().
+//                                                                                       ^^^^^^^^^ reference scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail#onNavBack().
     binding="{/Products(42)}">
 //             ^^^^^^^^ reference scip-odata odata CatalogService . EntityContainer#Products.
     <ObjectHeader title="{name}" number="{price}" numberUnit="{currency_code}">
 //   ^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectHeader#
+//   ^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#content.
 //                ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectHeader#title.
 //                        ^^^^ reference scip-odata odata CatalogService . Products#name.
 //                               ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectHeader#number.
@@ -47,23 +51,60 @@
     </ObjectHeader>
     <List items="{reviews}" headerText="{i18n>reviews}">
 //   ^^^^ reference scip-ui5 ui5 sap.m . sap/m/List#
-//        ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/List#items.
+//   ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#content.
+//        ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListBase#items.
 //                ^^^^^^^ reference scip-odata odata CatalogService . Products#reviews.
-//                          ^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/List#headerText.
+//                          ^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListBase#headerText.
 //                                       ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
 //                                            ^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#reviews.
      <StandardListItem title="{author}" description="{text}" counter="{rating}"/>
 //    ^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/StandardListItem#
+//    ^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListBase#items.
 //                     ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/StandardListItem#title.
 //                             ^^^^^^ reference scip-odata odata CatalogService . Reviews#author.
 //                                      ^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/StandardListItem#description.
 //                                                    ^^^^ reference scip-odata odata CatalogService . Reviews#text.
-//                                                           ^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/StandardListItem#counter.
+//                                                           ^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListItemBase#counter.
 //                                                                     ^^^^^^ reference scip-odata odata CatalogService . Reviews#rating.
     </List>
+    <c:Rating value="{rating}" maxValue="5" change=".onRatingChange" visible="true" colour="red">
+//     ^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Rating#
+//     ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#content.
+//            ^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Rating#value.
+//                             ^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Rating#maxValue.
+//                                          ^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Rating#change.
+//                                                   ^^^^^^^^^^^^^^ reference scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail#onRatingChange().
+//                                                                   ^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/Control#visible.
+//                                                                                  ^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Rating#colour.
+//                                                                                         diagnostic Warning:
+//                                                                                         > colour is not a property, event, aggregation or association of demo.shop.control.Rating (UI5 metadata: OpenUI5 1.136.22)
+     <core:Icon src="sap-icon://favorite"/>
+//         ^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/Icon#
+//         ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Rating#icons.
+//              ^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/Icon#src.
+    </c:Rating>
+    <c:Badge text="{name}" highlighted="true" press="onRatingChange" busy="false"/>
+//     ^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Badge#
+//     ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#content.
+//           ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Badge#text.
+//                  ^^^^ reference scip-odata odata CatalogService . Products#name.
+//                         ^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Badge#highlighted.
+//                                            ^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/control/Badge#press.
+//                                                   ^^^^^^^^^^^^^^ reference scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail#onRatingChange().
+//                                                                   ^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/Control#busy.
+    <Button text="Back" tap=".onNavBack" enabled="true"/>
+//   ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#
+//   ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#content.
+//          ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#text.
+//                      ^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#tap.
+//                          diagnostic Information:
+//                          > event tap of sap.m.Button is deprecated
+//                            ^^^^^^^^^ reference scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductDetail.controller.ts`/ProductDetail#onNavBack().
+//                                       ^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#enabled.
     <mvc:XMLView viewName="demo.shop.view.App"/>
 //       ^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/XMLView#
-//               ^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/XMLView#viewName.
+//       ^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Page#content.
+//               ^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#viewName.
 //                         ^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`App.view`#
    </Page>
   </mvc:View>

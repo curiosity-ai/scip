@@ -20,6 +20,8 @@ public sealed class Ui5Indexer : IIndexer
              --package-name=<name>     package of files outside any component (default: the project directory name)
              --package-version=<v>     version of components without sap.app/applicationVersion (default: empty)
              --no-scripts              do not emit documents for controller/module scripts (.js/.ts)
+             --no-typescript-links     use scip-ui5 symbols for controller/module members instead of the symbols
+                                       `scip index typescript` emits for them
              --exclude=<dir>           also skip directories with this name (repeatable)
         """;
 
@@ -56,6 +58,10 @@ public sealed class Ui5Indexer : IIndexer
             else if (arg == "--no-scripts")
             {
                 opts = opts with { IndexScripts = false };
+            }
+            else if (arg == "--no-typescript-links")
+            {
+                opts = opts with { LinkTypeScript = false };
             }
             else
             {

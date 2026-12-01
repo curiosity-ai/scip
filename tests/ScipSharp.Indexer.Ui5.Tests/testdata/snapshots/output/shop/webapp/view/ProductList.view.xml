@@ -15,6 +15,7 @@
    xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
    <f:DynamicPage id="page" title="{i18n>listTitle}">
 //    ^^^^^^^^^^^ reference scip-ui5 ui5 sap.f . sap/f/DynamicPage#
+//    ^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#content.
 //                    ^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`ProductList.view`#page.
 //                         kind Field
 //                         display_name page
@@ -36,7 +37,7 @@
 //                                ^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/model/formatter#
 //                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/model/type/Currency#
       items="{
-//    ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Table#items.
+//    ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListBase#items.
        path: '/Products',
 //             ^^^^^^^^ reference scip-odata odata CatalogService . EntityContainer#Products.
        parameters: { $expand: 'category', $select: 'name,price' },
@@ -51,29 +52,33 @@
 //                               ^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onDataReceived().
       }"
       growing="true">
-//    ^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Table#growing.
+//    ^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListBase#growing.
       <headerToolbar>
-//     ^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Table#headerToolbar.
+//     ^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListBase#headerToolbar.
        <OverflowToolbar>
 //      ^^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/OverflowToolbar#
         <Title text="{i18n>productCount}"/>
 //       ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Title#
+//       ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Toolbar#content.
 //             ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Title#text.
 //                    ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
 //                         ^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#productCount.
         <ToolbarSpacer/>
 //       ^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ToolbarSpacer#
+//       ^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Toolbar#content.
         <SearchField search=".onSearch" width="15rem"/>
 //       ^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/SearchField#
+//       ^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Toolbar#content.
 //                   ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/SearchField#search.
-//                            ^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onSearch().
+//                            ^^^^^^^^ reference scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductList.controller.js`/onSearch0:
 //                                      ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/SearchField#width.
         <Button icon="sap-icon://save" press="cmd:Save" tooltip="{i18n>save}"/>
 //       ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#
+//       ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Toolbar#content.
 //              ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#icon.
 //                                     ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#press.
 //                                                ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#commands.Save.
-//                                                      ^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Button#tooltip.
+//                                                      ^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/Element#tooltip.
 //                                                                ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
 //                                                                     ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#save.
        </OverflowToolbar>
@@ -83,23 +88,25 @@
        <Column><Text text="{i18n>columnName}"/></Column>
 //      ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Column#
 //              ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Text#
+//              ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Column#header.
 //                   ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Text#text.
 //                          ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
 //                               ^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#columnName.
        <Column><Text text="{i18n>columnPrice}"/></Column>
 //      ^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Column#
 //              ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Text#
+//              ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Column#header.
 //                   ^^^^ reference scip-ui5 ui5 sap.m . sap/m/Text#text.
 //                          ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/Component#models.i18n.
 //                               ^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/i18n/i18n#columnPrice.
       </columns>
       <items>
-//     ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/Table#items.
+//     ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListBase#items.
        <ColumnListItem type="Navigation" press=".onPress($event, ${ID})" app:productId="{ID}">
 //      ^^^^^^^^^^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ColumnListItem#
-//                     ^^^^ reference scip-ui5 ui5 sap.m . sap/m/ColumnListItem#type.
-//                                       ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ColumnListItem#press.
-//                                               ^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/controller/ProductList#onPress().
+//                     ^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListItemBase#type.
+//                                       ^^^^^ reference scip-ui5 ui5 sap.m . sap/m/ListItemBase#press.
+//                                               ^^^^^^^ reference scip-typescript npm demo-shop 1.0.0 webapp/controller/`ProductList.controller.js`/onPress0:
 //                                                                 ^^ reference scip-odata odata CatalogService . Products#ID.
 //                                                                                       ^^ reference scip-odata odata CatalogService . Products#ID.
         <cells>
@@ -129,11 +136,11 @@
 //                     ^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectStatus#text.
 //                                    ^^^^^^ reference scip-odata odata CatalogService . Products#status.
 //                                                         ^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/model/formatter#
-//                                                                   ^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/model/formatter#statusText().
+//                                                                   ^^^^^^^^^^ reference scip-typescript npm demo-shop 1.0.0 webapp/model/`formatter.js`/statusText0:
           icon="{= Formatter.icon(${status}) }"/>
 //        ^^^^ reference scip-ui5 ui5 sap.m . sap/m/ObjectStatus#icon.
 //                 ^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/model/formatter#
-//                           ^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/model/formatter#icon().
+//                           ^^^^ reference scip-typescript npm demo-shop 1.0.0 webapp/model/`formatter.js`/icon0:
 //                                  ^^^^^^ reference scip-odata odata CatalogService . Products#status.
         </cells>
        </ColumnListItem>
@@ -143,6 +150,7 @@
    </f:DynamicPage>
    <core:Fragment fragmentName="demo.shop.view.HelloDialog" type="XML"/>
 //       ^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/Fragment#
+//       ^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/mvc/View#content.
 //                ^^^^^^^^^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/Fragment#fragmentName.
 //                              ^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-ui5 ui5 demo.shop 1.2.0 demo/shop/view/`HelloDialog.fragment`#
 //                                                          ^^^^ reference scip-ui5 ui5 sap.ui.core . sap/ui/core/Fragment#type.

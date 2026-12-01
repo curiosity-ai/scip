@@ -1,6 +1,8 @@
 <mvc:View
 	controllerName="demo.shop.controller.ProductDetail"
 	xmlns="sap.m"
+	xmlns:c="demo.shop.control"
+	xmlns:core="sap.ui.core"
 	xmlns:mvc="sap.ui.core.mvc">
 	<Page id="detailPage" title="{i18n>detailTitle}" showNavButton="true" navButtonPress="onNavBack"
 		binding="{/Products(42)}">
@@ -12,6 +14,11 @@
 		<List items="{reviews}" headerText="{i18n>reviews}">
 			<StandardListItem title="{author}" description="{text}" counter="{rating}"/>
 		</List>
+		<c:Rating value="{rating}" maxValue="5" change=".onRatingChange" visible="true" colour="red">
+			<core:Icon src="sap-icon://favorite"/>
+		</c:Rating>
+		<c:Badge text="{name}" highlighted="true" press="onRatingChange" busy="false"/>
+		<Button text="Back" tap=".onNavBack" enabled="true"/>
 		<mvc:XMLView viewName="demo.shop.view.App"/>
 	</Page>
 </mvc:View>

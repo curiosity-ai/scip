@@ -8,7 +8,7 @@
   
    return {
     statusText: function (sStatus) {
-//  ^^^^^^^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/model/formatter#statusText().
+//  ^^^^^^^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/model/`formatter.js`/statusText0:
 //             kind Method
 //             display_name statusText
 //             documentation
@@ -17,7 +17,7 @@
     },
   
     icon: function (sStatus) {
-//  ^^^^ definition scip-ui5 ui5 demo.shop 1.2.0 demo/shop/model/formatter#icon().
+//  ^^^^ definition scip-typescript npm demo-shop 1.0.0 webapp/model/`formatter.js`/icon0:
 //       kind Method
 //       display_name icon
 //       documentation

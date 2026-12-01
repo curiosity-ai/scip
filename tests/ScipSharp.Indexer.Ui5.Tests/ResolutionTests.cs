@@ -179,10 +179,11 @@ public class ResolutionTests
     {
         await Assert.That(At("webapp/view/Outer.fragment.xml", "onOuter")).IsEquivalentTo(new[] { "my.app my/app/controller/Main#onOuter()." });
         await Assert.That(At("webapp/view/Inner.fragment.xml", "onInner")).IsEquivalentTo(new[] { "my.app my/app/controller/Main#onInner()." });
-        await Assert.That(At("webapp/view/Loaded.fragment.xml", "onLoaded")).IsEquivalentTo(new[] { "my.app my/app/controller/Other#onLoaded()." });
+        // `onLoaded: function` is an object-literal property: linked to the TypeScript indexer's symbol (no package.json: `. .`).
+        await Assert.That(At("webapp/view/Loaded.fragment.xml", "onLoaded")).IsEquivalentTo(new[] { ". webapp/controller/`Other.controller.js`/onLoaded0:" });
         // byId in the controller finds the id defined in the fragment it loads.
         await Assert.That(At("webapp/controller/Other.controller.js", "\"b\"".Trim('"'))).Contains("my.app my/app/view/`Loaded.fragment`#b.");
-        await Assert.That(At("webapp/controller/Other.controller.js", "onLoaded", definitions: true)).IsEquivalentTo(new[] { "my.app my/app/controller/Other#onLoaded()." });
+        await Assert.That(At("webapp/controller/Other.controller.js", "onLoaded", definitions: true)).IsEquivalentTo(new[] { ". webapp/controller/`Other.controller.js`/onLoaded0:" });
     }
 
     [Test]
@@ -232,6 +233,6 @@ public class ResolutionTests
         await Assert.That(external).Contains("sap.m sap/m/Page#title.");
         // Everything of the service is defined by its metadata, except annotations that no annotation document defines.
         await Assert.That(external.Where(s => s.StartsWith("ZSRV ", StringComparison.Ordinal)).ToArray()).IsEquivalentTo(new[] { "ZSRV Item#`@com.sap.vocabularies.UI.v1.LineItem#Q`." });
-        await Assert.That(external).DoesNotContain("my.app my/app/controller/Other#onLoaded().");
+        await Assert.That(external).DoesNotContain(". webapp/controller/`Other.controller.js`/onLoaded0:");
     }
 }

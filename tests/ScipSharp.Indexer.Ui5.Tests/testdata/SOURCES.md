@@ -3,7 +3,13 @@
 ## `snapshots/input/shop`
 
 Written for this project (no third-party content): a small freestyle UI5 app with a manifest, three views, a fragment,
-i18n bundles, OData V4 metadata, an annotation document and controller/module scripts. Same licence as the repository.
+i18n bundles, OData V4 metadata, an annotation document, controller/module scripts, a JS and a TS custom control and a
+`package.json` (TypeScript-indexer package naming). Same licence as the repository.
+
+## `linking/tricky`
+
+Written for this project: controllers whose object-literal property numbering and class members exercise the linking
+with the TypeScript indexer (`CrossIndexerTests`). Same licence as the repository.
 
 ## `corpus/` — real-world samples (Apache-2.0)
 
