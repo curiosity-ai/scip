@@ -96,8 +96,7 @@ internal sealed class ComposerProject
     private static string? SynthesizeComposerJson(string root)
     {
         var files = new List<string>();
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
-        foreach (var f in Directory.EnumerateFiles(root, "*.php", options).OrderBy(f => f, StringComparer.Ordinal))
+        foreach (var f in ScipSharp.Indexing.ProjectFiles.EnumerateFiles(root, "*.php").OrderBy(f => f, StringComparer.Ordinal))
         {
             var rel = Path.GetRelativePath(root, f).Replace(Path.DirectorySeparatorChar, '/');
             if (rel.StartsWith("vendor/", StringComparison.Ordinal) || rel.StartsWith("node_modules/", StringComparison.Ordinal)
@@ -328,7 +327,7 @@ internal sealed class ComposerProject
         }
         else if (Directory.Exists(path))
         {
-            files = Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System })
+            files = ScipSharp.Indexing.ProjectFiles.EnumerateFiles(path)
                 .Where(f => f.EndsWith(".php", StringComparison.Ordinal) || f.EndsWith(".inc", StringComparison.Ordinal) || f.EndsWith(".hh", StringComparison.Ordinal))
                 .OrderBy(f => f, StringComparer.Ordinal);
         }

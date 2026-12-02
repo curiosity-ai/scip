@@ -27,11 +27,19 @@ public sealed class SourceFile
     public static SourceFile FromPath(string absolutePath, string relativePath) =>
         new(absolutePath, relativePath, File.ReadAllText(absolutePath));
 
+    // Every file below the directory, without descending into a linked directory (or reading a linked file): a link back
+    // to an ancestor would otherwise list the tree again on every level until the operating system refuses.
+    private static readonly EnumerationOptions NoLinks = new()
+    {
+        RecurseSubdirectories = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+
     /// <summary>Recursively reads every regular file under <paramref name="directory"/>.</summary>
     public static List<SourceFile> FromDirectory(string directory)
     {
         var result = new List<SourceFile>();
-        foreach (var path in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+        foreach (var path in Directory.EnumerateFiles(directory, "*", NoLinks))
         {
             result.Add(FromPath(path, Path.GetRelativePath(directory, path)));
         }

@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
@@ -272,7 +273,7 @@ internal static partial class Workspace
             var name = Path.GetFileNameWithoutExtension(projectPath);
             var bin = Path.Combine(Path.GetDirectoryName(projectPath)!, "bin");
             return Directory.Exists(bin)
-                ? Directory.EnumerateFiles(bin, name + ".dll", SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault()
+                ? ProjectFiles.EnumerateFiles(bin, name + ".dll").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault()
                 : null;
         }
         catch (IOException)

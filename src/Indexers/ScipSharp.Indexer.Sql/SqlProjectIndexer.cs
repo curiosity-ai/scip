@@ -82,7 +82,8 @@ public sealed class SqlProjectIndexer(string root, SqlIndexerOptions options, Ac
                 var name = Path.GetFileName(entry);
                 if (Directory.Exists(entry))
                 {
-                    if (!options.ExcludedDirectories.Contains(name) && !name.StartsWith('.'))
+                    // A linked directory is not followed: a link back to an ancestor would list the tree again and again.
+                    if (!options.ExcludedDirectories.Contains(name) && !name.StartsWith('.') && !ProjectFiles.IsLinkedDirectory(entry))
                     {
                         stack.Push(entry);
                     }

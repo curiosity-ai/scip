@@ -170,37 +170,16 @@ internal sealed class DelphiProjectIndexer
 
     private void Discover()
     {
-        var all = new List<string>();
-        var pending = new Stack<string>();
-        pending.Push(_root);
-        while (pending.Count > 0)
-        {
-            var dir = pending.Pop();
-            IEnumerable<string> files, dirs;
-            try
-            {
-                files = Directory.EnumerateFiles(dir).ToList();
-                dirs = Directory.EnumerateDirectories(dir).ToList();
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                _warn($"warning: cannot list {dir}: {e.Message}");
-                continue;
-            }
-
-            all.AddRange(files);
-            foreach (var d in dirs)
-            {
-                var name = Path.GetFileName(d);
-                if (ExcludedDirectories.Contains(name) || _options.Excludes.Any(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(Path.GetFullPath(Path.Combine(_root, x)).TrimEnd(Path.DirectorySeparatorChar), d, StringComparison.OrdinalIgnoreCase)))
+        var all = ProjectFiles.EnumerateFiles(
+                _root,
+                skipDirectory: d =>
                 {
-                    continue;
-                }
-
-                pending.Push(d);
-            }
-        }
+                    var name = Path.GetFileName(d);
+                    return ExcludedDirectories.Contains(name) || _options.Excludes.Any(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(Path.GetFullPath(Path.Combine(_root, x)).TrimEnd(Path.DirectorySeparatorChar), d, StringComparison.OrdinalIgnoreCase));
+                },
+                onError: (dir, e) => _warn($"warning: cannot list {dir}: {e.Message}"))
+            .ToList();
 
         all.Sort((a, b) => string.CompareOrdinal(Relative(a), Relative(b)));
         foreach (var f in all)

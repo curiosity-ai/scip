@@ -334,7 +334,8 @@ public sealed class RubyIndexer : IIndexer
                 var name = Path.GetFileName(sub);
                 var rel = Path.GetRelativePath(root, sub).Replace('\\', '/');
                 // Externally-owned RBIs would need the per-file gem mapping of upstream; see README.
-                if (SkippedDirectories.Contains(name) || rel is "sorbet/rbi/gems" or "sorbet/rbi/annotations" or "sorbet/rbi/dsl")
+                // A linked directory is not followed: a link back to an ancestor would list the tree again and again.
+                if (SkippedDirectories.Contains(name) || rel is "sorbet/rbi/gems" or "sorbet/rbi/annotations" or "sorbet/rbi/dsl" || ProjectFiles.IsLinkedDirectory(sub))
                 {
                     continue;
                 }
