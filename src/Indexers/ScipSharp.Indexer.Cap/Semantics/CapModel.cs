@@ -105,28 +105,51 @@ internal sealed partial class CapModel
         GenerateDraftElements();
     }
 
-    /// <summary>Does <paramref name="def"/> (or an aspect it includes) declare a <c>localized</c> element?</summary>
-    private bool HasLocalized(Def def, int depth)
+    /// <summary>
+    /// Does <paramref name="def"/> (or an aspect it includes, at any depth) declare a <c>localized</c> element? Walks the
+    /// include graph once with a visited set: following every path of `aspect X : Y, Z; aspect Y : X, Z; …` was exponential.
+    /// <paramref name="known"/> holds finished answers: a false one covers everything its definition reaches.
+    /// </summary>
+    private bool HasLocalized(Def def, Dictionary<Def, bool> known)
     {
-        if (depth > 20)
+        if (known.TryGetValue(def, out var answer))
         {
-            return false;
+            return answer;
         }
 
-        if (def.OwnElements.Any(m => m.Decl?.IsLocalized == true))
+        HashSet<Def> visited = [];
+        Stack<Def> pending = new([def]);
+        var found = false;
+        while (!found && pending.TryPop(out var d))
         {
-            return true;
-        }
-
-        foreach (var (name, scope) in (def.Syntax?.Includes.Select(n => (n, def.Scope)) ?? []).Concat(def.Includes))
-        {
-            if (ResolveDefOnly(name, scope) is { } include && include != def && HasLocalized(include, depth + 1))
+            if (!visited.Add(d))
             {
-                return true;
+                continue;
+            }
+
+            if (known.TryGetValue(d, out var reached))
+            {
+                found = reached;
+                continue;
+            }
+
+            if (d.OwnElements.Any(m => m.Decl?.IsLocalized == true))
+            {
+                found = true;
+                continue;
+            }
+
+            foreach (var (name, scope) in (d.Syntax?.Includes.Select(n => (n, d.Scope)) ?? []).Concat(d.Includes))
+            {
+                if (ResolveDefOnly(name, scope) is { } include)
+                {
+                    pending.Push(include);
+                }
             }
         }
 
-        return false;
+        known[def] = found;
+        return found;
     }
 
     /// <summary>
@@ -136,9 +159,10 @@ internal sealed partial class CapModel
     private void GenerateTexts()
     {
         var fioriDraft = FioriDraftEnabled();
+        Dictionary<Def, bool> localized = [];
         foreach (var def in Defs.Values.Where(d => d.Kind == DefinitionKind.Entity && d.Syntax is not null && d.Query is null && !d.IsPhantom).ToList())
         {
-            if (!HasLocalized(def, 0) || Defs.ContainsKey(def.FullName + ".texts"))
+            if (!HasLocalized(def, localized) || Defs.ContainsKey(def.FullName + ".texts"))
             {
                 continue;
             }

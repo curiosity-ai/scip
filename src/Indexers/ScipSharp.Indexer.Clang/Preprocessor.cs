@@ -160,7 +160,7 @@ public sealed class Preprocessor(FileTable files, IReadOnlyList<string> includeD
                 continue;
             }
 
-            if (t.Kind == TokKind.Ident && _macros.TryGetValue(t.Text, out var m))
+            if (t.Kind == TokKind.Ident && !t.Painted && _macros.TryGetValue(t.Text, out var m))
             {
                 var consumed = TryExpand(toks, i, m, [], out var expansion);
                 if (consumed > 0)
@@ -443,8 +443,16 @@ public sealed class Preprocessor(FileTable files, IReadOnlyList<string> includeD
         for (var i = 0; i < list.Count; i++)
         {
             var t = list[i];
-            if (t.Kind == TokKind.Ident && _macros.TryGetValue(t.Text, out var m) && !hide.Contains(t.Text))
+            if (t.Kind == TokKind.Ident && !t.Painted && _macros.TryGetValue(t.Text, out var m))
             {
+                if (hide.Contains(t.Text))
+                {
+                    // Not expanded because it is inside its own expansion: it must stay unexpanded when the pre-expanded
+                    // argument it is part of is rescanned with a smaller hide set (`#define foo foo+1`, `f(f(foo))`).
+                    res.Add(t with { Painted = true });
+                    continue;
+                }
+
                 var n = TryExpand(list, i, m, hide, out var exp);
                 if (n > 0)
                 {
@@ -532,7 +540,7 @@ public sealed class Preprocessor(FileTable files, IReadOnlyList<string> includeD
                     var l = res[^1];
                     var joined = l.Text + pieces[0].Text;
                     var kind = char.IsDigit(joined[0]) ? TokKind.Number : char.IsLetter(joined[0]) || joined[0] == '_' ? TokKind.Ident : TokKind.Punct;
-                    res[^1] = l with { Text = joined, Kind = kind };
+                    res[^1] = l with { Text = joined, Kind = kind, Painted = false };
                     res.AddRange(pieces.Skip(1));
                 }
                 else

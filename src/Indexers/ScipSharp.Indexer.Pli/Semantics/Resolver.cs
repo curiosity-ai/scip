@@ -28,6 +28,8 @@ internal sealed class Resolver(SymbolNamer namer, Func<string, string> normalize
         _unit = unit;
         _out = [];
         _implicitExternals.Clear();
+        _members.Clear();
+        _cutMembers.Clear();
         foreach (var d in unit.Decls.ToList())
         {
             foreach (var t in d.Definitions)
@@ -265,15 +267,14 @@ internal sealed class Resolver(SymbolNamer namer, Func<string, string> normalize
 
             List<Decl>? best = null;
             var bestScore = int.MaxValue;
+            Dictionary<(Decl, int), (List<Decl>? Path, int Score)> memo = [];
             foreach (var c in candidates)
             {
-                foreach (var (path, score) in Match(c, names, 1, [c], c.Level > 1 ? 1 : 0, 0))
+                var (rest, score) = Match(c, names, 1, memo);
+                if (rest is not null && score + (c.Level > 1 ? 1 : 0) < bestScore)
                 {
-                    if (score < bestScore)
-                    {
-                        best = path;
-                        bestScore = score;
-                    }
+                    best = [c, .. rest];
+                    bestScore = score + (c.Level > 1 ? 1 : 0);
                 }
             }
 
@@ -291,74 +292,180 @@ internal sealed class Resolver(SymbolNamer namer, Func<string, string> normalize
         return null;
     }
 
-    private IEnumerable<(List<Decl> Path, int Score)> Match(Decl decl, List<string> names, int i, List<Decl> path, int score, int depth)
+    /// <summary>
+    /// The best way to qualify <paramref name="names"/> from <paramref name="i"/> on below <paramref name="decl"/>: the
+    /// matched members and the levels they skip. Fewest skipped levels wins, the first in declaration order on a tie.
+    /// Memoised per lookup by (member, position), so a structure built from shared LIKE templates is walked once.
+    /// </summary>
+    private (List<Decl>? Path, int Score) Match(Decl decl, List<string> names, int i, Dictionary<(Decl, int), (List<Decl>? Path, int Score)> memo)
     {
         if (i == names.Count)
         {
-            yield return (path, score);
-            yield break;
+            return ([], 0);
         }
 
-        if (depth > MaxTemplateDepth)
+        if (memo.TryGetValue((decl, i), out var known))
         {
-            yield break;
+            return known;
         }
 
-        foreach (var (child, skipped) in Descendants(decl, 0, depth))
+        (List<Decl>? Path, int Score) best = (null, int.MaxValue);
+        if (MembersByName(decl).TryGetValue(names[i], out var hits))
         {
-            if (child.Name == names[i])
+            foreach (var (child, skipped) in hits)
             {
-                foreach (var r in Match(child, names, i + 1, [.. path, child], score + skipped, depth + 1))
+                var (rest, score) = Match(child, names, i + 1, memo);
+                if (rest is not null && skipped + score < best.Score)
                 {
-                    yield return r;
+                    best = ([child, .. rest], skipped + score);
                 }
             }
         }
+
+        memo[(decl, i)] = best;
+        return best;
     }
 
-    /// <summary>All structure members below <paramref name="decl"/> with the number of skipped levels.</summary>
-    private IEnumerable<(Decl Child, int Skipped)> Descendants(Decl decl, int skipped, int depth)
+    /// <summary>
+    /// Every structure member reachable below <paramref name="decl"/> (through LIKE/TYPE templates too), by name, with the
+    /// fewest levels skipped to reach it, in declaration order. Memoised by identity: a template's members are shared by
+    /// every structure declared LIKE it, so enumerating paths instead of members was exponential in the nesting.
+    /// </summary>
+    private Dictionary<string, List<(Decl Child, int Skipped)>> MembersByName(Decl decl)
     {
-        if (depth > MaxTemplateDepth)
+        if (_members.TryGetValue(decl, out var index) || _cutMembers.TryGetValue(decl, out index))
         {
-            yield break;
+            return index;
         }
 
-        foreach (var c in EffectiveChildren(decl, depth))
+        if (!_membersInProgress.Add(decl) || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
-            yield return (c, skipped);
-            foreach (var r in Descendants(c, skipped + 1, depth + 1))
+            _guardHits++; // a template cycle that no ancestor check caught, or pathological depth
+            return [];
+        }
+
+        var hits = _guardHits;
+        index = new Dictionary<string, List<(Decl Child, int Skipped)>>(StringComparer.Ordinal);
+        Dictionary<Decl, int> position = [];
+        void Add(Decl member, int skipped)
+        {
+            if (!index.TryGetValue(member.Name, out var list))
             {
-                yield return r;
+                index[member.Name] = list = [];
+            }
+
+            if (position.TryGetValue(member, out var at))
+            {
+                if (skipped < list[at].Skipped)
+                {
+                    list[at] = (member, skipped);
+                }
+
+                return;
+            }
+
+            position[member] = list.Count;
+            list.Add((member, skipped));
+        }
+
+        try
+        {
+            foreach (var c in EffectiveChildren(decl))
+            {
+                Add(c, 0);
+                foreach (var list in MembersByName(c).Values)
+                {
+                    foreach (var (member, skipped) in list)
+                    {
+                        if (skipped + 1 < MaxTemplateDepth)
+                        {
+                            Add(member, skipped + 1);
+                        }
+                    }
+                }
             }
         }
+        finally
+        {
+            _membersInProgress.Remove(decl);
+        }
+
+        // a result a guard cut short is kept only for the rest of the outermost computation, never as if it were complete
+        (hits == _guardHits ? _members : _cutMembers)[decl] = index;
+        if (_membersInProgress.Count == 0)
+        {
+            _cutMembers.Clear();
+        }
+
+        return index;
     }
 
-    private List<Decl> EffectiveChildren(Decl decl, int depth)
+    private readonly Dictionary<Decl, Dictionary<string, List<(Decl Child, int Skipped)>>> _members = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Decl, Dictionary<string, List<(Decl Child, int Skipped)>>> _cutMembers = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<Decl> _membersInProgress = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Times a guard (template cycle, stack check) cut a computation short.</summary>
+    private int _guardHits;
+
+    private List<Decl> EffectiveChildren(Decl decl)
     {
         if (decl.Children.Count > 0)
         {
             return decl.Children;
         }
 
-        return Template(decl, depth)?.Children ?? [];
+        return Template(decl)?.Children ?? [];
     }
 
-    private Decl? Template(Decl decl, int depth)
+    private Decl? Template(Decl decl)
     {
         if (decl.TemplateResolved)
         {
             return decl.ResolvedTemplate;
         }
 
-        decl.TemplateResolved = true;
         var chain = decl.LikeTarget ?? decl.TypeTarget;
-        if (chain is { Count: > 0 } && depth < MaxTemplateDepth)
+        if (chain is not { Count: > 0 })
         {
-            var path = Lookup(decl.Block, chain.ConvertAll(c => normalize(c.Text)), preprocessor: false);
-            decl.ResolvedTemplate = path is { Count: > 0 } && path[^1] != decl ? path[^1] : null;
+            decl.TemplateResolved = true;
+            return null;
         }
 
-        return decl.ResolvedTemplate;
+        if (!_templatesInProgress.Add(decl) || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            _guardHits++; // `dcl 1 a, 2 b like c; dcl 1 c, 2 d like a;`: a cycle between templates
+            return null;
+        }
+
+        var hits = _guardHits;
+        Decl? template;
+        try
+        {
+            var path = Lookup(decl.Block, chain.ConvertAll(c => normalize(c.Text)), preprocessor: false);
+            template = path is { Count: > 0 } ? path[^1] : null;
+        }
+        finally
+        {
+            _templatesInProgress.Remove(decl);
+        }
+
+        // a structure cannot be LIKE itself or a structure that contains it: `dcl 1 n, 2 l like n` is a cycle
+        for (var a = decl; a is not null && template is not null; a = a.Parent)
+        {
+            if (a == template)
+            {
+                template = null;
+            }
+        }
+
+        if (hits == _guardHits)
+        {
+            decl.TemplateResolved = true;
+            decl.ResolvedTemplate = template;
+        }
+
+        return template;
     }
+
+    private readonly HashSet<Decl> _templatesInProgress = new(ReferenceEqualityComparer.Instance);
 }

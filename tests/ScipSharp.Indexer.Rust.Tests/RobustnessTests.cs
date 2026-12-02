@@ -97,4 +97,25 @@ public class RobustnessTests
         var index = await IndexWithin(Crate(("src/lib.rs", lib.ToString())));
         await Assert.That(index.Documents.Single().Symbols.Any(s => s.Symbol.EndsWith("big().", StringComparison.Ordinal))).IsTrue();
     }
+
+    [Test]
+    public async Task TypeAliasCyclesEndAndDoNotPoisonLaterLookups()
+    {
+        // a cycle of four aliases: following `A::new` stepped from alias to alias until the stack guard in LookupIn
+        // returned null (and a null from that guard could be cached); before the fix 2000 such lines ran past the limit
+        var lib = new StringBuilder("pub struct S;\nimpl S { pub fn new() -> S { S } }\n");
+        lib.Append("pub type A = B;\npub type B = C;\npub type C = D;\npub type D = A;\n");
+        lib.Append("pub type E = F;\npub type F = G;\npub type G = H;\npub type H = I;\npub type I = E;\n");
+        for (var i = 0; i < 2000; i++)
+        {
+            lib.Append($"pub fn c{i}() {{ let _ = A::new(); let _ = E::new(); let _ = B::new(); }}\n");
+        }
+
+        lib.Append("pub type Good = S;\npub fn ok() { let _ = S::new(); let _ = Good::new(); }\n");
+        var index = await IndexWithin(Crate(("src/lib.rs", lib.ToString())));
+        var doc = index.Documents.Single();
+        var line = lib.ToString().Split('\n').ToList().FindIndex(l => l.StartsWith("pub fn ok()", StringComparison.Ordinal));
+        var calls = doc.Occurrences.Where(o => o.SingleLineRange?.Line == line && o.Symbol.EndsWith("impl#[S]new().", StringComparison.Ordinal)).ToList();
+        await Assert.That(calls.Count).IsEqualTo(2);
+    }
 }
