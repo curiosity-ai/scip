@@ -81,4 +81,41 @@ public class RobustnessTests
         var doc = await IndexWithin(s.ToString());
         await Assert.That(doc.Occurrences.Count).IsGreaterThan(3 * n);
     }
+
+    [Test]
+    public async Task BasesNamedThroughTheirOwnClassDoNotRecurseForever()
+    {
+        // resolving the base `A::B` looked B up in A, whose bases include `A::B`: unbounded recursion, StackOverflow
+        var doc = await IndexWithin("""
+            struct A : A::B { int a; };
+            struct C : D::X { };
+            struct D : C::Y { };
+            struct P { int m; };
+            struct Q : P { };
+            int f() { A a; C c; D d; Q q; return a.a + a.z + c.w + d.v + q.m; }
+            """);
+        await Assert.That(doc.Occurrences.Count(o => o.Symbol.EndsWith("P#m.", StringComparison.Ordinal))).IsEqualTo(2);
+        await Assert.That(doc.Occurrences.Count(o => o.Symbol.EndsWith("A#a.", StringComparison.Ordinal))).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task TypedefChainsAreCanonicalizedOnce()
+    {
+        // typedef triple<T(k-1), T(k-1), T(k-1)> T(k): canonicalizing a use re-parsed every argument of every level,
+        // 3^k parses, cut only by the nesting guard (before the memo ~10 s here, after ~1 s)
+        const int levels = 12;
+        var s = new StringBuilder("template <class T, class U, class V> struct triple { T a; U b; V c; };\ntypedef triple<int, int, int> T0;\n");
+        for (var k = 1; k <= levels; k++)
+        {
+            s.Append($"typedef triple<T{k - 1}, T{k - 1}, T{k - 1}> T{k};\n");
+        }
+
+        for (var i = 0; i < 3000; i++)
+        {
+            s.Append($"void f{i}(T{levels} x, T{levels} y);\nvoid g{i}(T{levels} x) {{ f{i}(x, x); }}\n");
+        }
+
+        var doc = await IndexWithin(s.ToString());
+        await Assert.That(doc.Occurrences.Count(o => o.Symbol.EndsWith($"T{levels}#", StringComparison.Ordinal))).IsEqualTo(9001);
+    }
 }

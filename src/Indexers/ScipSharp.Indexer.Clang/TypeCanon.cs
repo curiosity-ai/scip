@@ -50,6 +50,9 @@ internal sealed class TypeCanon
     private readonly Func<Scope, string, bool, List<Entity>?> _lookup;
     private int _depth;
 
+    /// <summary>Canonical forms of typedefs by nesting depth: `typedef pair&lt;T1, T1&gt; T2; typedef pair&lt;T2, T2&gt; T3; …` re-parsed every use 2^n times.</summary>
+    private readonly Dictionary<(Entity Typedef, int Depth), Ty> _typedefs = [];
+
     public TypeCanon(Func<Scope, string, bool, List<Entity>?> lookup) => _lookup = lookup;
 
     // ---- public API ---------------------------------------------------------------------------------------
@@ -71,6 +74,22 @@ internal sealed class TypeCanon
         {
             _depth--;
         }
+    }
+
+    /// <summary>
+    /// The canonical form of typedef <paramref name="e"/>, memoised. The nesting guard in <see cref="Parse"/> cuts a form
+    /// at a depth that depends on where the typedef is used, so the memo is keyed by that depth too: a form the guard
+    /// truncated is only ever reused where the guard would truncate it the same way.
+    /// </summary>
+    private Ty Typedef(Entity e, Scope asc, IReadOnlyList<Tok> toks)
+    {
+        var key = (e, _depth);
+        if (!_typedefs.TryGetValue(key, out var ty))
+        {
+            _typedefs[key] = ty = Parse(asc, toks);
+        }
+
+        return ty;
     }
 
     public static Ty AdjustParam(Ty t) => t switch
@@ -915,7 +934,7 @@ internal sealed class TypeCanon
                 case EKind.Typedef:
                     if (e.AliasToks is { } toks && e.AliasScope is { } asc)
                     {
-                        return _o.Parse(asc, toks);
+                        return _o.Typedef(e, asc, toks);
                     }
 
                     return new Leaf(QualName(e));

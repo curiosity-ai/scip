@@ -42,4 +42,12 @@ public class PreprocessorTests
         var toks = Lexer.Lex(System.Text.Encoding.UTF8.GetBytes("/* é */ int x;"), 0);
         await Assert.That(toks[0].Col).IsEqualTo(9); // "é" is two bytes
     }
+
+    [Test]
+    public async Task MacroLeftUnexpandedInsideItsOwnExpansionStaysUnexpanded()
+    {
+        // the inner `foo` is painted blue; rescanning the pre-expanded argument must not expand it again per level
+        var toks = Preprocess("#define foo foo + 1\n#define f(x) x\nf(f(f(foo)))\nf(foo)\nfoo\n");
+        await Assert.That(string.Concat(toks)).IsEqualTo("foo+1foo+1foo+1");
+    }
 }

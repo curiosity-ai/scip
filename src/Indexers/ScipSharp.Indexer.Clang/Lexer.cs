@@ -5,7 +5,9 @@ namespace ScipSharp.Indexer.Clang;
 public enum TokKind { Ident, Number, StringLiteral, CharLiteral, Punct }
 
 /// <summary>A C/C++ token. <see cref="Line"/> is 0-based, <see cref="Col"/> and <see cref="Len"/> are UTF-8 byte counts.</summary>
-public readonly record struct Tok(TokKind Kind, string Text, int File, int Line, int Col, int Len, bool Bol, bool Space, bool Macro = false)
+/// <param name="Painted">A macro name left unexpanded because it appeared inside its own expansion ("painted blue"):
+/// it is never expanded later, however it is rescanned (C11 6.10.3.4p2).</param>
+public readonly record struct Tok(TokKind Kind, string Text, int File, int Line, int Col, int Len, bool Bol, bool Space, bool Macro = false, bool Painted = false)
 {
     public bool Is(string text) => Kind is TokKind.Punct or TokKind.Ident && Text == text;
 
