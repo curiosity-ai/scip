@@ -167,7 +167,7 @@ public sealed class Checker(TsProgram program)
     /// <summary>Follows import aliases (not namespace imports, which upstream keeps as the alias).</summary>
     public List<Node> DeAlias(List<Node> decls, int depth)
     {
-        if (depth > MaxDepth) { return decls; }
+        if (depth > MaxDepth) { _cuts++; return decls; }
         var result = new List<Node>();
         foreach (var d in decls)
         {
@@ -188,9 +188,28 @@ public sealed class Checker(TsProgram program)
         return result;
     }
 
+    private readonly Dictionary<Node, List<Node>?> _aliasCache = [];
+
     public List<Node>? ResolveAlias(Node alias, int depth = 0)
     {
-        if (depth > MaxDepth) { return null; }
+        // Lookups through exports restart DeAlias at depth 0, so the depth limit alone does not stop a circular
+        // re-export (`import { x } from "./b"; export { x };` both ways, TS2303). Aliases being resolved further up
+        // this stack are cut like every other guarded computation, and resolved ones are remembered.
+        if (_aliasCache.TryGetValue(alias, out var cached)) { return cached; }
+        if (depth > MaxDepth || _nest >= MaxNest || !Active.Add((alias, 5))) { _cuts++; return null; }
+        _nest++;
+        var before = _cuts;
+        try
+        {
+            var result = ResolveAliasCore(alias, depth);
+            if (_cuts == before) { _aliasCache[alias] = result; }
+            return result;
+        }
+        finally { _nest--; Active.Remove((alias, 5)); }
+    }
+
+    private List<Node>? ResolveAliasCore(Node alias, int depth)
+    {
         TsSourceFile? target;
         string name;
         switch (alias.Kind)
@@ -227,7 +246,7 @@ public sealed class Checker(TsProgram program)
 
     private List<Node>? ResolveEntityExpression(Node entity, int depth)
     {
-        if (_nest >= MaxNest || !Active.Add((entity, 1))) { return null; }
+        if (_nest >= MaxNest || !Active.Add((entity, 1))) { _cuts++; return null; }
         _nest++;
         try { return ResolveEntityExpressionCore(entity, depth); }
         finally { _nest--; Active.Remove((entity, 1)); }
@@ -430,15 +449,42 @@ public sealed class Checker(TsProgram program)
         var result = new List<Cont>();
         foreach (var d in Program.Libs.TypeDecls(readOnly ? "ReadonlyArray" : "Array"))
         {
-            result.Add(new Cont(d, d.TypeParameters.Count > 0 ? new Env(d.TypeParameters[0], element, null) : null));
+            result.Add(new Cont(d, d.TypeParameters.Count > 0 ? new Env(d.TypeParameters[0], Once(element), null) : null));
         }
 
         return result;
     }
 
     // ---- environments
+    /// <summary>
+    /// A type-argument binding is evaluated lazily, and then only once: every use of <c>T</c> used to re-run the
+    /// argument's resolution, once per path through the types that pass it on.
+    /// </summary>
+    private Func<int, List<Cont>> Once(Func<int, List<Cont>> compute)
+    {
+        List<Cont>? value = null;
+        return depth =>
+        {
+            if (value is not null) { return value; }
+            var before = _cuts;
+            var result = compute(depth);
+            if (_cuts == before) { value = result; }
+            return result;
+        };
+    }
+
+    private readonly Dictionary<object[], Env?> _boundEnvs = new(ReferenceSequenceComparer.Instance);
+
     private Env? BindArgs(Node decl, List<Node> args, Env? callerEnv)
     {
+        if (decl.TypeParameters.Count == 0) { return null; }
+        // Instantiations with the same arguments share one environment: `A0<T> | A0<T> | A0<T>` written three times is
+        // one container (so Distinct() and the TypeConts cache see it once), not three that each re-expand A0.
+        var key = new object[Math.Min(args.Count, decl.TypeParameters.Count) + 1];
+        key[0] = decl;
+        for (var i = 1; i < key.Length; i++) { key[i] = ArgumentKey(args[i - 1], callerEnv); }
+        if (_boundEnvs.TryGetValue(key, out var shared)) { return shared; }
+
         Env? env = null;
         for (var i = 0; i < decl.TypeParameters.Count; i++)
         {
@@ -446,16 +492,46 @@ public sealed class Checker(TsProgram program)
             if (i < args.Count)
             {
                 var arg = args[i];
-                env = new Env(tp, d => TypeConts(arg, callerEnv, d), env);
+                env = new Env(tp, key[i + 1] as Func<int, List<Cont>> ?? Once(d => TypeConts(arg, callerEnv, d)), env);
             }
             else if (tp.Initializer is { } def)
             {
                 var captured = env;
-                env = new Env(tp, d => TypeConts(def, captured, d), env);
+                env = new Env(tp, Once(d => TypeConts(def, captured, d)), env);
             }
         }
 
+        _boundEnvs[key] = env;
         return env;
+    }
+
+    /// <summary>
+    /// What a type argument resolves to, by identity: a bare type parameter bound in <paramref name="callerEnv"/> is its
+    /// binding (whichever node spells it), anything else is the argument node in that environment.
+    /// </summary>
+    private object ArgumentKey(Node arg, Env? callerEnv)
+    {
+        if (callerEnv is not null && arg is { Kind: SK.TypeReference, Name: { Kind: SK.Identifier } name, TypeArguments.Count: 0 } &&
+            B(arg).Lookup(name, name.Text, Meaning.Type) is [{ Kind: SK.TypeParameter } tp] && callerEnv.Find(tp) is { } bound)
+        {
+            return bound;
+        }
+
+        return (arg, callerEnv);
+    }
+
+    private sealed class ReferenceSequenceComparer : IEqualityComparer<object[]>
+    {
+        public static readonly ReferenceSequenceComparer Instance = new();
+
+        public bool Equals(object[]? x, object[]? y) => x is not null && y is not null && x.AsSpan().SequenceEqual(y);
+
+        public int GetHashCode(object[] key)
+        {
+            var hash = new HashCode();
+            foreach (var k in key) { hash.Add(k); }
+            return hash.ToHashCode();
+        }
     }
 
     // ------------------------------------------------------------------ declared types -> containers
@@ -508,18 +584,27 @@ public sealed class Checker(TsProgram program)
         }
     }
 
-    private readonly Dictionary<Node, List<Cont>> _typeCache = [];
+    private readonly Dictionary<(Node, Env?), List<Cont>> _typeCache = [];
 
     public List<Cont> TypeConts(Node t, Env? env, int depth)
     {
-        // Memoised like ValueConts (environment-free, uncut results only): aliases referring to the same alias several
-        // times (`type T2 = T1 | T1`, `T3 = T2 & T2` ...) were re-expanded once per path, exponential in their depth.
-        if (env is null && _typeCache.TryGetValue(t, out var cached)) { return cached; }
+        // Memoised per (node, environment) by identity, uncut results only: aliases referring to the same alias several
+        // times (`type T2 = T1 | T1`, `T3 = T2 & T2`, generic `A1<T> = A0<T> | A0<T>` ...) were re-expanded once per
+        // path, exponential in their depth. BindArgs shares the environment of identical instantiations.
+        if (_typeCache.TryGetValue((t, env), out var cached)) { return cached; }
+        // A result that hit a limit is incomplete and cannot go in _typeCache, but recomputing it on every path brings
+        // the exponential back as soon as a chain reaches the depth limit. Within one outermost computation it is
+        // remembered per depth (and still reported as a cut to whatever uses it).
+        if (_nest == 0) { _partialTypeCache.Clear(); }
+        else if (_partialTypeCache.TryGetValue((t, env, depth), out var partial)) { _cuts++; return partial; }
         var before = _cuts;
         var result = Guarded(t, 3, depth, () => TypeContsCore(t, env, depth));
-        if (env is null && _cuts == before) { _typeCache[t] = result; }
+        if (_cuts == before) { _typeCache[(t, env)] = result; }
+        else { _partialTypeCache[(t, env, depth)] = result; }
         return result;
     }
+
+    private readonly Dictionary<(Node, Env?, int), List<Cont>> _partialTypeCache = [];
 
     private List<Cont> TypeContsCore(Node t, Env? env, int depth)
     {
@@ -944,6 +1029,7 @@ public sealed class Checker(TsProgram program)
     public List<Cont> HeritageConts(Node classOrInterface, Env? env, int depth, bool staticSide = false)
     {
         var result = new List<Cont>();
+        if (depth > MaxDepth) { _cuts++; return result; }
         foreach (var clause in classOrInterface.HeritageClauses)
         {
             var isClassExtends = clause.IsExtends && classOrInterface.Kind is SK.ClassDeclaration or SK.ClassExpression;
@@ -976,9 +1062,19 @@ public sealed class Checker(TsProgram program)
         return result;
     }
 
-    private List<Cont> ConstructResult(Cont c, List<Node> typeArguments, Env? callerEnv, int depth)
+    private List<Cont> ConstructResult(Cont c, List<Node> typeArguments, Env? callerEnv, int depth) => ConstructResult(c, typeArguments, callerEnv, [], depth);
+
+    /// <summary>Heritage walks share <paramref name="visited"/>: a cycle (<c>A extends B, B extends A</c>) ends, a diamond is walked once.</summary>
+    private bool EnterHeritage(Cont c, HashSet<Cont> visited, int depth)
+    {
+        if (depth > MaxDepth || visited.Count > MaxVisitedContainers) { _cuts++; return false; }
+        return visited.Add(c);
+    }
+
+    private List<Cont> ConstructResult(Cont c, List<Node> typeArguments, Env? callerEnv, HashSet<Cont> visited, int depth)
     {
         var result = new List<Cont>();
+        if (!EnterHeritage(c, visited, depth)) { return result; }
         var decl = c.Decl;
         if (decl.Kind == SK.TypeQuery && decl.Expression is { Kind: SK.ClassDeclaration or SK.ClassExpression } cls)
         {
@@ -998,7 +1094,7 @@ public sealed class Checker(TsProgram program)
 
             if (result.Count == 0 && decl.Kind == SK.InterfaceDeclaration && decl.HeritageClauses.Count > 0)
             {
-                foreach (var b in HeritageConts(decl, c.Env, depth + 1)) { result.AddRange(ConstructResult(b, typeArguments, callerEnv, depth + 1)); }
+                foreach (var b in HeritageConts(decl, c.Env, depth + 1)) { result.AddRange(ConstructResult(b, typeArguments, callerEnv, visited, depth + 1)); }
             }
         }
 
@@ -1026,11 +1122,14 @@ public sealed class Checker(TsProgram program)
     }
 
     /// <summary>Element/index value type of array-likes, index signatures and mapped types.</summary>
-    private List<Cont> IndexValue(List<Cont> containers, int depth)
+    private List<Cont> IndexValue(List<Cont> containers, int depth) => IndexValue(containers, [], depth);
+
+    private List<Cont> IndexValue(List<Cont> containers, HashSet<Cont> visited, int depth)
     {
         var result = new List<Cont>();
         foreach (var c in containers)
         {
+            if (!EnterHeritage(c, visited, depth)) { continue; }
             var d = c.Decl;
             if (d.Kind is SK.InterfaceDeclaration or SK.ClassDeclaration && d.Name?.Text is "Array" or "ReadonlyArray" or "Set" or "ReadonlySet" or "Iterable" or "IterableIterator" or "Iterator" or "AsyncIterable" or "Generator" or "NodeListOf" or "HTMLCollectionOf")
             {
@@ -1044,7 +1143,7 @@ public sealed class Checker(TsProgram program)
                 foreach (var sig in d.Members.Where(m => m.Kind == SK.IndexSignature && m.Type is not null)) { result.AddRange(TypeConts(sig.Type!, c.Env, depth + 1)); }
                 if (result.Count == 0 && d.Kind != SK.TypeLiteral)
                 {
-                    result.AddRange(IndexValue(HeritageConts(d, c.Env, depth + 1), depth + 1));
+                    result.AddRange(IndexValue(HeritageConts(d, c.Env, depth + 1), visited, depth + 1));
                 }
             }
         }
@@ -1276,8 +1375,11 @@ public sealed class Checker(TsProgram program)
         return result;
     }
 
-    private List<Cont> CallResult(Cont c, Node? call, int depth)
+    private List<Cont> CallResult(Cont c, Node? call, int depth) => CallResult(c, call, [], depth);
+
+    private List<Cont> CallResult(Cont c, Node? call, HashSet<Cont> visited, int depth)
     {
+        if (!EnterHeritage(c, visited, depth)) { return []; }
         var d = c.Decl;
         switch (d.Kind)
         {
@@ -1291,7 +1393,7 @@ public sealed class Checker(TsProgram program)
                 foreach (var sig in d.Members.Where(m => m.Kind == SK.CallSignature && (explicitArguments == 0 || m.TypeParameters.Count == explicitArguments))) { result.AddRange(ReturnConts(sig, c.Env, call, depth + 1)); }
                 if (result.Count == 0 && d.Kind == SK.InterfaceDeclaration)
                 {
-                    foreach (var b in HeritageConts(d, c.Env, depth + 1)) { result.AddRange(CallResult(b, call, depth + 1)); }
+                    foreach (var b in HeritageConts(d, c.Env, depth + 1)) { result.AddRange(CallResult(b, call, visited, depth + 1)); }
                 }
 
                 return result;
@@ -1349,7 +1451,7 @@ public sealed class Checker(TsProgram program)
                 {
                     var arg = call.Arguments[i];
                     var array = isArray;
-                    env = new Env(tp, d => array ? IndexValue(ValueConts(arg, d), d) : ValueConts(arg, d), env);
+                    env = new Env(tp, Once(d => array ? IndexValue(ValueConts(arg, d), d) : ValueConts(arg, d)), env);
                     break;
                 }
             }
