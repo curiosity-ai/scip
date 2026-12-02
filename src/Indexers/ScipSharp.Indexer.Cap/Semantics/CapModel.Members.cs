@@ -14,17 +14,31 @@ internal sealed partial class CapModel
     private readonly Dictionary<Def, ExprScope> _queryScopes = [];
     private int _resolutionDepth;
 
+    /// <summary>Member lists a cycle or a depth guard cut short: valid only until the outermost <see cref="MembersOf(Def)"/> returns.</summary>
+    private readonly Dictionary<Def, (List<Member> List, Dictionary<string, Member> Index)> _cutMembers = [];
+
+    /// <summary>Times a guard (a cycle, the depth bound) cut a resolution short; a result computed while it moved is not cached.</summary>
+    private int _resolutionCuts;
+
+    private readonly Dictionary<Member, object?> _navigateTargets = [];
+    private readonly HashSet<Member> _navigating = [];
+    private readonly Dictionary<Def, object?> _derivedTypeTargets = [];
+    private readonly HashSet<Def> _derivingTypeTargets = [];
+
     private void ClearMemberCaches()
     {
         _members.Clear();
         _memberIndex.Clear();
         _queryScopes.Clear();
+        _navigateTargets.Clear();
+        _derivedTypeTargets.Clear();
     }
 
     private bool EnterResolution()
     {
         if (_resolutionDepth >= MaxResolutionDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
+            _resolutionCuts++;
             return false;
         }
 
@@ -35,17 +49,36 @@ internal sealed partial class CapModel
     private void LeaveResolution() => _resolutionDepth--;
 
     /// <summary>All elements of a definition: included aspects, own and extended elements, or a query's columns.</summary>
-    public IReadOnlyList<Member> MembersOf(Def def)
+    public IReadOnlyList<Member> MembersOf(Def def) => Members(def).List;
+
+    /// <summary>The members of <paramref name="def"/> by name.</summary>
+    private Dictionary<string, Member>? MemberIndexOf(Def def) => Members(def).Index;
+
+    private (List<Member> List, Dictionary<string, Member>? Index) Members(Def def)
     {
         if (_members.TryGetValue(def, out var cached))
         {
-            return cached;
+            return (cached, _memberIndex[def]);
         }
 
-        if (!_computing.Add(def) || !EnterResolution())
+        if (_cutMembers.TryGetValue(def, out var cut))
         {
-            return [];
+            return cut;
         }
+
+        if (!_computing.Add(def))
+        {
+            _resolutionCuts++; // `aspect X : Y; aspect Y : X;`
+            return ([], null);
+        }
+
+        if (!EnterResolution())
+        {
+            _computing.Remove(def);
+            return ([], null);
+        }
+
+        var cuts = _resolutionCuts;
 
         var result = new Dictionary<string, Member>(StringComparer.Ordinal);
         var order = new List<string>();
@@ -128,9 +161,24 @@ internal sealed partial class CapModel
         }
 
         var list = order.Select(n => result[n]).ToList();
-        _members[def] = list;
-        _memberIndex[def] = result;
-        return list;
+        if (cuts == _resolutionCuts)
+        {
+            _members[def] = list;
+            _memberIndex[def] = result;
+        }
+        else
+        {
+            // a cycle (or the depth bound) cut this list short: reuse it while the outermost computation runs, so a
+            // cycle is walked once, and compute it again afterwards rather than keep the partial list for the run
+            _cutMembers[def] = (list, result);
+        }
+
+        if (_computing.Count == 0)
+        {
+            _cutMembers.Clear();
+        }
+
+        return (list, result);
     }
 
     /// <summary>The members of a container (<see cref="Def"/> or structured <see cref="Member"/>).</summary>
@@ -193,8 +241,7 @@ internal sealed partial class CapModel
                     return PhantomMember(d, null, name);
                 }
 
-                MembersOf(d);
-                return _memberIndex.TryGetValue(d, out var index) ? index.GetValueOrDefault(name) : null;
+                return MemberIndexOf(d)?.GetValueOrDefault(name);
             case Member m:
                 if (m.IsPhantom)
                 {
@@ -273,29 +320,52 @@ internal sealed partial class CapModel
             return m;
         }
 
-        if (!EnterResolution())
+        if (_navigateTargets.TryGetValue(m, out var known))
         {
+            return known;
+        }
+
+        if (!_navigating.Add(m))
+        {
+            _resolutionCuts++; // an origin or type chain that comes back to this member
             return null;
         }
 
+        if (!EnterResolution())
+        {
+            _navigating.Remove(m);
+            return null;
+        }
+
+        var cuts = _resolutionCuts;
+        object? target;
         try
         {
             if (m.Column?.RedirectedTo is { } redirected)
             {
-                return ResolveName(redirected, m.Scope, null) as Def;
+                target = ResolveName(redirected, m.Scope, null) as Def;
             }
-
-            if (m.Type is { } type)
+            else if (m.Type is { } type)
             {
-                return ResolveTypeTarget(type, m.Scope);
+                target = ResolveTypeTarget(type, m.Scope);
             }
-
-            return m.Origin is { } origin && origin != m ? NavigateTarget(origin) : null;
+            else
+            {
+                target = m.Origin is { } origin && origin != m ? NavigateTarget(origin) : null;
+            }
         }
         finally
         {
             LeaveResolution();
+            _navigating.Remove(m);
         }
+
+        if (cuts == _resolutionCuts)
+        {
+            _navigateTargets[m] = target;
+        }
+
+        return target;
     }
 
     /// <summary>The structure a type gives access to: an association target, a structured type, or null for scalars.</summary>
@@ -319,7 +389,7 @@ internal sealed partial class CapModel
                     return resolved switch
                     {
                         Def { IsPhantom: true } p => p,
-                        Def d when d.Kind is DefinitionKind.Type && d.Syntax?.Elements is null && d.Type is { } inner && d.Type is not StructType => ResolveTypeTarget(inner, d.Scope),
+                        Def d when d.Kind is DefinitionKind.Type && d.Syntax?.Elements is null && d.Type is { } && d.Type is not StructType => DerivedTypeTarget(d),
                         Def d when d.Kind is DefinitionKind.Type && d.Symbol.Length > 0 && d.Syntax is null => null,
                         Def d => d,
                         Member mem => NavigateTarget(mem),
@@ -333,6 +403,39 @@ internal sealed partial class CapModel
         {
             LeaveResolution();
         }
+    }
+
+    /// <summary>What a derived type `type A : B;` gives access to; memoised, and null for a cycle `type A : B; type B : A;`.</summary>
+    private object? DerivedTypeTarget(Def d)
+    {
+        if (_derivedTypeTargets.TryGetValue(d, out var known))
+        {
+            return known;
+        }
+
+        if (!_derivingTypeTargets.Add(d))
+        {
+            _resolutionCuts++;
+            return null;
+        }
+
+        var cuts = _resolutionCuts;
+        object? target;
+        try
+        {
+            target = ResolveTypeTarget(d.Type!, d.Scope);
+        }
+        finally
+        {
+            _derivingTypeTargets.Remove(d);
+        }
+
+        if (cuts == _resolutionCuts)
+        {
+            _derivedTypeTargets[d] = target;
+        }
+
+        return target;
     }
 
     /// <summary>The definition a type refers to (for <c>is_type_definition</c> relationships and hover).</summary>
