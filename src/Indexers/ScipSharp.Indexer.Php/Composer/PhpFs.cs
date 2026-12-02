@@ -19,19 +19,74 @@ internal sealed class PhpFs
             return cached;
         }
 
-        var result = Resolve(path, 0);
+        var result = Resolve(path, 0, out _);
         _real[path] = result;
         return result;
     }
 
-    private static string? Resolve(string path, int depth)
+    private const int MaxLinkDepth = 32;
+
+    /// <summary>Resolutions of link targets (and of the paths given to <see cref="Realpath"/>) by full path.</summary>
+    private readonly Dictionary<string, string?> _resolved = new(StringComparer.Ordinal);
+
+    /// <summary>Full paths whose resolution ran into the link depth cap, by the shallowest depth it did so from.</summary>
+    private readonly Dictionary<string, int> _truncatedFrom = new(StringComparer.Ordinal);
+
+    /// <summary>Full paths being resolved: meeting one again is a symlink loop.</summary>
+    private readonly HashSet<string> _resolving = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Every link target is resolved once: a target that names other links (twice, say) was resolved again for each
+    /// mention, exponential in the depth of a crafted link tree. A loop is final (the path never resolves), but a
+    /// result cut short by the depth cap depends on the depth it was reached from, so it is only reused from as deep
+    /// or deeper.
+    /// </summary>
+    /// <param name="truncated">True when the depth cap, not the file system, decided the (null) result.</param>
+    private string? Resolve(string path, int depth, out bool truncated)
     {
-        if (depth > 32)
+        truncated = false;
+        var full = Path.GetFullPath(path);
+        if (_resolved.TryGetValue(full, out var done))
+        {
+            return done;
+        }
+
+        if (depth > MaxLinkDepth || (_truncatedFrom.TryGetValue(full, out var from) && depth >= from))
+        {
+            truncated = true;
+            return null;
+        }
+
+        if (!_resolving.Add(full))
         {
             return null;
         }
 
-        var full = Path.GetFullPath(path);
+        string? result;
+        try
+        {
+            result = ResolveSegments(full, depth, out truncated);
+        }
+        finally
+        {
+            _resolving.Remove(full);
+        }
+
+        if (truncated)
+        {
+            _truncatedFrom[full] = _truncatedFrom.TryGetValue(full, out var earlier) ? Math.Min(earlier, depth) : depth;
+        }
+        else
+        {
+            _resolved[full] = result;
+        }
+
+        return result;
+    }
+
+    private string? ResolveSegments(string full, int depth, out bool truncated)
+    {
+        truncated = false;
         var root = Path.GetPathRoot(full) ?? "/";
         var current = root;
         var rest = full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
@@ -52,7 +107,7 @@ internal sealed class PhpFs
                     target = Path.Combine(current, target);
                 }
 
-                var resolved = Resolve(target, depth + 1);
+                var resolved = Resolve(target, depth + 1, out truncated);
                 if (resolved == null)
                 {
                     return null;

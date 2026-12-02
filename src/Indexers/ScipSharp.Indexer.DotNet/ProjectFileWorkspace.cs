@@ -7,6 +7,8 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using Microsoft.CodeAnalysis.VisualBasic;
 using Microsoft.Extensions.FileSystemGlobbing;
+using Microsoft.Extensions.FileSystemGlobbing.Abstractions;
+using ScipSharp.Indexing;
 
 namespace ScipSharp.Indexer.DotNet;
 
@@ -135,6 +137,13 @@ internal static partial class ProjectFileWorkspace
         private readonly List<(string Directory, string Include)> _xamlIncludes = [];
         private readonly List<string> _xamlRemoves = [];
 
+        // The .projitems being evaluated (an import of one of them is a cycle) and those already evaluated (each is imported
+        // once): MSBuild's own rules, without which a self-import recurses until the stack overflows and a diamond adds its
+        // items twice.
+        private readonly HashSet<string> _importing = new(PathComparer);
+        private readonly HashSet<string> _imported = new(PathComparer);
+        private Action<string>? _warn;
+
         private ProjectModel(string path)
         {
             Path = path;
@@ -165,7 +174,7 @@ internal static partial class ProjectFileWorkspace
 
         public static ProjectModel Read(string path, Action<string>? warn = null)
         {
-            var model = new ProjectModel(path);
+            var model = new ProjectModel(path) { _warn = warn };
             var project = XDocument.Load(path).Root ?? throw new XmlException("The project file has no root element.");
 
             model.Sdk = (string?)project.Attribute("Sdk")
@@ -184,6 +193,7 @@ internal static partial class ProjectFileWorkspace
                 }
             }
 
+            model._importing.Add(System.IO.Path.GetFullPath(path));
             model.Evaluate(project, model.Directory);
 
             return model;
@@ -232,9 +242,27 @@ internal static partial class ProjectFileWorkspace
                         {
                             var path = FullPath(thisFileDirectory, imported);
 
-                            if (File.Exists(path))
+                            if (_importing.Contains(path))
                             {
-                                Evaluate(XDocument.Load(path).Root!, System.IO.Path.GetDirectoryName(path)!);
+                                _warn?.Invoke($"warning: ignoring the import of '{path}': it imports itself (circular import)");
+                            }
+                            else if (_imported.Contains(path))
+                            {
+                                _warn?.Invoke($"warning: ignoring the import of '{path}': it was already imported");
+                            }
+                            else if (File.Exists(path))
+                            {
+                                _imported.Add(path);
+                                _importing.Add(path);
+                                try
+                                {
+                                    Evaluate(XDocument.Load(path).Root!, System.IO.Path.GetDirectoryName(path)!);
+                                }
+                                finally
+                                {
+                                    _importing.Remove(path);
+                                }
+
                                 _properties["MSBuildThisFileDirectory"] = thisFileDirectory + System.IO.Path.DirectorySeparatorChar;
                             }
                         }
@@ -368,15 +396,20 @@ internal static partial class ProjectFileWorkspace
             matcher.AddExclude("obj/**");
 
             // A project in a sub-folder compiles its own files; MSBuild would compile them in both, which would index them twice.
-            foreach (var nested in System.IO.Directory.EnumerateFiles(Directory, "*.*proj", SearchOption.AllDirectories))
+            foreach (var nested in ProjectFiles.EnumerateFiles(Directory, "*.*proj", skipDirectory: IsOutputDirectory))
             {
                 var folder = System.IO.Path.GetDirectoryName(nested)!;
 
                 if (!PathComparer.Equals(folder, Directory)) matcher.AddExclude(System.IO.Path.GetRelativePath(Directory, folder).Replace('\\', '/') + "/**");
             }
 
-            return matcher.GetResultsInFullPath(Directory);
+            return Glob(matcher, Directory);
         }
+
+        /// <summary>The project's own <c>bin</c> and <c>obj</c> folders, which the default globs leave out.</summary>
+        private bool IsOutputDirectory(string directory) =>
+            PathComparer.Equals(System.IO.Path.GetDirectoryName(directory), Directory)
+            && (PathComparer.Equals(System.IO.Path.GetFileName(directory), "bin") || PathComparer.Equals(System.IO.Path.GetFileName(directory), "obj"));
 
         /// <summary>
         /// The XAML files of the project: for an SDK-style project the default globs (<c>**/*.xaml</c> as the WPF, WinUI and
@@ -403,6 +436,12 @@ internal static partial class ProjectFileWorkspace
             return files.Where(file => !removed.Contains(file)).Distinct(PathComparer).Order(PathComparer).ToList();
         }
 
+        /// <summary>The files under <paramref name="root"/> that <paramref name="matcher"/> matches, without descending into linked directories.</summary>
+        private static IEnumerable<string> Glob(Matcher matcher, string root) =>
+            matcher.Execute(new UnlinkedDirectory(new DirectoryInfo(root), isParentPath: false))
+                .Files
+                .Select(match => System.IO.Path.GetFullPath(System.IO.Path.Combine(root, match.Path)));
+
         /// <summary>One item spec: a path, or a glob whose fixed part may lead outside the project directory (<c>..\Shared\**\*.cs</c>).</summary>
         private static IEnumerable<string> ExpandItem(string directory, string item, string extension)
         {
@@ -424,7 +463,7 @@ internal static partial class ProjectFileWorkspace
             var matcher = new Matcher(PathComparer == StringComparer.Ordinal ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
             matcher.AddInclude(string.Join('/', segments.Skip(fixedCount)));
 
-            return matcher.GetResultsInFullPath(root).Where(path => path.EndsWith("." + extension, StringComparison.OrdinalIgnoreCase));
+            return Glob(matcher, root).Where(path => path.EndsWith("." + extension, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>The conditional-compilation symbols: the configuration's, the target framework's and DefineConstants.</summary>
@@ -562,5 +601,54 @@ internal static partial class ProjectFileWorkspace
         }
 
         private static bool OnOff(string? value, bool fallback) => value is null ? fallback : value.Equals("On", StringComparison.OrdinalIgnoreCase) || value.Equals("true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// A directory for <see cref="Matcher"/> that leaves out its linked subdirectories (symbolic links, junctions) and tolerates
+    /// one that cannot be listed. The globbing library's own <see cref="DirectoryInfoWrapper"/> follows a link, so a link back
+    /// to an ancestor makes <c>**</c> list the tree again on every level, or, with two such links, forever.
+    /// </summary>
+    private sealed class UnlinkedDirectory(DirectoryInfo directory, bool isParentPath) : DirectoryInfoBase
+    {
+        public override string Name => isParentPath ? ".." : directory.Name;
+
+        public override string FullName => directory.FullName;
+
+        public override DirectoryInfoBase? ParentDirectory =>
+            directory.Parent is { } parent ? new UnlinkedDirectory(parent, isParentPath: false) : null;
+
+        public override IEnumerable<FileSystemInfoBase> EnumerateFileSystemInfos()
+        {
+            List<FileSystemInfo> entries;
+            try
+            {
+                entries = [.. directory.EnumerateFileSystemInfos()];
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                yield break;
+            }
+
+            foreach (var entry in entries)
+            {
+                if (entry is DirectoryInfo sub)
+                {
+                    if (!ProjectFiles.IsLinkedDirectory(sub.FullName)) yield return new UnlinkedDirectory(sub, isParentPath: false);
+                }
+                else if (entry is FileInfo file)
+                {
+                    yield return new FileInfoWrapper(file);
+                }
+            }
+        }
+
+        public override DirectoryInfoBase? GetDirectory(string path)
+        {
+            var parent = string.Equals(path, "..", StringComparison.Ordinal);
+            var target = new DirectoryInfo(System.IO.Path.Combine(directory.FullName, path));
+            return parent ? new UnlinkedDirectory(target, isParentPath: true) : target.Exists ? new UnlinkedDirectory(target, isParentPath: false) : null;
+        }
+
+        public override FileInfoBase? GetFile(string path) => new FileInfoWrapper(new FileInfo(System.IO.Path.Combine(directory.FullName, path)));
     }
 }

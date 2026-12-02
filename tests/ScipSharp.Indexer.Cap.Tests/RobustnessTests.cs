@@ -191,4 +191,77 @@ public class RobustnessTests
         await Assert.That(index.Documents.Count).IsEqualTo(400);
         await Assert.That(sw.Elapsed).IsLessThan(TimeSpan.FromSeconds(30));
     }
+
+    /// <summary>Indexes on a worker within a time limit, so a regression fails instead of hanging the run.</summary>
+    private static Task<Index> Within(Func<Index> index, int seconds = 20) => Task.Run(index).WaitAsync(TimeSpan.FromSeconds(seconds));
+
+    [Test]
+    public async Task CyclicAspectIncludesAreWalkedOnceWhenLookingForLocalizedElements()
+    {
+        // every path through X, Y, Z was followed to depth 20 for every entity: about 2^20 steps an entity
+        var b = new StringBuilder("aspect X : Y, Z { x : Integer; }\naspect Y : X, Z { y : Integer; }\naspect Z : X, Y { z : Integer; }\n");
+        b.Append("aspect L : X { t : localized String; }\nentity Loc : X, L { key ID : Integer; }\n");
+        for (var i = 0; i < 100; i++)
+        {
+            b.Append($"entity E{i} : X {{ key ID : Integer; }}\n");
+        }
+
+        b.Append("annotate Loc.texts with { t @title: 'T'; };\nannotate E7 with { z @title: 'Z'; };\n");
+        var cds = b.ToString();
+        var index = await Within(() => IndexCds(cds));
+        await Assert.That(SymbolsAt(index, cds, "texts").Single()).EndsWith("Loc#texts#");
+        await Assert.That(SymbolsAt(index, cds, "z").Single()).EndsWith("Z#z.");
+    }
+
+    [Test]
+    public async Task MembersCutByAnIncludeCycleAreNotKeptForTheRun()
+    {
+        // MembersOf(E) reaches B, then A, then B again: A's list without b must not stay cached for the run
+        const string cds = """
+            aspect A : B { a : Integer; }
+            aspect B : A { b : Integer; }
+            entity E : B { key ID : Integer; }
+            entity V as projection on E { a, b };
+            annotate A with { b @title: 'B'; a @title: 'A'; };
+            annotate B with { a @title: 'A'; b @title: 'B'; };
+            """;
+        var index = await Within(() => IndexCds(cds));
+        await Assert.That(SymbolsAt(index, cds, "b").Count(s => s.EndsWith("B#b.", StringComparison.Ordinal))).IsEqualTo(3);
+        await Assert.That(SymbolsAt(index, cds, "a").Count(s => s.EndsWith("A#a.", StringComparison.Ordinal))).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task IncludeChainsPastTheDepthBoundRecoverAfterwards()
+    {
+        // MembersOf(A260) stops at the depth bound: the definition the bound refused stayed "in progress" for the
+        // rest of the run, and every list above it was cached without a0
+        var b = new StringBuilder("aspect A0 { a0 : Integer; }\n");
+        for (var i = 1; i <= 260; i++)
+        {
+            b.Append($"aspect A{i} : A{i - 1} {{ }}\n");
+        }
+
+        b.Append("entity Top : A260 { key ID : Integer; }\nentity V as projection on Top { ID };\n");
+        b.Append("annotate A100 with { a0 @title: 'x'; };\nannotate A70 with { a0 @title: 'y'; };\n");
+        var cds = b.ToString();
+        var index = await Within(() => IndexCds(cds));
+        await Assert.That(SymbolsAt(index, cds, "a0").Count(s => s.EndsWith("A0#a0.", StringComparison.Ordinal))).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task CyclicDerivedTypesStopAtOnce()
+    {
+        // `type A : B; type B : A;`: every navigation through x walked the cycle to the depth bound
+        var b = new StringBuilder("type A : B;\ntype B : A;\ntype D { y : Integer; }\ntype C : D;\n");
+        b.Append("entity E { key ID : Integer; x : A; c : C; }\n");
+        for (var i = 0; i < 2000; i++)
+        {
+            b.Append($"entity V{i} as select from E {{ x.y as p, c.y as q }};\n");
+        }
+
+        var cds = b.ToString();
+        var index = await Within(() => IndexCds(cds));
+        var ys = index.Documents.Single().Occurrences.Count(o => o.Symbol.EndsWith("D#y.", StringComparison.Ordinal));
+        await Assert.That(ys).IsEqualTo(2001); // the definition and every c.y
+    }
 }

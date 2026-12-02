@@ -501,16 +501,36 @@ public sealed partial class DocumentIndexer
 
     private JType ErasedBound(JType t, MethodInfo owner)
     {
-        if (t is VarT v)
+        // A method type variable may be bounded by another (<T extends U, U extends T>, or <T extends T>): follow the
+        // chain, and stop at Object when it comes back to a variable already followed.
+        List<string>? followed = null;
+        while (true)
         {
+            if (t is WildT w)
+            {
+                if (w.Bound is null || w.Kind == WildKind.Super) return JType.Object;
+                t = w.Bound;
+                continue;
+            }
+            if (t is not VarT v) return t;
+            followed ??= [];
+            if (followed.Contains(v.Name)) return JType.Object;
+            followed.Add(v.Name);
             var i = owner.TypeParams.IndexOf(v.Name);
-            if (i >= 0 && i < owner.TypeParamBounds.Count) return ErasedBound(owner.TypeParamBounds[i], owner);
+            if (i >= 0 && i < owner.TypeParamBounds.Count)
+            {
+                t = owner.TypeParamBounds[i];
+                continue;
+            }
             var ot = owner.Owner;
             var j = ot.TypeParams.IndexOf(v.Name);
-            if (j >= 0 && j < ot.TypeParamBounds.Count && ot.TypeParamBounds[j] is not VarT) return ErasedBound(ot.TypeParamBounds[j], owner);
+            if (j >= 0 && j < ot.TypeParamBounds.Count && ot.TypeParamBounds[j] is not VarT)
+            {
+                t = ot.TypeParamBounds[j];
+                continue;
+            }
             return JType.Object;
         }
-        return t is WildT w ? (w.Bound is null || w.Kind == WildKind.Super ? JType.Object : ErasedBound(w.Bound, owner)) : t;
     }
 
     private bool IsSubtypeForSpecificity(JType s, MethodInfo sm, JType t, MethodInfo tm)

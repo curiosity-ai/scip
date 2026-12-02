@@ -169,23 +169,16 @@ internal sealed class PliProjectIndexer
 
     private List<string> Discover()
     {
-        var result = new List<string>();
-        var pending = new Stack<string>();
-        pending.Push(_root);
-        while (pending.Count > 0)
-        {
-            var dir = pending.Pop();
-            foreach (var sub in Directory.EnumerateDirectories(dir))
-            {
-                var name = Path.GetFileName(sub);
-                if (!name.StartsWith('.') && !SkippedDirectories.Contains(name, StringComparer.OrdinalIgnoreCase))
+        // A directory that cannot be listed, or a link back to an ancestor, must not end or multiply the walk.
+        var result = ProjectFiles.EnumerateFiles(
+                _root,
+                skipDirectory: sub =>
                 {
-                    pending.Push(sub);
-                }
-            }
-
-            result.AddRange(Directory.EnumerateFiles(dir).Where(f => IsSource(f) || IsInclude(f)));
-        }
+                    var name = Path.GetFileName(sub);
+                    return name.StartsWith('.') || SkippedDirectories.Contains(name, StringComparer.OrdinalIgnoreCase);
+                })
+            .Where(f => IsSource(f) || IsInclude(f))
+            .ToList();
 
         result.Sort(StringComparer.Ordinal);
         return result;

@@ -305,7 +305,7 @@ internal static class GitVersion
         var tagDir = Path.Combine(gitDir, "refs", "tags");
         if (Directory.Exists(tagDir))
         {
-            foreach (var f in Directory.EnumerateFiles(tagDir, "*", SearchOption.AllDirectories))
+            foreach (var f in ProjectFiles.EnumerateFiles(tagDir))
             {
                 if (File.ReadAllText(f).Trim() == commit)
                 {

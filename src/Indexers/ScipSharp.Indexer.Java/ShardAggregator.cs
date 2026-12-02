@@ -99,7 +99,7 @@ public sealed class ShardAggregator(AggregatorOptions options)
         foreach (var root in options.TargetRoots)
         {
             if (root.EndsWith(".jar", StringComparison.Ordinal)) shards.Add(root);
-            else if (Directory.Exists(root)) shards.AddRange(Directory.EnumerateFiles(root, "*.scip", SearchOption.AllDirectories));
+            else if (Directory.Exists(root)) shards.AddRange(ProjectFiles.EnumerateFiles(root, "*.scip"));
             else Reporter.Warning("ignoring target root that does not exist or is not a directory: " + root);
         }
         return shards;

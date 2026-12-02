@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using ScipSharp.Indexer.Pascal.Semantics;
+using ScipSharp.Indexer.Pascal.Syntax;
 
 namespace ScipSharp.Indexer.Pascal.Tests;
 
@@ -67,6 +68,28 @@ public class PerformanceTests
         using var p = new TestProject().Add("p.pas", "program P;\nvar a: Integer;\nbegin\n{$I a.inc}\nend.\n").Add("a.inc", inc.ToString());
         var index = await IndexWithin(p, 5);
         await Assert.That(index.Documents.Any(static d => d.RelativePath == "a.inc")).IsTrue();
+    }
+
+    [Test]
+    public async Task IncludeDiamondLexesEachIncludeOnce()
+    {
+        // l0 includes l1 twice, l1 includes l2 twice, ...: the expansion budget bounds the splices, but every splice
+        // used to lex the included text again (here a 2 MB comment, about 5,000 times).
+        const int levels = 13;
+        var files = new Dictionary<string, SourceText>(StringComparer.OrdinalIgnoreCase);
+        for (var k = 0; k < levels; k++)
+        {
+            files[$"l{k}.inc"] = new SourceText($"/l{k}.inc", $"{{$I l{k + 1}.inc}}\n{{$I l{k + 1}.inc}}\n", SourceEncoding.Utf8);
+        }
+
+        files[$"l{levels}.inc"] = new SourceText($"/l{levels}.inc", "{" + new string('x', 2_000_000) + "}\nleaf\n", SourceEncoding.Utf8);
+        var sw = Stopwatch.StartNew();
+        var (tokens, pp) = Preprocessor.Run(new SourceText("/u.pas", "unit u; {$I l0.inc} end.", SourceEncoding.Utf8), PascalMode.ObjFpc, Preprocessor.DefaultDefines,
+            (name, _) => files.GetValueOrDefault(name));
+        sw.Stop();
+        await Assert.That(pp.Includes.Count).IsEqualTo(levels + 1);
+        await Assert.That(tokens.Count(static t => t.Text == "leaf")).IsGreaterThan(1_000);
+        await Assert.That(sw.Elapsed.TotalSeconds).IsLessThan(2);
     }
 
     [Test]

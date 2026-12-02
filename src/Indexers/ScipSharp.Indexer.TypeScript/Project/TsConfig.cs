@@ -146,9 +146,46 @@ public static class TsConfig
         : f.EndsWith(".ts", StringComparison.Ordinal) || f.EndsWith(".tsx", StringComparison.Ordinal) || f.EndsWith(".mts", StringComparison.Ordinal) || f.EndsWith(".cts", StringComparison.Ordinal) ? 0
         : 2;
 
+    /// <summary>
+    /// The settings one config file contributes once its <c>extends</c> chain is applied, as assignments keyed by the
+    /// setting they write (later ones win, as when the files are merged one after another). Computed once per file: an
+    /// array <c>extends</c> whose bases share a base used to re-read it once per path, fanout^depth reads.
+    /// </summary>
+    private sealed class Settings
+    {
+        public readonly Dictionary<string, Action<Raw>> Assignments = [];
+        public List<string>? References;
+    }
+
     private static void Merge(Raw raw, string configFile, bool top, int depth)
     {
-        if (depth > 16) { return; }
+        var settings = Read(configFile, top, depth, [], []);
+        if (settings is null) { return; }
+        foreach (var assign in settings.Assignments.Values) { assign(raw); }
+        if (settings.References is { } refs) { raw.References.AddRange(refs); }
+    }
+
+    private static Settings? Read(string configFile, bool top, int depth, Dictionary<string, Settings> cache, HashSet<string> reading)
+    {
+        // Cached by file whatever the depth it was first read at (as tsc's extendedConfigCache is); the depth limit stays
+        // as a backstop for absurd chains.
+        if (depth > 16) { return null; }
+        if (!top && cache.TryGetValue(configFile, out var cached)) { return cached; }
+        // A config that (indirectly) extends itself contributes nothing the second time; TypeScript reports TS18000.
+        if (!reading.Add(configFile)) { return null; }
+        try
+        {
+            var settings = ReadCore(configFile, top, depth, cache, reading);
+            if (!top) { cache[configFile] = settings; }
+            return settings;
+        }
+        finally { reading.Remove(configFile); }
+    }
+
+    private static Settings ReadCore(string configFile, bool top, int depth, Dictionary<string, Settings> cache, HashSet<string> reading)
+    {
+        var settings = new Settings();
+        var set = settings.Assignments;
         using var doc = JsonDocument.Parse(File.ReadAllText(configFile), Jsonc);
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object) { throw new JsonException("tsconfig must be an object"); }
@@ -160,48 +197,55 @@ public static class TsConfig
             foreach (var b in bases)
             {
                 var resolved = ResolveExtends(dir, b);
-                if (resolved is not null) { Merge(raw, resolved, top: false, depth + 1); }
+                if (resolved is not null && Read(resolved, top: false, depth + 1, cache, reading) is { } inherited)
+                {
+                    foreach (var (name, assign) in inherited.Assignments) { set[name] = assign; }
+                }
             }
         }
 
         if (root.TryGetProperty("compilerOptions", out var co) && co.ValueKind == JsonValueKind.Object)
         {
-            if (co.TryGetProperty("allowJs", out var aj) && aj.ValueKind is JsonValueKind.True or JsonValueKind.False) { raw.AllowJs = aj.GetBoolean(); }
-            if (co.TryGetProperty("lib", out var lb) && lb.ValueKind == JsonValueKind.Array) { raw.Lib = lb.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList(); }
-            if (co.TryGetProperty("target", out var tg) && tg.ValueKind == JsonValueKind.String) { raw.Target = tg.GetString(); }
-            if (co.TryGetProperty("noLib", out var nl) && nl.ValueKind is JsonValueKind.True or JsonValueKind.False) { raw.NoLib = nl.GetBoolean(); }
-            if (co.TryGetProperty("customConditions", out var cc) && cc.ValueKind == JsonValueKind.Array) { raw.CustomConditions = cc.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList(); }
-            if (co.TryGetProperty("baseUrl", out var bu) && bu.ValueKind == JsonValueKind.String) { raw.BaseUrl = Path.GetFullPath(Path.Combine(dir, bu.GetString()!)).Replace('\\', '/'); }
+            if (co.TryGetProperty("allowJs", out var aj) && aj.ValueKind is JsonValueKind.True or JsonValueKind.False) { var v = aj.GetBoolean(); set["allowJs"] = r => r.AllowJs = v; }
+            if (co.TryGetProperty("lib", out var lb) && lb.ValueKind == JsonValueKind.Array) { var v = lb.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList(); set["lib"] = r => r.Lib = v; }
+            if (co.TryGetProperty("target", out var tg) && tg.ValueKind == JsonValueKind.String) { var v = tg.GetString(); set["target"] = r => r.Target = v; }
+            if (co.TryGetProperty("noLib", out var nl) && nl.ValueKind is JsonValueKind.True or JsonValueKind.False) { var v = nl.GetBoolean(); set["noLib"] = r => r.NoLib = v; }
+            if (co.TryGetProperty("customConditions", out var cc) && cc.ValueKind == JsonValueKind.Array) { var v = cc.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList(); set["customConditions"] = r => r.CustomConditions = v; }
+            if (co.TryGetProperty("baseUrl", out var bu) && bu.ValueKind == JsonValueKind.String) { var v = Path.GetFullPath(Path.Combine(dir, bu.GetString()!)).Replace('\\', '/'); set["baseUrl"] = r => r.BaseUrl = v; }
             if (co.TryGetProperty("paths", out var pa) && pa.ValueKind == JsonValueKind.Object)
             {
-                raw.Paths = [];
-                raw.PathsDir = dir;
+                var paths = new Dictionary<string, List<string>>();
                 foreach (var prop in pa.EnumerateObject())
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.Array) { raw.Paths[prop.Name] = prop.Value.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList(); }
+                    if (prop.Value.ValueKind == JsonValueKind.Array) { paths[prop.Name] = prop.Value.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList(); }
                 }
+
+                set["paths"] = r => { r.Paths = paths; r.PathsDir = dir; };
             }
 
-            if (co.TryGetProperty("outDir", out var od) && od.ValueKind == JsonValueKind.String) { raw.OutDir = od.GetString(); }
+            if (co.TryGetProperty("outDir", out var od) && od.ValueKind == JsonValueKind.String) { var v = od.GetString(); set["outDir"] = r => r.OutDir = v; }
         }
 
         List<string>? Strings(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
             ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList()
             : null;
 
-        if (Strings("files") is { } files) { raw.Files = files; raw.FilesDir = dir; }
-        if (Strings("include") is { } include) { raw.Include = include; raw.IncludeDir = dir; }
-        if (Strings("exclude") is { } exclude) { raw.Exclude = exclude; raw.ExcludeDir = dir; }
+        if (Strings("files") is { } files) { set["files"] = r => { r.Files = files; r.FilesDir = dir; }; }
+        if (Strings("include") is { } include) { set["include"] = r => { r.Include = include; r.IncludeDir = dir; }; }
+        if (Strings("exclude") is { } exclude) { set["exclude"] = r => { r.Exclude = exclude; r.ExcludeDir = dir; }; }
         if (top && root.TryGetProperty("references", out var refs) && refs.ValueKind == JsonValueKind.Array)
         {
+            settings.References = [];
             foreach (var r in refs.EnumerateArray())
             {
                 if (r.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String)
                 {
-                    raw.References.Add(Path.GetFullPath(Path.Combine(dir, p.GetString()!)).Replace('\\', '/'));
+                    settings.References.Add(Path.GetFullPath(Path.Combine(dir, p.GetString()!)).Replace('\\', '/'));
                 }
             }
         }
+
+        return settings;
     }
 
     private static string? ResolveExtends(string dir, string spec)

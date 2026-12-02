@@ -754,6 +754,18 @@ internal sealed class RustWorld
     /// <summary>Number of use bindings currently being resolved (lookups made meanwhile depend on that state).</summary>
     private int _resolvingUses;
 
+    /// <summary>Times a guard (stack check, alias cycle) cut a computation short; a result computed while it moved is not cached.</summary>
+    private int _guardHits;
+
+    /// <summary>Declared types of type aliases, once the item graph is final (see <see cref="CanMemoize"/>).</summary>
+    private readonly Dictionary<Item, RType?> _aliasTypeCache = [];
+
+    /// <summary>Aliases whose declared type is being computed (a cycle `type A = B; type B = A;` ends here).</summary>
+    private readonly HashSet<Item> _aliasInProgress = [];
+
+    /// <summary>Whether a lookup is a pure function of its arguments: the graph is prepared and no use binding is mid-resolution.</summary>
+    private bool CanMemoize => _knownNames is not null && _resolvingUses == 0;
+
     public IEnumerable<ImplData> AllImpls => _allImpls;
 
     public IEnumerable<UseBinding> ImportsOf(Item module) => _imports.TryGetValue(module, out var l) ? l : [];
@@ -822,6 +834,7 @@ internal sealed class RustWorld
     {
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
+            _guardHits++;
             return null; // a very long chain of glob re-exports
         }
 
@@ -836,7 +849,12 @@ internal sealed class RustWorld
             var key = (module, name, want);
             if (!_lookupCache.TryGetValue(key, out var cached))
             {
-                _lookupCache[key] = cached = LookupIn(module, name, want, []);
+                var hits = _guardHits;
+                cached = LookupIn(module, name, want, []);
+                if (hits == _guardHits)
+                {
+                    _lookupCache[key] = cached; // never cache a null the stack guard produced
+                }
             }
 
             return cached;
@@ -1050,13 +1068,32 @@ internal sealed class RustWorld
             case Kind.Module:
                 return LookupIn(cur, name, want, visited) ?? LookupIn(cur, name, NameSpaces.Any, visited);
             case Kind.TypeAlias:
-                {
-                    var t = DeclaredType(cur);
-                    return t?.Def is { } d && d != cur ? Step(d, name, want, visited) : null;
-                }
+                return AliasTarget(cur) is { } d ? Step(d, name, want, visited) : null;
 
             default:
                 return FindAssoc(cur, name);
+        }
+    }
+
+    /// <summary>The first non-alias item an alias chain leads to; null for a chain that ends nowhere or loops.</summary>
+    private Item? AliasTarget(Item alias)
+    {
+        HashSet<Item> seen = [alias];
+        var cur = alias;
+        while (true)
+        {
+            var d = DeclaredType(cur)?.Def;
+            if (d is null || d.Kind != Kind.TypeAlias)
+            {
+                return d;
+            }
+
+            if (!seen.Add(d))
+            {
+                return null; // `type A = B; type B = A;`
+            }
+
+            cur = d;
         }
     }
 
@@ -1282,6 +1319,11 @@ internal sealed class RustWorld
             return single is not null && single.Length == 1 && char.IsUpper(single[0]) ? RType.ParamOf(single) : null;
         }
 
+        if (item.Kind == Kind.TypeAlias && item.File is not null && item.TyTo > item.TyFrom && CanMemoize)
+        {
+            return AliasType(item) ?? (_aliasInProgress.Contains(item) ? new RType(item, null, args) : null);
+        }
+
         if (item.Kind == Kind.TypeAlias && item.File is not null && item.TyTo > item.TyFrom && depth < 5)
         {
             var ak = item.TyFrom;
@@ -1373,8 +1415,48 @@ internal sealed class RustWorld
             return null;
         }
 
+        if (item.Kind == Kind.TypeAlias && CanMemoize)
+        {
+            return AliasType(item);
+        }
+
         var k = item.TyFrom;
         return ParseType(new Ctx(Files[item.File], k), ref k, item.TyTo);
+    }
+
+    /// <summary>
+    /// The declared type of a type alias, memoised once the graph is final. An alias met again while its own type is
+    /// being computed is a cycle: the guard returns null and counts as a cut, so no result it shaped is cached.
+    /// </summary>
+    private RType? AliasType(Item alias)
+    {
+        if (_aliasTypeCache.TryGetValue(alias, out var cached))
+        {
+            return cached;
+        }
+
+        if (!_aliasInProgress.Add(alias))
+        {
+            _guardHits++;
+            return null;
+        }
+
+        var hits = _guardHits;
+        try
+        {
+            var k = alias.TyFrom;
+            var t = ParseType(new Ctx(Files[alias.File!], k), ref k, alias.TyTo);
+            if (hits == _guardHits && CanMemoize)
+            {
+                _aliasTypeCache[alias] = t;
+            }
+
+            return t;
+        }
+        finally
+        {
+            _aliasInProgress.Remove(alias);
+        }
     }
 
     /// <summary>The self type of the impl (or trait) enclosing <paramref name="item"/> member.</summary>

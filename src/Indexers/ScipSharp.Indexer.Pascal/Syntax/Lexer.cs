@@ -11,6 +11,10 @@ internal sealed class Lexer(SourceText source)
     private readonly string _text = source.Text;
     private int _pos;
 
+    /// <summary>A lexer that starts at <paramref name="position"/> (the end of a token an earlier lexer produced).</summary>
+    public Lexer(SourceText source, int position)
+        : this(source) => _pos = position;
+
     public SourceText Source { get; } = source;
 
     /// <summary>FPC and OBJFPC modes allow nested <c>{ }</c> comments.</summary>

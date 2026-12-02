@@ -85,4 +85,17 @@ public class InferenceTests
         var refs = Symbols("class A\n  def a; @x = @x; @x.foo; end\nend\n");
         await Assert.That(refs.Count).IsGreaterThanOrEqualTo(0);
     }
+
+    [Test]
+    [Arguments("A", "B")]
+    [Arguments("B", "A")]
+    public async Task AncestryThatReadsItselfIsCompleteForEveryTypeOfTheCycle(string first, string second)
+    {
+        // A includes B::Helper, which is A::Helper found through B's ancestors, and B < A: B's ancestry reads itself while
+        // it is computed. The type met again answered with itself alone, and that cut-short ancestry was cached.
+        var src = "class A\n  module Helper\n    def h; end\n  end\n  include B::Helper\nend\nclass B < A\nend\n"
+            + $"def f\n  x = {first}.new\n  x.h\n  y = {second}.new\n  y.h\nend\n";
+        var refs = Symbols(src);
+        await Assert.That(refs.Count(r => r.EndsWith("Helper#h().", StringComparison.Ordinal))).IsEqualTo(2);
+    }
 }

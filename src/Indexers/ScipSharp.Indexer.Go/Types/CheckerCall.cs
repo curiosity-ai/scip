@@ -179,7 +179,7 @@ internal sealed partial class Checker
                 continue;
             }
 
-            Unify(pt, a.Type, map, 0);
+            Unify(pt, a.Type, map, 0, NewUnifyMemo());
         }
 
         // Core type inference from constraints (e.g. S ~[]E).
@@ -197,7 +197,7 @@ internal sealed partial class Checker
                 if (map[tp] is { } bound)
                 {
                     var before = map.Count(kv => kv.Value is not null);
-                    Unify(core.Value.Type, core.Value.Tilde ? TypeUtil.Under(bound) : bound, map, 0);
+                    Unify(core.Value.Type, core.Value.Tilde ? TypeUtil.Under(bound) : bound, map, 0, NewUnifyMemo());
                     changed |= map.Count(kv => kv.Value is not null) != before;
                 }
                 else if (!ContainsUnbound(core.Value.Type, map) && !core.Value.Tilde)
@@ -251,16 +251,18 @@ internal sealed partial class Checker
     private static bool ContainsUnbound(GoType t, Dictionary<TypeParam, GoType?> map)
     {
         var found = false;
+        var visited = new Dictionary<GoType, int>(ReferenceEqualityComparer.Instance); // shallowest depth per type
         Visit(t, 0);
         return found;
 
         void Visit(GoType x, int depth)
         {
-            if (found || depth > 20)
+            if (found || depth > 20 || (visited.TryGetValue(x, out var at) && at <= depth))
             {
                 return;
             }
 
+            visited[x] = depth;
             switch (TypeUtil.Unalias(x))
             {
                 case TypeParam tp:
@@ -318,12 +320,26 @@ internal sealed partial class Checker
         return Instantiation.Subst(t, m);
     }
 
-    private static void Unify(GoType x, GoType y, Dictionary<TypeParam, GoType?> map, int depth)
+    /// <summary>
+    /// The pairs one unification has walked, with the shallowest depth each was walked at. Types built from shared parts
+    /// (<c>struct{ a, b S }</c>, nested) are walked once per pair of parts instead of once per path; walking a pair again
+    /// binds nothing new, unless it is met shallower, where the depth limit lets it go further.
+    /// </summary>
+    private static Dictionary<(GoType, GoType), int> NewUnifyMemo() => new(TypePairComparer.Instance);
+
+    private static void Unify(GoType x, GoType y, Dictionary<TypeParam, GoType?> map, int depth, Dictionary<(GoType, GoType), int> walked)
     {
         if (depth > 20)
         {
             return;
         }
+
+        if (walked.TryGetValue((x, y), out var at) && at <= depth)
+        {
+            return;
+        }
+
+        walked[(x, y)] = depth;
 
         var yOrig = y;
         x = TypeUtil.Unalias(x);
@@ -352,37 +368,37 @@ internal sealed partial class Checker
         switch (x)
         {
             case Pointer px when y is Pointer py:
-                Unify(px.Elem, py.Elem, map, depth + 1);
+                Unify(px.Elem, py.Elem, map, depth + 1, walked);
                 break;
             case Slice sx when y is Slice sy:
-                Unify(sx.Elem, sy.Elem, map, depth + 1);
+                Unify(sx.Elem, sy.Elem, map, depth + 1, walked);
                 break;
             case ArrayT ax when y is ArrayT ay:
-                Unify(ax.Elem, ay.Elem, map, depth + 1);
+                Unify(ax.Elem, ay.Elem, map, depth + 1, walked);
                 break;
             case MapT mx when y is MapT my:
-                Unify(mx.Key, my.Key, map, depth + 1);
-                Unify(mx.Elem, my.Elem, map, depth + 1);
+                Unify(mx.Key, my.Key, map, depth + 1, walked);
+                Unify(mx.Elem, my.Elem, map, depth + 1, walked);
                 break;
             case ChanT cx when y is ChanT cy:
-                Unify(cx.Elem, cy.Elem, map, depth + 1);
+                Unify(cx.Elem, cy.Elem, map, depth + 1, walked);
                 break;
             case Signature fx when y is Signature fy:
                 for (var i = 0; i < Math.Min(fx.Params.Len, fy.Params.Len); i++)
                 {
-                    Unify(fx.Params[i].Type, fy.Params[i].Type, map, depth + 1);
+                    Unify(fx.Params[i].Type, fy.Params[i].Type, map, depth + 1, walked);
                 }
 
                 for (var i = 0; i < Math.Min(fx.Results.Len, fy.Results.Len); i++)
                 {
-                    Unify(fx.Results[i].Type, fy.Results[i].Type, map, depth + 1);
+                    Unify(fx.Results[i].Type, fy.Results[i].Type, map, depth + 1, walked);
                 }
 
                 break;
             case Struct stx when y is Struct sty:
                 for (var i = 0; i < Math.Min(stx.Fields.Count, sty.Fields.Count); i++)
                 {
-                    Unify(stx.Fields[i].Type, sty.Fields[i].Type, map, depth + 1);
+                    Unify(stx.Fields[i].Type, sty.Fields[i].Type, map, depth + 1, walked);
                 }
 
                 break;
@@ -391,23 +407,23 @@ internal sealed partial class Checker
                 {
                     for (var i = 0; i < Math.Min(nx.TypeArgs.Count, ny2.TypeArgs.Count); i++)
                     {
-                        Unify(nx.TypeArgs[i], ny2.TypeArgs[i], map, depth + 1);
+                        Unify(nx.TypeArgs[i], ny2.TypeArgs[i], map, depth + 1, walked);
                     }
                 }
                 else if (TypeUtil.Under(nx) is Interface ix)
                 {
-                    UnifyInterface(nx, ix, ny2, map, depth);
+                    UnifyInterface(nx, ix, ny2, map, depth, walked);
                 }
 
                 break;
             case Named nx2 when TypeUtil.Under(nx2) is Interface ix2:
-                UnifyInterface(nx2, ix2, y, map, depth);
+                UnifyInterface(nx2, ix2, y, map, depth, walked);
                 break;
         }
     }
 
     /// <summary>Infers type arguments of a generic interface parameter from the methods of the argument type.</summary>
-    private static void UnifyInterface(Named param, Interface iface, GoType arg, Dictionary<TypeParam, GoType?> map, int depth)
+    private static void UnifyInterface(Named param, Interface iface, GoType arg, Dictionary<TypeParam, GoType?> map, int depth, Dictionary<(GoType, GoType), int> walked)
     {
         if (!param.IsInstance)
         {
@@ -419,7 +435,7 @@ internal sealed partial class Checker
             var r = Lookup.FieldOrMethod(arg, true, m.Pkg, m.Name);
             if (r.Obj is Func am && am.Type is Signature asig && m.Type is Signature msig)
             {
-                Unify(msig, asig, map, depth + 1);
+                Unify(msig, asig, map, depth + 1, walked);
             }
         }
     }
@@ -636,23 +652,31 @@ internal sealed partial class Checker
         return Operand.Invalid;
     }
 
-    private static bool ContainsTypeParam(GoType t, int depth = 0)
+    /// <remarks>Visits each type once (by identity, at its shallowest depth), so shared parts are not walked per path.</remarks>
+    private static bool ContainsTypeParam(GoType t)
     {
-        if (depth > 20)
-        {
-            return false;
-        }
+        var visited = new Dictionary<GoType, int>(ReferenceEqualityComparer.Instance);
+        return Visit(t, 0);
 
-        return TypeUtil.Unalias(t) switch
+        bool Visit(GoType x, int depth)
         {
-            TypeParam => true,
-            Pointer p => ContainsTypeParam(p.Elem, depth + 1),
-            ArrayT a => ContainsTypeParam(a.Elem, depth + 1),
-            Slice s => ContainsTypeParam(s.Elem, depth + 1),
-            Struct st => st.Fields.Exists(f => ContainsTypeParam(f.Type, depth + 1)),
-            Named n => n.TypeArgs.Exists(a => ContainsTypeParam(a, depth + 1)),
-            _ => false,
-        };
+            if (depth > 20 || (visited.TryGetValue(x, out var at) && at <= depth))
+            {
+                return false; // already walked without finding one, or walked from higher up
+            }
+
+            visited[x] = depth;
+            return TypeUtil.Unalias(x) switch
+            {
+                TypeParam => true,
+                Pointer p => Visit(p.Elem, depth + 1),
+                ArrayT a => Visit(a.Elem, depth + 1),
+                Slice s => Visit(s.Elem, depth + 1),
+                Struct st => st.Fields.Exists(f => Visit(f.Type, depth + 1)),
+                Named n => n.TypeArgs.Exists(a => Visit(a, depth + 1)),
+                _ => false,
+            };
+        }
     }
 
     private static bool ContainsCallOrRecv(Expr e)

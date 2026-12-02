@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.IO.MemoryMappedFiles;
@@ -146,7 +147,7 @@ public sealed class ClassPath : IDisposable
         if (Directory.Exists(pkg.Jar))
         {
             _dirs.Add((pkg, pkg.Jar));
-            foreach (var f in Directory.EnumerateFiles(pkg.Jar, "*.class", SearchOption.AllDirectories))
+            foreach (var f in ProjectFiles.EnumerateFiles(pkg.Jar, "*.class"))
             {
                 var rel = Path.GetRelativePath(pkg.Jar, f).Replace('\\', '/');
                 var slash = rel.LastIndexOf('/');

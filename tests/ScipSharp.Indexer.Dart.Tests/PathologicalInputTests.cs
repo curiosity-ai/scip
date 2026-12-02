@@ -59,4 +59,69 @@ public class PathologicalInputTests
         thread.Join();
         await Assert.That(doc).IsNotNull();
     }
+
+    [Test]
+    [Timeout(60_000)]
+    public async Task SuperMemberLookupsInDeepHierarchiesAreNotQuadratic(CancellationToken ct)
+    {
+        // `super.x` asked every supertype for x, and each of those walked its own supertypes: n^2 per access when no
+        // supertype has the member.
+        const int n = 500;
+        const int accesses = 3_000;
+        var sb = new StringBuilder("class C0 {\n  int f = 0;\n}\n");
+        for (var i = 1; i <= n; i++)
+        {
+            sb.Append($"class C{i} extends C{i - 1} {{}}\n");
+        }
+
+        sb.Append($"class D extends C{n} {{\n  void m() {{\n");
+        for (var i = 0; i < accesses; i++)
+        {
+            sb.Append("    super.missing;\n    super.f;\n");
+        }
+
+        sb.Append("  }\n}\n");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var doc = Index(sb.ToString());
+        sw.Stop();
+        await Assert.That(doc.Occurrences.Count(o => o.Symbol.EndsWith("C0#f.", StringComparison.Ordinal))).IsEqualTo(accesses + 1);
+        await Assert.That(sw.Elapsed.TotalSeconds).IsLessThan(4);
+    }
+
+    [Test]
+    public async Task EveryLibraryOfAnExportCycleExportsTheWholeCycle()
+    {
+        // a exports b and d, b exports a. Building a's exports meets a again inside b, which then got only a's own
+        // declarations; that partial answer was cached as b's exports, so `D` was not visible through b.
+        var dep = Path.Combine(Path.GetTempPath(), "scip-dart-tests", Guid.NewGuid().ToString("N"));
+        foreach (var (path, content) in new Dictionary<string, string>
+        {
+            ["pubspec.yaml"] = "name: dep\nversion: 2.0.0\n",
+            ["lib/a.dart"] = "export 'b.dart';\nexport 'd.dart';\nclass A {}\n",
+            ["lib/b.dart"] = "export 'a.dart';\nclass B {}\n",
+            ["lib/d.dart"] = "class D {}\n",
+        })
+        {
+            var full = Path.Combine(dep, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllText(full, content);
+        }
+
+        var root = Fixtures.TempPackage("demo", new()
+        {
+            [".dart_tool/package_config.json"] = $$"""{"configVersion": 2, "packages": [{"name": "dep", "rootUri": "{{new Uri(dep).AbsoluteUri}}", "packageUri": "lib/"}]}""",
+            ["lib/a_user.dart"] = "import 'package:dep/a.dart';\nA a1 = A();\nB b1 = B();\nD d1 = D();\n",
+            ["lib/b_user.dart"] = "import 'package:dep/b.dart';\nA a2 = A();\nB b2 = B();\nD d2 = D();\n",
+        });
+        var index = DartIndexer.Build(root);
+        foreach (var file in (string[])["lib/a_user.dart", "lib/b_user.dart"])
+        {
+            var doc = index.Documents.Single(d => d.RelativePath == file);
+            foreach (var type in (string[])["/A#", "/B#", "/D#"])
+            {
+                await Assert.That(doc.Occurrences.Any(o => o.Symbol.Contains(type, StringComparison.Ordinal) && o.Symbol.Contains("dep", StringComparison.Ordinal))).IsTrue()
+                    .Because($"{file} sees {type}");
+            }
+        }
+    }
 }

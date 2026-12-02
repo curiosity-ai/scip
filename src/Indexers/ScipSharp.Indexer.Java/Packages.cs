@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using System.IO.Compression;
 
 namespace ScipSharp.Indexer.Java;
@@ -101,7 +102,7 @@ public sealed class PackageTable
 
     private void IndexDirectory(MavenPackage pkg)
     {
-        foreach (var file in Directory.EnumerateFiles(pkg.Jar, "*.class", SearchOption.AllDirectories))
+        foreach (var file in ProjectFiles.EnumerateFiles(pkg.Jar, "*.class"))
         {
             var rel = Path.GetRelativePath(pkg.Jar, file).Replace('\\', '/');
             if (!rel.Contains('$')) _byClassfile[rel] = pkg;

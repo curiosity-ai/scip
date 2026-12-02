@@ -164,9 +164,32 @@ public sealed class Scope(Scope? parent, SKind kind)
 
         if (Kind == SKind.Class && Owner is { } cls)
         {
+            if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            {
+                return null; // a pathological chain of bases named through each other
+            }
+
+            var resolving = _resolvingBases ??= new HashSet<TypeRef>(ReferenceEqualityComparer.Instance);
             foreach (var b in cls.Bases)
             {
-                if (SymbolTable.ResolveType(b)?.Own is { } bs && bs.LookupHere(name, seen) is { } found)
+                // Resolving a base re-enters the lookup from its own scope (`struct A : A::B {}`,
+                // `struct A : B::X {}; struct B : A::Y {};`): a base already being resolved on this thread is skipped.
+                if (!resolving.Add(b))
+                {
+                    continue;
+                }
+
+                Entity? baseType;
+                try
+                {
+                    baseType = SymbolTable.ResolveType(b);
+                }
+                finally
+                {
+                    resolving.Remove(b);
+                }
+
+                if (baseType?.Own is { } bs && bs.LookupHere(name, seen) is { } found)
                 {
                     return found;
                 }
@@ -183,6 +206,10 @@ public sealed class Scope(Scope? parent, SKind kind)
 
         return null;
     }
+
+    /// <summary>Base specifiers being resolved on this thread (translation units are indexed in parallel).</summary>
+    [ThreadStatic]
+    private static HashSet<TypeRef>? _resolvingBases;
 
     public List<Entity>? Lookup(string name)
     {

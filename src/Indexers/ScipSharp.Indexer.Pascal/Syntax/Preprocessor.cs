@@ -147,21 +147,57 @@ internal sealed class Preprocessor
 
     private bool Active => _conds.Count == 0 || _conds.Peek().Active;
 
+    /// <summary>
+    /// Raw tokens of each file processed in this unit, keyed by the file and the nested-comment setting it started in,
+    /// each with the setting it was lexed under: an include spliced in again (a diamond) is replayed instead of lexed.
+    /// </summary>
+    private readonly Dictionary<(SourceText Source, bool Nested), List<(Token Token, bool Nested)>> _lexed = [];
+
     private void Process(SourceText source)
     {
-        var lexer = new Lexer(source) { NestedComments = _nested };
+        // Replays the tokens of an earlier lexing of this file while the nested-comment setting is the one they were
+        // lexed under; a {$mode} that took effect differently this time (inside a conditional or an include) changes
+        // how the rest is lexed, so from that token on it is lexed again. Only a complete live lexing is recorded.
+        var key = (source, _nested);
+        var cached = _lexed.GetValueOrDefault(key);
+        List<(Token, bool)>? record = cached is null ? [] : null;
+        var lexer = cached is null ? new Lexer(source) : null;
+        var next = 0;
         while (true)
         {
-            var tok = lexer.Next();
+            Token tok;
+            if (lexer is null)
+            {
+                var (lexed, nested) = cached![next];
+                if (nested != _nested)
+                {
+                    lexer = new Lexer(source, next == 0 ? 0 : cached[next - 1].Token.End);
+                    continue;
+                }
+
+                next++;
+                tok = Copy(lexed);
+            }
+            else
+            {
+                lexer.NestedComments = _nested;
+                tok = lexer.Next();
+                record?.Add((Copy(tok), _nested));
+            }
+
             if (tok.Kind == TokenKind.Eof)
             {
+                if (record is not null)
+                {
+                    _lexed[key] = record;
+                }
+
                 return;
             }
 
             if (tok.Kind == TokenKind.Directive)
             {
                 Directive(tok, source);
-                lexer.NestedComments = _nested;
                 continue;
             }
 
@@ -178,6 +214,9 @@ internal sealed class Preprocessor
             _tokens.Add(tok);
         }
     }
+
+    /// <summary>A fresh token: the preprocessor and the parser change <see cref="Token.Kind"/> in place.</summary>
+    private static Token Copy(Token t) => new(t.Kind, t.Text, t.Source, t.Start, t.End) { Escaped = t.Escaped };
 
     private void Directive(Token tok, SourceText source)
     {

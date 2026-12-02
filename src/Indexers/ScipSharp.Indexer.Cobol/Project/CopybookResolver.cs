@@ -49,21 +49,8 @@ internal sealed class CopybookResolver
         }
     }
 
-    private static IEnumerable<string> SafeFiles(string dir)
-    {
-        try
-        {
-            return Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).ToList();
-        }
-        catch (IOException)
-        {
-            return [];
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
+    // A copybook directory may hold links back into the project, which must not be followed.
+    private static IEnumerable<string> SafeFiles(string dir) => ScipSharp.Indexing.ProjectFiles.EnumerateFiles(dir).ToList();
 
     private void Add(Dictionary<string, List<string>> map, string key, string value)
     {

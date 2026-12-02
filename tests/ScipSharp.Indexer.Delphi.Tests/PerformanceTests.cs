@@ -88,4 +88,28 @@ public class PerformanceTests
         await Assert.That(index!.Documents.Single().Occurrences.Count(static o => o.Symbol.EndsWith("/a.", StringComparison.Ordinal))).IsGreaterThanOrEqualTo(400);
         await Assert.That(elapsed.TotalSeconds).IsLessThan(5);
     }
+
+    [Test]
+    public async Task IncludeDiamondLexesEachIncludeOnce()
+    {
+        // L0 includes L1 twice, L1 includes L2 twice, ...: the expansion budget bounds the splices, but every splice
+        // used to lex the included text again (here a 200 KB comment, about 5,000 times).
+        const int levels = 13;
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        for (var k = 0; k < levels; k++)
+        {
+            files[$"L{k}.inc"] = $"{{$I L{k + 1}.inc}}\n{{$I L{k + 1}.inc}}\n";
+        }
+
+        files[$"L{levels}.inc"] = "{" + new string('x', 200_000) + "}\nconst Leaf = 1;\n";
+        var ids = files.Keys.Select((name, i) => (name, i)).ToDictionary(p => p.name, p => p.i + 1, StringComparer.OrdinalIgnoreCase);
+        var src = "unit U;\ninterface\n{$I L0.inc}\nimplementation\nend.\n";
+        var sw = Stopwatch.StartNew();
+        var pp = new Syntax.Preprocessor(Syntax.CompilerSettings.Default, (_, name) => files.TryGetValue(name, out var text) ? (ids[name], text) : null);
+        var tokens = pp.Process(Syntax.Lexer.Tokenize(src, 0), "U.pas", 0);
+        sw.Stop();
+        await Assert.That(pp.IncludedFiles.Count).IsEqualTo(levels + 1);
+        await Assert.That(tokens.Count(static t => t.Text == "Leaf")).IsGreaterThan(1_000);
+        await Assert.That(sw.Elapsed.TotalSeconds).IsLessThan(2);
+    }
 }

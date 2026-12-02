@@ -122,10 +122,18 @@ public static class TestRunner
         }
     }
 
+    // Every file below the directory, without descending into a linked directory (or reading a linked file): a link back
+    // to an ancestor would otherwise list the tree again on every level until the operating system refuses.
+    private static readonly EnumerationOptions NoLinks = new()
+    {
+        RecurseSubdirectories = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+
     private static IEnumerable<string> EnumerateEntries(string directory)
     {
         yield return directory;
-        foreach (var entry in Directory.EnumerateFileSystemEntries(directory, "*", SearchOption.AllDirectories))
+        foreach (var entry in Directory.EnumerateFileSystemEntries(directory, "*", NoLinks))
         {
             yield return entry;
         }
