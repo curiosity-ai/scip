@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace ScipSharp.Indexer.Go.Types;
 
 /// <summary>Type identity and related predicates (port of <c>go/types/predicates.go</c>, simplified).</summary>
@@ -6,6 +8,15 @@ internal static class Predicates
     [ThreadStatic]
     private static int _depth;
 
+    /// <summary>
+    /// The pairs compared so far by the outermost <see cref="Identical"/> call on this thread, keyed by identity. Types
+    /// built from shared parts (two separate alias chains <c>A_k = struct{ a, b A_k-1 }</c>) are compared once per pair of
+    /// parts instead of once per path; a pair met again while it is being compared is assumed identical, which ends
+    /// cycles. Cleared when the outermost call returns, so nothing outlives one comparison.
+    /// </summary>
+    [ThreadStatic]
+    private static Dictionary<(GoType, GoType), bool>? _pairs;
+
     public static bool Identical(GoType? x, GoType? y)
     {
         if (x is null || y is null)
@@ -13,19 +24,43 @@ internal static class Predicates
             return ReferenceEquals(x, y);
         }
 
-        if (_depth > 64)
+        if (ReferenceEquals(x, y))
         {
-            return ReferenceEquals(x, y);
+            return true;
         }
 
+        if (_depth > 64)
+        {
+            return false;
+        }
+
+        var pairs = _pairs ??= new Dictionary<(GoType, GoType), bool>(TypePairComparer.Instance);
+        if (pairs.TryGetValue((x, y), out var known))
+        {
+            return known;
+        }
+
+        pairs[(x, y)] = true;
         _depth++;
         try
         {
-            return IdenticalImpl(x, y);
+            var r = IdenticalImpl(x, y);
+            pairs[(x, y)] = r;
+            return r;
         }
         finally
         {
-            _depth--;
+            if (--_depth == 0)
+            {
+                if (pairs.Count > 1024)
+                {
+                    _pairs = null; // do not keep a large table alive on the thread
+                }
+                else
+                {
+                    pairs.Clear();
+                }
+            }
         }
     }
 
@@ -249,26 +284,62 @@ internal static class Predicates
     }
 
     /// <summary>Simplified port of <c>comparable</c>.</summary>
-    public static bool Comparable(GoType t, int depth = 0)
+    /// <remarks>
+    /// Memoized by type identity for the query, so a struct built from shared parts is checked once per part; a type met
+    /// again while it is being checked contains itself (invalid Go) and counts as comparable, as the depth limit did.
+    /// </remarks>
+    public static bool Comparable(GoType t) => new ComparableQuery().Check(t, 0);
+
+    private sealed class ComparableQuery
     {
-        if (depth > 32)
+        private const int MaxDepth = 32;
+
+        private readonly Dictionary<GoType, bool> _known = new(ReferenceEqualityComparer.Instance);
+
+        public bool Check(GoType t, int depth)
         {
-            return true;
+            if (depth > MaxDepth)
+            {
+                return true;
+            }
+
+            if (_known.TryGetValue(t, out var r))
+            {
+                return r;
+            }
+
+            _known[t] = true;
+            r = CheckImpl(t, depth);
+            _known[t] = r;
+            return r;
         }
 
-        if (TypeUtil.Unalias(t) is TypeParam tp)
+        private bool CheckImpl(GoType t, int depth)
         {
-            var ts = TypeSets.Compute(tp.Iface);
-            return ts.Comparable || ts.Terms is not null && ts.Terms.TrueForAll(x => Comparable(x.Type, depth + 1));
-        }
+            if (TypeUtil.Unalias(t) is TypeParam tp)
+            {
+                var ts = TypeSets.Compute(tp.Iface);
+                return ts.Comparable || ts.Terms is not null && ts.Terms.TrueForAll(x => Check(x.Type, depth + 1));
+            }
 
-        return TypeUtil.Under(t) switch
-        {
-            Basic b => b.Kind != BasicKind.UntypedNil,
-            Pointer or ChanT or Interface => true,
-            Struct s => s.Fields.TrueForAll(f => Comparable(f.Type, depth + 1)),
-            ArrayT a => Comparable(a.Elem, depth + 1),
-            _ => false,
-        };
+            return TypeUtil.Under(t) switch
+            {
+                Basic b => b.Kind != BasicKind.UntypedNil,
+                Pointer or ChanT or Interface => true,
+                Struct s => s.Fields.TrueForAll(f => Check(f.Type, depth + 1)),
+                ArrayT a => Check(a.Elem, depth + 1),
+                _ => false,
+            };
+        }
     }
+}
+
+/// <summary>Compares pairs of types by reference, for memo tables of pairwise walks.</summary>
+internal sealed class TypePairComparer : IEqualityComparer<(GoType, GoType)>
+{
+    public static readonly TypePairComparer Instance = new();
+
+    public bool Equals((GoType, GoType) a, (GoType, GoType) b) => ReferenceEquals(a.Item1, b.Item1) && ReferenceEquals(a.Item2, b.Item2);
+
+    public int GetHashCode((GoType, GoType) p) => HashCode.Combine(RuntimeHelpers.GetHashCode(p.Item1), RuntimeHelpers.GetHashCode(p.Item2));
 }

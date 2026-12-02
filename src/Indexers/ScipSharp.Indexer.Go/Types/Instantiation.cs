@@ -177,21 +177,40 @@ internal static class Instantiation
         return new Substituter(map).Typ(t);
     }
 
+    /// <remarks>
+    /// One substitution memoizes its result per type, by identity: unnamed types reached through aliases can share their
+    /// parts (<c>S_k = struct{ a, b S_k-1 }</c>), and each part is substituted once instead of once per path. A type met
+    /// again while it is being substituted is left as it is, which ends cycles the way the depth limit does.
+    /// </remarks>
     private sealed class Substituter(Dictionary<TypeParam, GoType> map)
     {
+        private readonly Dictionary<GoType, GoType?> _done = new(ReferenceEqualityComparer.Instance);
         private int _depth;
 
         public GoType Typ(GoType t)
         {
+            if (t is Basic)
+            {
+                return t;
+            }
+
+            if (_done.TryGetValue(t, out var known))
+            {
+                return known ?? t; // null: still being substituted further up
+            }
+
             if (++_depth > 100)
             {
                 _depth--;
                 return t;
             }
 
+            _done[t] = null;
             try
             {
-                return TypImpl(t);
+                var r = TypImpl(t);
+                _done[t] = r;
+                return r;
             }
             finally
             {

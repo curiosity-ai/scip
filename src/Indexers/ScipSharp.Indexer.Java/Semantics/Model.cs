@@ -28,7 +28,7 @@ public sealed record WildT(WildKind Kind, JType? Bound) : JType;
 
 public sealed record ClassT(string Name, IReadOnlyList<JType> Args) : JType
 {
-    public bool Equals(ClassT? other) => other is not null && Name == other.Name && Args.SequenceEqual(other.Args);
+    public bool Equals(ClassT? other) => ReferenceEquals(this, other) || (other is not null && Name == other.Name && Args.SequenceEqual(other.Args));
 
     public override int GetHashCode() => Name.GetHashCode();
 }
