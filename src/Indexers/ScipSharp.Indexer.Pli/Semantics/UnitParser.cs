@@ -22,6 +22,13 @@ internal sealed class UnitParser
     /// </summary>
     private const int MaxIncludesPerBlock = 8;
 
+    /// <summary>
+    /// Tokens all %INCLUDEs of one unit may splice in. Each BEGIN/PROC opens a new block, so a member that includes the
+    /// next one twice inside a procedure escapes <see cref="MaxIncludesPerBlock"/> and doubles per level (2^32 at the
+    /// nesting cap); this budget bounds the whole expansion.
+    /// </summary>
+    internal const int MaxExpandedTokens = 1_000_000;
+
     private readonly bool _caseSensitive;
     private readonly Func<string, int, SourceFileEntry?> _include;
     private readonly Stack<(List<Token> Tokens, int Pos, int File)> _sources = new();
@@ -32,6 +39,7 @@ internal sealed class UnitParser
     private Block _current = null!;
     private int _anonymous;
     private int _depth;
+    private int _expandedTokens;
 
     /// <param name="caseSensitive">Whether names are case-sensitive (Multics) or folded to upper case.</param>
     /// <param name="include">Resolves an include member name from a file id to a loaded file (null when not found).</param>
@@ -63,6 +71,7 @@ internal sealed class UnitParser
         _ppOpen.Clear();
         _sources.Clear();
         _includeCounts.Clear();
+        _expandedTokens = 0;
         _anonymous = 0;
         _sources.Push((main.Tokens, 0, main.Id));
         while (NextStatement() is { } statement)
@@ -1141,6 +1150,18 @@ internal sealed class UnitParser
                 continue;
             }
 
+            if (_expandedTokens + file.Tokens.Count > MaxExpandedTokens)
+            {
+                if (_expandedTokens <= MaxExpandedTokens)
+                {
+                    _unit.Warnings.Add($"{_unit.File.RelativePath}: %INCLUDE {m} would expand the unit past {MaxExpandedTokens} included tokens; further includes ignored");
+                    _expandedTokens = MaxExpandedTokens + 1;
+                }
+
+                continue;
+            }
+
+            _expandedTokens += file.Tokens.Count;
             pending.Add(file);
         }
 
