@@ -1,3 +1,4 @@
+using ScipSharp.Indexing;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -62,18 +63,11 @@ public sealed class JavacBuildTool(string sourceRoot, string targetRoot, string 
         foreach (var root in roots)
         {
             if (File.Exists(root) && root.EndsWith(".java", StringComparison.Ordinal)) found.Add(root);
-            else if (Directory.Exists(root)) Walk(root);
+            else if (Directory.Exists(root) && Path.GetFullPath(root) != target) found.AddRange(ProjectFiles.EnumerateFiles(root, "*.java", skipDirectory: d => Path.GetFullPath(d) == target));
         }
         found.RemoveAll(f => Path.GetFileName(f) == "module-info.java");
         found.Sort(StringComparer.Ordinal);
         return found;
-
-        void Walk(string dir)
-        {
-            if (Path.GetFullPath(dir) == target) return;
-            foreach (var f in Directory.EnumerateFiles(dir, "*.java")) found.Add(f);
-            foreach (var d in Directory.EnumerateDirectories(dir)) Walk(d);
-        }
     }
 
     /// <summary>Builds the javac argument list (one argument per element, no shell quoting).</summary>

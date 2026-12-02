@@ -127,13 +127,13 @@ internal sealed class ProjectIndexer(string root, Action<string>? log, IIndexing
 
     private IEnumerable<string> DiscoverFiles()
     {
-        var nested = Directory.EnumerateFiles(root, "pubspec.yaml", SearchOption.AllDirectories)
+        var nested = ProjectFiles.EnumerateFiles(root, "pubspec.yaml")
             .Select(p => Path.GetDirectoryName(p)!)
             .Where(d => !string.Equals(Path.GetFullPath(d), root, StringComparison.Ordinal))
             .Select(d => Path.GetFullPath(d) + Path.DirectorySeparatorChar)
             .ToList();
 
-        return Directory.EnumerateFiles(root, "*.dart", SearchOption.AllDirectories)
+        return ProjectFiles.EnumerateFiles(root, "*.dart")
             .Where(p =>
             {
                 var rel = Path.GetRelativePath(root, p);

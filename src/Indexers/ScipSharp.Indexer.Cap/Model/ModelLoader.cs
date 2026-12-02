@@ -196,7 +196,8 @@ internal sealed class ModelLoader
                 var name = Path.GetFileName(entry);
                 if (System.IO.Directory.Exists(entry))
                 {
-                    if (name.StartsWith('.') || ExcludedDirectories.Contains(name) || _options.ExcludedDirectories.Contains(name))
+                    // A linked directory is not followed: a link back to an ancestor would list the tree again and again.
+                    if (name.StartsWith('.') || ExcludedDirectories.Contains(name) || _options.ExcludedDirectories.Contains(name) || ScipSharp.Indexing.ProjectFiles.IsLinkedDirectory(entry))
                     {
                         continue;
                     }

@@ -447,7 +447,8 @@ public sealed class ModuleSystem
 
             foreach (var d in Directory.EnumerateDirectories(dir).OrderByDescending(x => x, StringComparer.Ordinal))
             {
-                if (!isExcluded(d))
+                // A linked directory is not followed: a link back to an ancestor would list the tree again and again.
+                if (!isExcluded(d) && !ScipSharp.Indexing.ProjectFiles.IsLinkedDirectory(d))
                 {
                     stack.Push(d);
                 }

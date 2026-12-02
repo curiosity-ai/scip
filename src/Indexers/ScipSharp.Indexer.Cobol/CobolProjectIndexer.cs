@@ -269,33 +269,14 @@ public sealed class CobolProjectIndexer
     private List<string> EnumerateFiles()
     {
         var excluded = _options.Exclude.Select(e => Path.GetFullPath(Path.Combine(_root, e)).TrimEnd(Path.DirectorySeparatorChar)).ToList();
-        var pending = new Stack<string>();
-        pending.Push(_root);
-        var result = new List<string>();
-        while (pending.Count > 0)
-        {
-            var dir = pending.Pop();
-            try
-            {
-                result.AddRange(Directory.EnumerateFiles(dir));
-                foreach (var sub in Directory.EnumerateDirectories(dir))
+        var result = ProjectFiles.EnumerateFiles(
+                _root,
+                skipDirectory: sub =>
                 {
                     var name = Path.GetFileName(sub);
-                    if (name.StartsWith('.') || SkippedDirectories.Contains(name) || excluded.Contains(sub, StringComparer.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    pending.Push(sub);
-                }
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
-        }
+                    return name.StartsWith('.') || SkippedDirectories.Contains(name) || excluded.Contains(sub, StringComparer.Ordinal);
+                })
+            .ToList();
 
         result.Sort(StringComparer.Ordinal);
         return result;

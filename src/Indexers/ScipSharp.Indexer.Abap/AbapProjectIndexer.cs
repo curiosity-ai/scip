@@ -205,7 +205,7 @@ internal sealed partial class AbapProjectIndexer
         }
 
         var reg = new Registry(new Config(conf));
-        var paths = Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)
+        var paths = ProjectFiles.EnumerateFiles(_root)
             .Where(p => IsSource(p) || IsTableContents(p))
             .Select(p => Path.GetRelativePath(_root, p).Replace(Path.DirectorySeparatorChar, '/'))
             .Where(p => !p.Split('/').Any(part => part.StartsWith('.') || part is "node_modules" or "bin" or "obj"))

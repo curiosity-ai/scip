@@ -241,7 +241,7 @@ public sealed partial class ClangIndexer : IIndexer
     private static List<CompileCommand> DiscoverSources(string root)
     {
         var skip = new[] { "/.git/", "/node_modules/", "/artifacts/", "/bin/", "/obj/" };
-        return [.. Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+        return [.. ProjectFiles.EnumerateFiles(root)
             .Where(f => SourceExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)
                 && !skip.Any(s => f.Replace('\\', '/').Contains(s, StringComparison.Ordinal)))
             .Order(StringComparer.Ordinal)
