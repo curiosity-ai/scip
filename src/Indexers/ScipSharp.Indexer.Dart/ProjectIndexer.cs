@@ -366,8 +366,24 @@ internal sealed class ProjectIndexer(string root, Action<string>? log, IIndexing
         public Dictionary<string, Dictionary<string, Decl>> Prefixed { get; set; } = new(StringComparer.Ordinal);
     }
 
-    private IEnumerable<Decl> SuperTypes(Decl type, FileModel? from = null)
+    /// <summary>
+    /// Supertypes of each type, breadth first, computed once: every member lookup walked (and looked up the names of)
+    /// the whole hierarchy again. Every file is parsed before anything is resolved, so the walk has one answer.
+    /// </summary>
+    private readonly Dictionary<Decl, List<Decl>> _superTypes = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Instance members by (type, name), see <see cref="FindInstanceMember"/>.</summary>
+    private readonly Dictionary<(Decl Type, string Name), Decl?> _instanceMembers = [];
+
+    private List<Decl> SuperTypes(Decl type, FileModel? from = null)
     {
+        _ = from;
+        if (_superTypes.TryGetValue(type, out var cached))
+        {
+            return cached;
+        }
+
+        var result = new List<Decl>();
         var seen = new HashSet<Decl> { type };
         var queue = new Queue<Decl>([type]);
         while (queue.Count > 0)
@@ -378,30 +394,45 @@ internal sealed class ProjectIndexer(string root, Action<string>? log, IIndexing
                 if (LookupTypeFor(name, cur) is { } s && seen.Add(s))
                 {
                     queue.Enqueue(s);
-                    yield return s;
+                    result.Add(s);
                 }
             }
         }
 
-        _ = from;
+        _superTypes[type] = result;
+        return result;
     }
 
     private Decl? _objectDecl;
 
     private Decl? ObjectDecl => _objectDecl ??= _ext.Resolve("dart:core", null, "")?.Declared.GetValueOrDefault("Object");
 
+    /// <summary>
+    /// The field, property or method <paramref name="name"/> of <paramref name="cls"/> or its supertypes (then
+    /// <c>Object</c>), cached: a <c>super.x</c> asks it of every supertype in turn, which without the cache walked the
+    /// hierarchy once per supertype.
+    /// </summary>
     private Decl? FindInstanceMember(Decl cls, string name)
     {
+        var key = (cls, name);
+        if (_instanceMembers.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        Decl? found = null;
         foreach (var t in SuperTypes(cls).Prepend(cls))
         {
-            var m = t.MembersNamed(name).FirstOrDefault(x => x.Kind is DeclKind.Field or DeclKind.Property or DeclKind.Method);
-            if (m is not null)
+            found = t.MembersNamed(name).FirstOrDefault(x => x.Kind is DeclKind.Field or DeclKind.Property or DeclKind.Method);
+            if (found is not null)
             {
-                return m;
+                break;
             }
         }
 
-        return ObjectDecl is { } o && cls != o ? o.MembersNamed(name).FirstOrDefault(x => x.Kind is DeclKind.Field or DeclKind.Property or DeclKind.Method) : null;
+        found ??= ObjectDecl is { } o && cls != o ? o.MembersNamed(name).FirstOrDefault(x => x.Kind is DeclKind.Field or DeclKind.Property or DeclKind.Method) : null;
+        _instanceMembers[key] = found;
+        return found;
     }
 
     private Decl ConstructorOf(Decl cls, string name)

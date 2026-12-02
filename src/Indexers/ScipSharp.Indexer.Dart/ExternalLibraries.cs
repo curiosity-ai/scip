@@ -21,6 +21,18 @@ internal sealed class ExtLibrary(string id, ExternalPackage package)
 
     internal Dictionary<string, Decl>? ExportedCache { get; set; }
 
+    /// <summary>
+    /// Exports computed while a library of an export cycle was still being built (see <see cref="ExternalLibraries.Exported"/>):
+    /// reused only until the computation of that library ends.
+    /// </summary>
+    internal Dictionary<string, Decl>? PartialExports { get; set; }
+
+    /// <summary>The lowest <see cref="BuildDepth"/> of the libraries still being built that <see cref="PartialExports"/> read.</summary>
+    internal int PartialFrom { get; set; }
+
+    /// <summary>Depth of this library's <see cref="ExternalLibraries.Exported"/> frame while <see cref="Building"/>.</summary>
+    internal int BuildDepth { get; set; }
+
     internal Dictionary<string, Decl>? VisibleCache { get; set; }
 
     internal bool Building { get; set; }
@@ -223,7 +235,22 @@ internal sealed class ExternalLibraries
         }
     }
 
-    /// <summary>Names a library exports: its own public declarations plus (filtered) re-exports.</summary>
+    private int _exportDepth;
+
+    /// <summary>Lowest build depth of a library being built that the current <see cref="Exported"/> frame read.</summary>
+    private int _readPartialFrom = int.MaxValue;
+
+    /// <summary>Libraries holding <see cref="ExtLibrary.PartialExports"/>, in the order they got them.</summary>
+    private readonly List<ExtLibrary> _partials = [];
+
+    /// <summary>
+    /// Names a library exports: its own public declarations plus (filtered) re-exports. In an export cycle the library
+    /// met again while it is being built answers with its own declarations, so what the libraries between the two
+    /// meetings compute is missing that library's re-exports: their results are not cached as final, only the result
+    /// of the library the cycle started from (which has everything), and a library asked for again later computes its
+    /// exports anew from the cached ones. Until the cycle's start is done, a partial result is reused, so that a cycle
+    /// entered on many paths is not walked once per path.
+    /// </summary>
     public Dictionary<string, Decl> Exported(ExtLibrary lib)
     {
         if (lib.ExportedCache is { } c)
@@ -233,31 +260,69 @@ internal sealed class ExternalLibraries
 
         if (lib.Building)
         {
+            _readPartialFrom = Math.Min(_readPartialFrom, lib.BuildDepth);
             return lib.Declared;
         }
 
-        lib.Building = true;
-        var result = new Dictionary<string, Decl>(lib.Declared, StringComparer.Ordinal);
-        foreach (var e in lib.Exports)
+        if (lib.PartialExports is { } partial)
         {
-            if (Resolve(e.Uri, lib, e.FromFile) is not { } target)
-            {
-                continue;
-            }
+            _readPartialFrom = Math.Min(_readPartialFrom, lib.PartialFrom);
+            return partial;
+        }
 
-            foreach (var (name, decl) in Exported(target))
+        var outerReadFrom = _readPartialFrom;
+        var partialsBefore = _partials.Count;
+        _readPartialFrom = int.MaxValue;
+        lib.Building = true;
+        lib.BuildDepth = _exportDepth++;
+        var result = new Dictionary<string, Decl>(lib.Declared, StringComparer.Ordinal);
+        try
+        {
+            foreach (var e in lib.Exports)
             {
-                if (name.StartsWith('_') || result.ContainsKey(name) || !Allowed(name, e))
+                if (Resolve(e.Uri, lib, e.FromFile) is not { } target)
                 {
                     continue;
                 }
 
-                result[name] = decl;
+                foreach (var (name, decl) in Exported(target))
+                {
+                    if (name.StartsWith('_') || result.ContainsKey(name) || !Allowed(name, e))
+                    {
+                        continue;
+                    }
+
+                    result[name] = decl;
+                }
             }
         }
+        finally
+        {
+            lib.Building = false;
+            _exportDepth--;
+        }
 
-        lib.Building = false;
-        lib.ExportedCache = result;
+        var readFrom = _readPartialFrom;
+        if (readFrom >= lib.BuildDepth)
+        {
+            // Complete: every partial result computed inside this frame read only libraries this frame was building.
+            lib.ExportedCache = result;
+            for (var i = partialsBefore; i < _partials.Count; i++)
+            {
+                _partials[i].PartialExports = null;
+            }
+
+            _partials.RemoveRange(partialsBefore, _partials.Count - partialsBefore);
+            readFrom = int.MaxValue;
+        }
+        else
+        {
+            lib.PartialExports = result;
+            lib.PartialFrom = readFrom;
+            _partials.Add(lib);
+        }
+
+        _readPartialFrom = Math.Min(outerReadFrom, readFrom);
         return result;
     }
 
