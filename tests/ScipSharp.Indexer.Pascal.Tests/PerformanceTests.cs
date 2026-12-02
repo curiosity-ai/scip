@@ -74,7 +74,7 @@ public class PerformanceTests
     public async Task IncludeDiamondLexesEachIncludeOnce()
     {
         // l0 includes l1 twice, l1 includes l2 twice, ...: the expansion budget bounds the splices, but every splice
-        // used to lex the included text again (here a 200 KB comment, about 5,000 times).
+        // used to lex the included text again (here a 2 MB comment, about 5,000 times).
         const int levels = 13;
         var files = new Dictionary<string, SourceText>(StringComparer.OrdinalIgnoreCase);
         for (var k = 0; k < levels; k++)
@@ -82,7 +82,7 @@ public class PerformanceTests
             files[$"l{k}.inc"] = new SourceText($"/l{k}.inc", $"{{$I l{k + 1}.inc}}\n{{$I l{k + 1}.inc}}\n", SourceEncoding.Utf8);
         }
 
-        files[$"l{levels}.inc"] = new SourceText($"/l{levels}.inc", "{" + new string('x', 200_000) + "}\nleaf\n", SourceEncoding.Utf8);
+        files[$"l{levels}.inc"] = new SourceText($"/l{levels}.inc", "{" + new string('x', 2_000_000) + "}\nleaf\n", SourceEncoding.Utf8);
         var sw = Stopwatch.StartNew();
         var (tokens, pp) = Preprocessor.Run(new SourceText("/u.pas", "unit u; {$I l0.inc} end.", SourceEncoding.Utf8), PascalMode.ObjFpc, Preprocessor.DefaultDefines,
             (name, _) => files.GetValueOrDefault(name));

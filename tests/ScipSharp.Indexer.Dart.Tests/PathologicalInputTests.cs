@@ -67,7 +67,7 @@ public class PathologicalInputTests
         // `super.x` asked every supertype for x, and each of those walked its own supertypes: n^2 per access when no
         // supertype has the member.
         const int n = 500;
-        const int accesses = 300;
+        const int accesses = 3_000;
         var sb = new StringBuilder("class C0 {\n  int f = 0;\n}\n");
         for (var i = 1; i <= n; i++)
         {
@@ -85,7 +85,7 @@ public class PathologicalInputTests
         var doc = Index(sb.ToString());
         sw.Stop();
         await Assert.That(doc.Occurrences.Count(o => o.Symbol.EndsWith("C0#f.", StringComparison.Ordinal))).IsEqualTo(accesses + 1);
-        await Assert.That(sw.Elapsed.TotalSeconds).IsLessThan(2);
+        await Assert.That(sw.Elapsed.TotalSeconds).IsLessThan(4);
     }
 
     [Test]
