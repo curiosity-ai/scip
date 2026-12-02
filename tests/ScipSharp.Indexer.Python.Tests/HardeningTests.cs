@@ -116,4 +116,41 @@ public class HardeningTests
         var index = IndexProject(NewProject(("m.py", text.ToString())));
         await Assert.That(index.Documents.Count).IsEqualTo(1);
     }
+
+    [Test]
+    public async Task MemberLookupsDoNotReevaluateBaseClasses()
+    {
+        // C1(C0), C2(C1), ...: every `c.f` walked the n classes and evaluated their base expressions again.
+        const int n = 1_000;
+        const int lookups = 10_000;
+        var text = new StringBuilder("class C0:\n    def f(self):\n        pass\n");
+        for (var i = 1; i <= n; i++)
+        {
+            text.Append($"class C{i}(C{i - 1}):\n    pass\n");
+        }
+
+        text.Append($"c = C{n}()\n");
+        for (var i = 0; i < lookups; i++)
+        {
+            text.Append("c.f\n");
+        }
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var index = IndexProject(NewProject(("m.py", text.ToString())));
+        sw.Stop();
+        var doc = index.Documents.Single();
+        await Assert.That(doc.Occurrences.Count(o => o.Symbol.EndsWith("C0#f().", StringComparison.Ordinal))).IsEqualTo(lookups + 1);
+        await Assert.That(sw.Elapsed.TotalSeconds).IsLessThan(2);
+    }
+
+    [Test]
+    public async Task MembersResolveForEveryClassOfABaseCycle()
+    {
+        // A's bases name a member of B and B's a member of A: the guard that cuts the cycle leaves a partial base list,
+        // which must not be kept for the class looked up next.
+        var index = IndexProject(NewProject(("m.py",
+            "class P:\n    def f(self):\n        pass\nclass A(B.g, P):\n    pass\nclass B(A.g, P):\n    pass\nA().f\nB().f\nA.f\nB.f\n")));
+        var doc = index.Documents.Single();
+        await Assert.That(doc.Occurrences.Count(o => o.Symbol.EndsWith("P#f().", StringComparison.Ordinal))).IsEqualTo(5);
+    }
 }

@@ -60,7 +60,29 @@ internal sealed class RubyProject(GemMetadata gem)
 {
     private readonly Dictionary<string, TypeInfo> _types = new(StringComparer.Ordinal);
     private readonly Dictionary<TypeInfo, List<TypeInfo>> _ancestors = [];
-    private readonly HashSet<TypeInfo> _computing = [];
+
+    /// <summary>Types whose ancestors are being computed, with the depth of that computation.</summary>
+    private readonly Dictionary<TypeInfo, int> _computing = [];
+
+    /// <summary>
+    /// Ancestors computed while the ancestors of an enclosing type were still being computed and were read cut short,
+    /// with the depth of the outermost such type: reused only until that computation ends (see <see cref="Ancestors"/>).
+    /// </summary>
+    private readonly Dictionary<TypeInfo, (List<TypeInfo> Result, int From)> _partialAncestors = [];
+
+    private readonly List<TypeInfo> _partialOrder = [];
+
+    /// <summary>
+    /// The previous round's answer for a type whose ancestry reads itself (see <see cref="Ancestors"/>), given to the
+    /// re-entrant lookups of the next round.
+    /// </summary>
+    private readonly Dictionary<TypeInfo, List<TypeInfo>> _provisional = [];
+
+    /// <summary>Rounds a self-referential ancestry is computed at most: each round can only add ancestors.</summary>
+    private const int MaxAncestryRounds = 8;
+
+    /// <summary>Lowest depth of a computation the current one read cut short (or a stack cut: 0).</summary>
+    private int _readPartialFrom = int.MaxValue;
 
     public GemMetadata Gem { get; } = gem;
 
@@ -119,7 +141,12 @@ internal sealed class RubyProject(GemMetadata gem)
         }
     }
 
-    public void InvalidateAncestors() => _ancestors.Clear();
+    public void InvalidateAncestors()
+    {
+        _ancestors.Clear();
+        _partialAncestors.Clear();
+        _partialOrder.Clear();
+    }
 
     private ConstTarget? Find(string[] ns, string seg)
     {
@@ -201,13 +228,94 @@ internal sealed class RubyProject(GemMetadata gem)
             return cached;
         }
 
-        // Re-entrant lookup while resolving this type's own ancestry: be conservative. The same answer on (absurdly)
-        // deep superclass/mixin chains: resolution runs after the per-file error handling, so it must not overflow.
-        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack() || !_computing.Add(start))
+        // Re-entrant lookup while resolving this type's own ancestry (a constant of the superclass or a mixin is looked up
+        // through a type whose ancestry names this one): answer with the type alone, or with the previous round's
+        // answer. The bare type on (absurdly) deep superclass/mixin chains: resolution runs after the per-file error
+        // handling, so it must not overflow. Either answer is cut short, so whatever is computed from it is not cached as
+        // final: only the computation the cycle started from is, after computing itself again until it stops changing,
+        // and the types between are computed again when asked once it is done. Until then their (partial) answers are
+        // reused, so that a cycle met on many paths is not computed once per path.
+        if (_computing.TryGetValue(start, out var computingAt))
         {
+            _readPartialFrom = Math.Min(_readPartialFrom, computingAt);
+            return _provisional.TryGetValue(start, out var provisional) ? provisional : [start];
+        }
+
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            _readPartialFrom = 0;
             return [start];
         }
 
+        if (_partialAncestors.TryGetValue(start, out var partial))
+        {
+            _readPartialFrom = Math.Min(_readPartialFrom, partial.From);
+            return partial.Result;
+        }
+
+        var depth = _computing.Count;
+        var outerReadFrom = _readPartialFrom;
+        var partialsBefore = _partialOrder.Count;
+        List<TypeInfo> result;
+        int readFrom;
+        var round = 0;
+        while (true)
+        {
+            _computing[start] = depth;
+            _readPartialFrom = int.MaxValue;
+            try
+            {
+                result = ComputeAncestors(start);
+            }
+            finally
+            {
+                _computing.Remove(start);
+            }
+
+            readFrom = _readPartialFrom;
+
+            // The ancestry read itself (a mixin or superclass named through a constant of this type's own ancestors):
+            // compute it again with this round's answer in place of the bare type, until nothing changes.
+            if (readFrom != depth || ++round >= MaxAncestryRounds
+                || (_provisional.TryGetValue(start, out var previous) && previous.SequenceEqual(result)))
+            {
+                break;
+            }
+
+            _provisional[start] = result;
+            DropPartials(partialsBefore);
+        }
+
+        _provisional.Remove(start);
+        if (readFrom >= depth)
+        {
+            _ancestors[start] = result;
+            DropPartials(partialsBefore);
+            readFrom = int.MaxValue;
+        }
+        else
+        {
+            _partialAncestors[start] = (result, readFrom);
+            _partialOrder.Add(start);
+        }
+
+        _readPartialFrom = Math.Min(outerReadFrom, readFrom);
+        return result;
+    }
+
+    /// <summary>Forgets the partial answers computed since <paramref name="from"/> (they read a round that is over).</summary>
+    private void DropPartials(int from)
+    {
+        for (var i = from; i < _partialOrder.Count; i++)
+        {
+            _partialAncestors.Remove(_partialOrder[i]);
+        }
+
+        _partialOrder.RemoveRange(from, _partialOrder.Count - from);
+    }
+
+    private List<TypeInfo> ComputeAncestors(TypeInfo start)
+    {
         var result = new List<TypeInfo>();
         var seen = new HashSet<TypeInfo>();
         void Add(TypeInfo t)
@@ -219,6 +327,7 @@ internal sealed class RubyProject(GemMetadata gem)
 
             if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
             {
+                _readPartialFrom = 0;
                 result.Add(t);
                 return;
             }
@@ -243,8 +352,7 @@ internal sealed class RubyProject(GemMetadata gem)
             Add(obj);
         }
 
-        _computing.Remove(start);
-        return _ancestors[start] = result;
+        return result;
     }
 
     private static bool HasInstance(TypeInfo a, string name, out bool core)

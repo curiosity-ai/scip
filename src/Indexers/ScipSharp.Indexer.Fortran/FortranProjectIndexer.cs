@@ -119,7 +119,41 @@ public sealed partial class FortranProjectIndexer(string projectRoot, FortranOpt
         PositionEncoding = PositionEncoding.Utf16CodeUnitOffsetFromLineStart,
     };
 
+    /// <summary>
+    /// Statements of each include file, read once (see <see cref="ReadStatements"/>), keyed by the file and the source
+    /// form it was read in.
+    /// </summary>
+    private readonly Dictionary<(SourceDoc Doc, SourceForm Form), List<Stmt>> _includeStatements = [];
+
+    /// <summary>
+    /// The statements of a file. An include file is read (preprocessed and split) once however often it is included: a
+    /// file is always read with a fresh preprocessor holding only the configured defines, never the includer's, so its
+    /// statements do not depend on where it is included. Each inclusion gets its own copies, since the collector records
+    /// per-inclusion work on them.
+    /// </summary>
     private List<Stmt> ReadStatements(SourceDoc doc)
+    {
+        if (!doc.IsInclude)
+        {
+            return ReadStatementsUncached(doc);
+        }
+
+        var key = (doc, doc.Form);
+        if (!_includeStatements.TryGetValue(key, out var statements))
+        {
+            statements = ReadStatementsUncached(doc);
+            _includeStatements[key] = statements;
+        }
+
+        return statements.ConvertAll(static st =>
+        {
+            var copy = new Stmt(st.File, st.Tokens) { Label = st.Label, CppInclude = st.CppInclude };
+            copy.Docs.AddRange(st.Docs);
+            return copy;
+        });
+    }
+
+    private List<Stmt> ReadStatementsUncached(SourceDoc doc)
     {
         var pp = new Preprocessor(_options.Evaluate, _options.Defines);
         foreach (var name in _options.Defines.Keys)

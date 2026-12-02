@@ -120,6 +120,17 @@ public class LexerTests
     }
 
     [Test]
+    public async Task ReplayedIncludeIsLexedAgainWhenTheModeChangesInside()
+    {
+        // The include switches to objfpc (nested comments) only when X is defined: its second splice starts from the
+        // tokens of the first, and has to lex the rest again from the point where the setting differs.
+        var inc = new SourceText("/inc/m.inc", "{$IFDEF X}{$mode objfpc}{$ENDIF} { a { b } c } y\n", SourceEncoding.Utf8);
+        var tokens = Preprocess("p {$I m.inc} q {$DEFINE X} {$I m.inc} r {$I m.inc} s", PascalMode.Tp, (_, _) => inc);
+        await Assert.That(tokens.Select(static t => t.Text)).IsEquivalentTo(["p", "c", "}", "y", "q", "y", "r", "y", "s"]);
+        await Assert.That(tokens.Select(static t => t).Distinct().Count()).IsEqualTo(tokens.Count);
+    }
+
+    [Test]
     public async Task DecodesUtf8AndLegacyEncodings()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);

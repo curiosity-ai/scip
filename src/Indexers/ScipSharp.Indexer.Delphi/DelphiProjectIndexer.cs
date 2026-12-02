@@ -299,7 +299,25 @@ internal sealed class DelphiProjectIndexer
         return text;
     }
 
+    /// <summary>Raw tokens of every include file, lexed once for the whole project (see <see cref="Preprocessor"/>).</summary>
+    private readonly Dictionary<int, List<Token>> _includeTokens = [];
+
+    /// <summary>Include resolutions by (including directory, include name): the candidates do not change during a run.</summary>
+    private readonly Dictionary<(string Dir, string Name), int?> _resolvedIncludes = [];
+
     private (int FileId, string Text)? ResolveInclude(string includingPath, string name)
+    {
+        var key = (Path.GetDirectoryName(includingPath) ?? "", name);
+        if (!_resolvedIncludes.TryGetValue(key, out var resolved))
+        {
+            resolved = ResolveIncludeId(includingPath, name);
+            _resolvedIncludes[key] = resolved;
+        }
+
+        return resolved is { } id ? (id, ReadText(id)) : null;
+    }
+
+    private int? ResolveIncludeId(string includingPath, string name)
     {
         var normalized = name.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
         var candidates = new List<string>
@@ -320,8 +338,7 @@ internal sealed class DelphiProjectIndexer
             var match = FindFileCaseInsensitive(full);
             if (match is not null && (match.StartsWith(_root, StringComparison.OrdinalIgnoreCase) || _searchPaths.Any(p => match.StartsWith(p, StringComparison.OrdinalIgnoreCase))))
             {
-                var id = FileId(match);
-                return (id, ReadText(id));
+                return FileId(match);
             }
         }
 
@@ -376,7 +393,7 @@ internal sealed class DelphiProjectIndexer
             {
                 var text = ReadText(id);
                 var raw = Lexer.Tokenize(text, id);
-                var pp = new Preprocessor(settings, ResolveInclude);
+                var pp = new Preprocessor(settings, ResolveInclude, _includeTokens);
                 var tokens = pp.Process(raw, path, id);
                 _includeFiles.UnionWith(pp.IncludedFiles);
                 var syntax = Parser.ParseFile(tokens);
@@ -416,7 +433,7 @@ internal sealed class DelphiProjectIndexer
                 try
                 {
                     var id = FileId(file);
-                    var tokens = new Preprocessor(settings, ResolveInclude).Process(Lexer.Tokenize(ReadText(id), id), file, id);
+                    var tokens = new Preprocessor(settings, ResolveInclude, _includeTokens).Process(Lexer.Tokenize(ReadText(id), id), file, id);
                     _libraries.Add((new SourceInfo(id, file, file, Parser.ParseFile(tokens)), package));
                 }
                 catch (Exception e) when (e is InvalidOperationException or ArgumentException or IndexOutOfRangeException or NullReferenceException or InsufficientExecutionStackException)

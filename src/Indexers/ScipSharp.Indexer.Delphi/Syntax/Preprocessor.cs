@@ -80,6 +80,7 @@ internal sealed class Preprocessor
     private readonly Stack<Frame> _stack = new();
     private readonly List<Token> _output = [];
     private readonly HashSet<int> _includeChain = [];
+    private readonly Dictionary<int, List<Token>> _includeTokens;
     private bool _scopedEnums;
 
     private sealed class Frame(bool parentActive, bool active)
@@ -92,10 +93,15 @@ internal sealed class Preprocessor
     }
 
     /// <param name="resolveInclude">Maps (including file path, include name) to a file id and text, or null if not found.</param>
-    public Preprocessor(CompilerSettings settings, Func<string, string, (int FileId, string Text)?> resolveInclude)
+    /// <param name="includeTokens">
+    /// Raw tokens of include files by file id, shared between the units of a project: lexing does not depend on the
+    /// defines, so an include is lexed once however often it is spliced in. Null keeps a cache for this unit only.
+    /// </param>
+    public Preprocessor(CompilerSettings settings, Func<string, string, (int FileId, string Text)?> resolveInclude, Dictionary<int, List<Token>>? includeTokens = null)
     {
         _settings = settings;
         _resolveInclude = resolveInclude;
+        _includeTokens = includeTokens ?? [];
         _defines = new HashSet<string>(settings.Defines, StringComparer.OrdinalIgnoreCase);
     }
 
@@ -304,7 +310,12 @@ internal sealed class Preprocessor
         _includeExpansions++;
 
         IncludedFiles.Add(inc.FileId);
-        var tokens = Lexer.Tokenize(inc.Text, inc.FileId);
+        if (!_includeTokens.TryGetValue(inc.FileId, out var tokens))
+        {
+            tokens = Lexer.Tokenize(inc.Text, inc.FileId);
+            _includeTokens[inc.FileId] = tokens;
+        }
+
         var incPath = Path.Combine(Path.GetDirectoryName(path) ?? "", name);
         Run(tokens, incPath, depth + 1);
         _includeChain.Remove(inc.FileId);

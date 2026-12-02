@@ -31,6 +31,15 @@ public sealed class Evaluator(ModuleSystem modules)
 {
     private readonly HashSet<Node> _inProgress = [];
     private readonly HashSet<ClassNode> _basesInProgress = [];
+
+    /// <summary>Base classes of each class, once evaluated in full (see <see cref="BaseClasses"/>).</summary>
+    private readonly Dictionary<ClassNode, List<ClassEntity>> _bases = [];
+
+    /// <summary>
+    /// How often a work limit or a cycle guard has cut an evaluation short. An evaluation during which it moved may have
+    /// a truncated result, which is not cached as final.
+    /// </summary>
+    private int _cuts;
     private readonly Dictionary<FunctionNode, List<ReturnNode>> _returns = [];
 
     // Work limits for one top-level evaluation. The depth parameters reset when evaluation crosses an import or a base
@@ -251,8 +260,14 @@ public sealed class Evaluator(ModuleSystem modules)
     /// <summary>Resolves an alias declaration to the entity it ultimately refers to, and to the final declaration if any.</summary>
     public (Entity? Entity, Declaration? Decl) ResolveAlias(Declaration alias, int depth = 0)
     {
-        if (depth > 8 || alias.Module is null)
+        if (alias.Module is null)
         {
+            return (null, null);
+        }
+
+        if (depth > 8)
+        {
+            _cuts++;
             return (null, null);
         }
 
@@ -333,6 +348,7 @@ public sealed class Evaluator(ModuleSystem modules)
     {
         if (depth > 6)
         {
+            _cuts++;
             return null;
         }
 
@@ -382,6 +398,7 @@ public sealed class Evaluator(ModuleSystem modules)
     {
         if (!_inProgress.Add(n))
         {
+            _cuts++;
             return null;
         }
 
@@ -424,6 +441,7 @@ public sealed class Evaluator(ModuleSystem modules)
     {
         if (depth > 8)
         {
+            _cuts++;
             return null;
         }
 
@@ -452,6 +470,7 @@ public sealed class Evaluator(ModuleSystem modules)
     {
         if (depth > 12)
         {
+            _cuts++;
             return null;
         }
 
@@ -463,6 +482,7 @@ public sealed class Evaluator(ModuleSystem modules)
         if (_evalNesting >= MaxEvalNesting || ++_evalSteps > MaxEvalSteps
             || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
+            _cuts++;
             return null;
         }
 
@@ -604,6 +624,7 @@ public sealed class Evaluator(ModuleSystem modules)
     {
         if (!_inProgress.Add(f.Node))
         {
+            _cuts++;
             return null;
         }
 
@@ -683,8 +704,38 @@ public sealed class Evaluator(ModuleSystem modules)
         return [];
     }
 
-    /// <summary>Member lookup following the class's base classes (depth-first, left-to-right).</summary>
+    /// <summary>Results of complete member lookups by (class, name, skipOwn); see <see cref="ClassMembers"/>.</summary>
+    private readonly Dictionary<(ClassNode Class, string Name, bool SkipOwn), IReadOnlyList<Declaration>> _members = [];
+
+    /// <summary>
+    /// Member lookup following the class's base classes (depth-first, left-to-right). A lookup that starts here (not one
+    /// a base search recursed into, whose result depends on the classes it already visited) is cached unless a guard or
+    /// a work limit cut it short: every access walked the whole hierarchy again.
+    /// </summary>
     public IReadOnlyList<Declaration> ClassMembers(ClassEntity cls, string name, HashSet<ClassNode> seen, bool skipOwn = false)
+    {
+        if (seen.Count > 0)
+        {
+            return ClassMembersCore(cls, name, seen, skipOwn);
+        }
+
+        var key = (cls.Node, name, skipOwn);
+        if (_members.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        var cuts = _cuts;
+        var found = ClassMembersCore(cls, name, seen, skipOwn);
+        if (cuts == _cuts)
+        {
+            _members[key] = found;
+        }
+
+        return found;
+    }
+
+    private IReadOnlyList<Declaration> ClassMembersCore(ClassEntity cls, string name, HashSet<ClassNode> seen, bool skipOwn)
     {
         if (!seen.Add(cls.Node))
         {
@@ -700,6 +751,7 @@ public sealed class Evaluator(ModuleSystem modules)
         // classes whose bases are being searched are tracked too. The stack check bounds absurdly deep hierarchies.
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack() || !_basesInProgress.Add(cls.Node))
         {
+            _cuts++;
             return [];
         }
 
@@ -722,14 +774,46 @@ public sealed class Evaluator(ModuleSystem modules)
         return [];
     }
 
+    /// <summary>
+    /// The class's base classes, evaluated lazily (a member lookup stops at the first base that has the member) and
+    /// cached once all were evaluated: every member lookup used to evaluate the base expressions again. A list some
+    /// limit or guard cut short (a base class being evaluated in a cycle, a spent work budget) is not cached, since it
+    /// depends on the evaluation it was reached from.
+    /// </summary>
     public IEnumerable<ClassEntity> BaseClasses(ClassEntity cls)
     {
-        foreach (var arg in cls.Node.Arguments)
+        if (_bases.TryGetValue(cls.Node, out var cached))
         {
-            if (arg.Name is null && arg.Category == 0 && EvalExpression(cls.Module, arg.Value is IndexNode ix ? ix.Left : arg.Value) is ClassEntity b)
+            foreach (var b in cached)
             {
                 yield return b;
             }
+
+            yield break;
+        }
+
+        var bases = new List<ClassEntity>();
+        var complete = true;
+        foreach (var arg in cls.Node.Arguments)
+        {
+            if (arg.Name is not null || arg.Category != 0)
+            {
+                continue;
+            }
+
+            var cuts = _cuts;
+            var b = EvalExpression(cls.Module, arg.Value is IndexNode ix ? ix.Left : arg.Value) as ClassEntity;
+            complete &= cuts == _cuts;
+            if (b is not null)
+            {
+                bases.Add(b);
+                yield return b;
+            }
+        }
+
+        if (complete)
+        {
+            _bases[cls.Node] = bases;
         }
     }
 }

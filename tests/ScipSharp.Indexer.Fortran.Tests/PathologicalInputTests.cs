@@ -60,6 +60,37 @@ public class PathologicalInputTests
     }
 
     [Test]
+    [Timeout(60_000)]
+    public async Task IncludedFileIsReadOncePerProject(CancellationToken ct)
+    {
+        // A 10,000-line header included 3,000 times: it was preprocessed and split into statements at every INCLUDE.
+        const int Lines = 10_000, Includes = 3_000;
+        var header = new StringBuilder();
+        for (var i = 0; i < Lines; i++)
+        {
+            header.Append("! comment line ").Append(i).Append('\n');
+        }
+
+        header.Append("integer :: counter\n");
+        var unit = new StringBuilder("subroutine s\n");
+        for (var i = 0; i < Includes; i++)
+        {
+            unit.Append("include 'h.inc'\n");
+        }
+
+        unit.Append("counter = 1\nend subroutine\nsubroutine t\ninclude 'h.inc'\ncounter = 2\nend subroutine\n");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var p = TestSupport.Build(new() { ["h.inc"] = header.ToString(), ["s.f90"] = unit.ToString() });
+        sw.Stop();
+
+        // Both subroutines still declare the variable through their own inclusions.
+        var refs = p.Index.Documents.Single(static d => d.RelativePath == "s.f90").Occurrences
+            .Where(static o => !TestSupport.IsDefinition(o.SymbolRoles) && o.Symbol.EndsWith("counter.", StringComparison.Ordinal)).Select(static o => o.Symbol).ToList();
+        await Assert.That(refs.Count).IsEqualTo(2);
+        await Assert.That(sw.Elapsed.TotalSeconds).IsLessThan(1);
+    }
+
+    [Test]
     [Timeout(30_000)]
     public async Task MissingIncludesInManyFilesAreResolvedOnce(CancellationToken ct)
     {
