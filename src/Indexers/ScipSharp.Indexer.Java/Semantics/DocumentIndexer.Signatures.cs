@@ -8,27 +8,53 @@ public sealed partial class DocumentIndexer
 {
     private const string Unresolved = "unresolved_type";
 
+    /// <summary>
+    /// Longest type text written into a signature. Inferred types share their arguments (<c>Pair&lt;X, X&gt;</c> holds one
+    /// <c>X</c> twice), so a type of a few dozen objects can name billions of leaves; past this length it ends in <c>…</c>.
+    /// </summary>
+    private const int MaxTypeTextLength = 4096;
+
     private string FormatType(JType t)
     {
+        var sb = new StringBuilder();
+        if (!AppendType(sb, t)) sb.Append('…');
+        return sb.ToString();
+    }
+
+    /// <summary>Appends <paramref name="t"/>; false once the text has passed <see cref="MaxTypeTextLength"/> and was cut.</summary>
+    private bool AppendType(StringBuilder sb, JType t)
+    {
+        if (sb.Length > MaxTypeTextLength) return false;
         switch (t)
         {
-            case PrimT p: return p.Name;
-            case ArrayT a: return FormatType(a.Elem) + "[]";
-            case VarT v: return v.Name;
+            case PrimT p: sb.Append(p.Name); return true;
+            case ArrayT a:
+                if (!AppendType(sb, a.Elem)) return false;
+                sb.Append("[]");
+                return true;
+            case VarT v: sb.Append(v.Name); return true;
             case WildT w:
-                return w.Kind switch
+                switch (w.Kind)
                 {
-                    WildKind.Extends => "? extends " + FormatType(w.Bound!),
-                    WildKind.Super => "? super " + FormatType(w.Bound!),
-                    _ => "?",
-                };
+                    case WildKind.Extends: sb.Append("? extends "); return AppendType(sb, w.Bound!);
+                    case WildKind.Super: sb.Append("? super "); return AppendType(sb, w.Bound!);
+                    default: sb.Append('?'); return true;
+                }
             case ClassT c:
             {
-                var simple = ws.Classes.Load(c.Name)?.Simple ?? c.Name[(c.Name.LastIndexOfAny(['/', '$']) + 1)..];
-                return c.Args.Count == 0 ? simple : $"{simple}<{string.Join(", ", c.Args.Select(FormatType))}>";
+                sb.Append(ws.Classes.Load(c.Name)?.Simple ?? c.Name[(c.Name.LastIndexOfAny(['/', '$']) + 1)..]);
+                if (c.Args.Count == 0) return true;
+                sb.Append('<');
+                for (var i = 0; i < c.Args.Count; i++)
+                {
+                    if (i > 0) sb.Append(", ");
+                    if (!AppendType(sb, c.Args[i])) return false;
+                }
+                sb.Append('>');
+                return true;
             }
-            case NullT: return "null";
-            default: return Unresolved;
+            case NullT: sb.Append("null"); return true;
+            default: sb.Append(Unresolved); return true;
         }
     }
 
