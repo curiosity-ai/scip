@@ -41,6 +41,7 @@
 *                      > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>MANDT</ROLLNAME>
+*               ^^^^^ reference scip-abap abap . . MANDT#
       <ADMINFIELD>0</ADMINFIELD>
       <NOTNULL>X</NOTNULL>
       <COMPTYPE>E</COMPTYPE>
@@ -56,6 +57,7 @@
 *                         > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>/DMO/TRAVEL_ID</ROLLNAME>
+*               ^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/TRAVEL_ID`#
       <ADMINFIELD>0</ADMINFIELD>
       <NOTNULL>X</NOTNULL>
       <COMPTYPE>E</COMPTYPE>
@@ -70,6 +72,7 @@
 *                         > ZRAP100_DTRAVSOL-AGENCYID TYPE /dmo/agency_id
 *                         > ```
       <ROLLNAME>/DMO/AGENCY_ID</ROLLNAME>
+*               ^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/AGENCY_ID`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -83,6 +86,7 @@
 *                           > ZRAP100_DTRAVSOL-CUSTOMERID TYPE /dmo/customer_id
 *                           > ```
       <ROLLNAME>/DMO/CUSTOMER_ID</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CUSTOMER_ID`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -96,6 +100,7 @@
 *                          > ZRAP100_DTRAVSOL-BEGINDATE TYPE /dmo/begin_date
 *                          > ```
       <ROLLNAME>/DMO/BEGIN_DATE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/BEGIN_DATE`#
       <ADMINFIELD>0</ADMINFIELD>
       <SHLPORIGIN>T</SHLPORIGIN>
       <COMPTYPE>E</COMPTYPE>
@@ -110,6 +115,7 @@
 *                        > ZRAP100_DTRAVSOL-ENDDATE TYPE /dmo/end_date
 *                        > ```
       <ROLLNAME>/DMO/END_DATE</ROLLNAME>
+*               ^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/END_DATE`#
       <ADMINFIELD>0</ADMINFIELD>
       <SHLPORIGIN>T</SHLPORIGIN>
       <COMPTYPE>E</COMPTYPE>
@@ -124,6 +130,7 @@
 *                           > ZRAP100_DTRAVSOL-BOOKINGFEE TYPE /dmo/booking_fee
 *                           > ```
       <ROLLNAME>/DMO/BOOKING_FEE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/BOOKING_FEE`#
       <ADMINFIELD>0</ADMINFIELD>
       <REFTABLE>ZRAP100_DTRAVSOL</REFTABLE>
       <REFFIELD>CURRENCYCODE</REFFIELD>
@@ -139,6 +146,7 @@
 *                           > ZRAP100_DTRAVSOL-TOTALPRICE TYPE /dmo/total_price
 *                           > ```
       <ROLLNAME>/DMO/TOTAL_PRICE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/TOTAL_PRICE`#
       <ADMINFIELD>0</ADMINFIELD>
       <REFTABLE>ZRAP100_DTRAVSOL</REFTABLE>
       <REFFIELD>CURRENCYCODE</REFFIELD>
@@ -154,6 +162,7 @@
 *                             > ZRAP100_DTRAVSOL-CURRENCYCODE TYPE /dmo/currency_code
 *                             > ```
       <ROLLNAME>/DMO/CURRENCY_CODE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CURRENCY_CODE`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -167,6 +176,7 @@
 *                            > ZRAP100_DTRAVSOL-DESCRIPTION TYPE /dmo/description
 *                            > ```
       <ROLLNAME>/DMO/DESCRIPTION</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/DESCRIPTION`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -180,6 +190,7 @@
 *                              > ZRAP100_DTRAVSOL-OVERALLSTATUS TYPE /dmo/overall_status
 *                              > ```
       <ROLLNAME>/DMO/OVERALL_STATUS</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/OVERALL_STATUS`#
       <ADMINFIELD>0</ADMINFIELD>
       <VALEXI>X</VALEXI>
       <SHLPORIGIN>F</SHLPORIGIN>
@@ -195,6 +206,7 @@
 *                           > ZRAP100_DTRAVSOL-ATTACHMENT TYPE /dmo/attachment
 *                           > ```
       <ROLLNAME>/DMO/ATTACHMENT</ROLLNAME>
+*               ^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/ATTACHMENT`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -208,6 +220,7 @@
 *                         > ZRAP100_DTRAVSOL-MIMETYPE TYPE /dmo/mime_type
 *                         > ```
       <ROLLNAME>/DMO/MIME_TYPE</ROLLNAME>
+*               ^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/MIME_TYPE`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -221,6 +234,7 @@
 *                         > ZRAP100_DTRAVSOL-FILENAME TYPE /dmo/filename
 *                         > ```
       <ROLLNAME>/DMO/FILENAME</ROLLNAME>
+*               ^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/FILENAME`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -234,6 +248,7 @@
 *                          > ZRAP100_DTRAVSOL-CREATEDBY TYPE abp_creation_user
 *                          > ```
       <ROLLNAME>ABP_CREATION_USER</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_CREATION_USER#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -247,6 +262,7 @@
 *                          > ZRAP100_DTRAVSOL-CREATEDAT TYPE abp_creation_tstmpl
 *                          > ```
       <ROLLNAME>ABP_CREATION_TSTMPL</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_CREATION_TSTMPL#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -260,6 +276,7 @@
 *                                   > ZRAP100_DTRAVSOL-LOCALLASTCHANGEDBY TYPE abp_locinst_lastchange_user
 *                                   > ```
       <ROLLNAME>ABP_LOCINST_LASTCHANGE_USER</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_LOCINST_LASTCHANGE_USER#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -273,6 +290,7 @@
 *                                   > ZRAP100_DTRAVSOL-LOCALLASTCHANGEDAT TYPE abp_locinst_lastchange_tstmpl
 *                                   > ```
       <ROLLNAME>ABP_LOCINST_LASTCHANGE_TSTMPL</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_LOCINST_LASTCHANGE_TSTMPL#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -286,6 +304,7 @@
 *                              > ZRAP100_DTRAVSOL-LASTCHANGEDAT TYPE abp_lastchange_tstmpl
 *                              > ```
       <ROLLNAME>ABP_LASTCHANGE_TSTMPL</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_LASTCHANGE_TSTMPL#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -293,6 +312,7 @@
       <FIELDNAME>.INCLUDE</FIELDNAME>
       <ADMINFIELD>0</ADMINFIELD>
       <PRECFIELD>SYCH_BDL_DRAFT_ADMIN_INC</PRECFIELD>
+*                ^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . SYCH_BDL_DRAFT_ADMIN_INC#
       <MASK>      S</MASK>
       <DDTEXT>Standard Include for Draft Administration (BDL Syntax Check)</DDTEXT>
       <COMPTYPE>S</COMPTYPE>

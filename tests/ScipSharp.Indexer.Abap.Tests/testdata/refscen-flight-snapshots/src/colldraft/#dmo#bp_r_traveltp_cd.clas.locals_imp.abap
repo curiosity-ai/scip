@@ -439,8 +439,11 @@
 *                           > METHODS is_create_granted RETURNING VALUE(create_granted) TYPE abap_bool.
 *                           > ```
      AUTHORITY-CHECK OBJECT '/DMO/TR_CD'
+*                            ^^^^^^^^^^ reference scip-abap abap refscen-flight . SUSO/`/DMO/TR_CD`#
                      ID '/DMO/OAST' DUMMY
+*                        ^^^^^^^^^ reference scip-abap abap refscen-flight . AUTH/`/DMO/OAST`#
                      ID 'ACTVT'     FIELD '01'.
+*                        ^^^^^ reference scip-abap abap . . AUTH/ACTVT#
      create_granted = COND #( WHEN sy-subrc = 0 THEN abap_true ELSE abap_false ).
 *    ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_CREATE_GRANTED().(CREATE_GRANTED)
  
@@ -464,9 +467,12 @@
      IF iv_overall_status IS SUPPLIED.
 *       ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().(IV_OVERALL_STATUS)
        AUTHORITY-CHECK OBJECT '/DMO/TR_CD'
+*                              ^^^^^^^^^^ reference scip-abap abap refscen-flight . SUSO/`/DMO/TR_CD`#
                        ID '/DMO/OAST' FIELD iv_overall_status
+*                          ^^^^^^^^^ reference scip-abap abap refscen-flight . AUTH/`/DMO/OAST`#
 *                                           ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().(IV_OVERALL_STATUS)
                        ID 'ACTVT'     FIELD '02'.
+*                          ^^^^^ reference scip-abap abap . . AUTH/ACTVT#
        update_granted = COND #( WHEN sy-subrc = 0 THEN abap_true ELSE abap_false ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().(UPDATE_GRANTED)
  
@@ -478,8 +484,11 @@
      " For global authorization
      ELSE.
        AUTHORITY-CHECK OBJECT '/DMO/TR_CD'
+*                              ^^^^^^^^^^ reference scip-abap abap refscen-flight . SUSO/`/DMO/TR_CD`#
                        ID '/DMO/OAST' DUMMY
+*                          ^^^^^^^^^ reference scip-abap abap refscen-flight . AUTH/`/DMO/OAST`#
                        ID 'ACTVT'     FIELD '02'.
+*                          ^^^^^ reference scip-abap abap . . AUTH/ACTVT#
        update_granted = COND #( WHEN sy-subrc = 0 THEN abap_true ELSE abap_false ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_UPDATE_GRANTED().(UPDATE_GRANTED)
  
@@ -504,9 +513,12 @@
      IF iv_overall_status IS SUPPLIED.
 *       ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().(IV_OVERALL_STATUS)
        AUTHORITY-CHECK OBJECT '/DMO/TR_CD'
+*                              ^^^^^^^^^^ reference scip-abap abap refscen-flight . SUSO/`/DMO/TR_CD`#
                        ID '/DMO/OAST' FIELD iv_overall_status
+*                          ^^^^^^^^^ reference scip-abap abap refscen-flight . AUTH/`/DMO/OAST`#
 *                                           ^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().(IV_OVERALL_STATUS)
                        ID 'ACTVT'     FIELD '06'.
+*                          ^^^^^ reference scip-abap abap . . AUTH/ACTVT#
        delete_granted = COND #( WHEN sy-subrc = 0 THEN abap_true ELSE abap_false ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().(DELETE_GRANTED)
  
@@ -518,8 +530,11 @@
      " For global authorization
      ELSE.
        AUTHORITY-CHECK OBJECT '/DMO/TR_CD'
+*                              ^^^^^^^^^^ reference scip-abap abap refscen-flight . SUSO/`/DMO/TR_CD`#
                        ID '/DMO/OAST' DUMMY
+*                          ^^^^^^^^^ reference scip-abap abap refscen-flight . AUTH/`/DMO/OAST`#
                        ID 'ACTVT'     FIELD '06'.
+*                          ^^^^^ reference scip-abap abap . . AUTH/ACTVT#
        delete_granted = COND #( WHEN sy-subrc = 0 THEN abap_true ELSE abap_false ).
 *      ^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/BP_R_TRAVELTP_CD`/LHC_TRAVEL#IS_DELETE_GRANTED().(DELETE_GRANTED)
  

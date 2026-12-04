@@ -4,6 +4,15 @@
    <asx:values>
     <DEVC>
      <CTEXT>RAP100: Travel App (solution package)</CTEXT>
+*           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . DEVC/SRC#
+*                                                 kind Package
+*                                                 display_name src
+*                                                 documentation
+*                                                 > ```text
+*                                                 > package of folder src
+*                                                 > ```
+*                                                 documentation
+*                                                 > RAP100: Travel App (solution package)
     </DEVC>
    </asx:values>
   </asx:abap>

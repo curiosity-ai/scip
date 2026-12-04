@@ -21,6 +21,8 @@ public sealed partial class AbapIndexer : IIndexer
              --config=<path>           abaplint.json to read (default: abaplint.json in the project root, if any)
              --project-name=<name>     package name of the symbols (default: name of the project folder)
              --project-version=<v>     package version of the symbols (default: .)
+             --root-package=<name>     the abapGit root package of the folder, which .abapgit.xml does not store; names the
+                                       packages of a PREFIX (and MIXED) folder logic, and the root of FULL
              --trace                   log every phase, object and file (implies --watchdog=10; env SCIP_ABAP_TRACE=1)
              --watchdog=<seconds>      report any step (phase/object/file/row) running longer than this (env SCIP_ABAP_WATCHDOG)
         """;
@@ -56,6 +58,7 @@ public sealed partial class AbapIndexer : IIndexer
                 _ when Value(arg, "--config") is { } v => settings with { ConfigPath = Path.GetFullPath(v) },
                 _ when Value(arg, "--project-name") is { } v => settings with { PackageName = v },
                 _ when Value(arg, "--project-version") is { } v => settings with { PackageVersion = v },
+                _ when Value(arg, "--root-package") is { } v => settings with { RootPackage = v },
                 _ => settings,
             };
         }

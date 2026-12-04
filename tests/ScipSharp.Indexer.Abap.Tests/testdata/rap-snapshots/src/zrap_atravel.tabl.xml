@@ -59,6 +59,7 @@
 *                          > ZRAP_ATRAVEL-AGENCY_ID TYPE /dmo/agency_id
 *                          > ```
       <ROLLNAME>/DMO/AGENCY_ID</ROLLNAME>
+*               ^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/AGENCY_ID`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -72,6 +73,7 @@
 *                            > ZRAP_ATRAVEL-CUSTOMER_ID TYPE /dmo/customer_id
 *                            > ```
       <ROLLNAME>/DMO/CUSTOMER_ID</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CUSTOMER_ID`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>

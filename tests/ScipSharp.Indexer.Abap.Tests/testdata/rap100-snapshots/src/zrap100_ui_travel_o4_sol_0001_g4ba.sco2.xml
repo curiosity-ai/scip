@@ -4,7 +4,7 @@
    <asx:values>
     <SCO2>
      <IBS_ID>ZRAP100_UI_TRAVEL_O4_SOL_0001_G4BA</IBS_ID>
-*            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_UI_TRAVEL_O4_SOL_0001_G4BA#
+*            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . SCO2/ZRAP100_UI_TRAVEL_O4_SOL_0001_G4BA#
 *                                               kind Type
 *                                               display_name ZRAP100_UI_TRAVEL_O4_SOL_0001_G4BA
 *                                               documentation

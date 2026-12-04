@@ -4,14 +4,15 @@
    <asx:values>
     <AUTHX>
      <FIELDNAME>/DMO/OAST</FIELDNAME>
-*               ^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/OAST`#
-*                         kind Type
+*               ^^^^^^^^^ definition scip-abap abap refscen-flight . AUTH/`/DMO/OAST`#
+*                         kind Field
 *                         display_name /DMO/OAST
 *                         documentation
 *                         > ```abap
 *                         > AUTH /DMO/OAST
 *                         > ```
      <ROLLNAME>/DMO/OVERALL_STATUS</ROLLNAME>
+*              ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/OVERALL_STATUS`#
     </AUTHX>
    </asx:values>
   </asx:abap>

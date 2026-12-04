@@ -4,6 +4,15 @@
    <asx:values>
     <DEVC>
      <CTEXT>Data Generator for /DMO/FLIGHT_COLLDRAFT</CTEXT>
+*           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . DEVC/`SRC/COLLDRAFT/DG`#
+*                                                    kind Package
+*                                                    display_name src/colldraft/dg
+*                                                    documentation
+*                                                    > ```text
+*                                                    > package of folder src/colldraft/dg
+*                                                    > ```
+*                                                    documentation
+*                                                    > Data Generator for /DMO/FLIGHT_COLLDRAFT
      <COMP_POSID>BC-SRV-NWD-XBR</COMP_POSID>
      <COMPONENT>BYI3000542</COMPONENT>
      <SRV_CHECK>X</SRV_CHECK>
