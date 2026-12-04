@@ -25,6 +25,7 @@
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Delphi` | new indexer (see TODO.md for gaps) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Pascal` | new indexer (see TODO.md for gaps) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Sql` | new indexer (see TODO.md for gaps) |
+| (none — native; follows `lean4` v4.36.0 `Lean.Parser` / `Lean.ResolveName`) | `src/Indexers/ScipSharp.Indexer.Lean` | new indexer (see its README) |
 | abaplint (`packages/core`, via an existing C# port; no upstream SCIP indexer) | `src/Indexers/ScipSharp.Indexer.Abap` | new indexer (see its README) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Cap` | new indexer (see TODO.md for gaps) |
 | (none — native) | `src/Indexers/ScipSharp.Indexer.Ui5` | new indexer (see TODO.md for gaps) |
@@ -204,3 +205,30 @@ descriptor: model → dataSource → local metadata, routing targets → views, 
 UI5 library metadata (`api.json`) is not loaded, and controller JS/TS gets only a cheap line and string-literal scan;
 full script semantics stay with the TypeScript indexer, whose symbols differ.
 
+
+### Lean 4 (`ScipSharp.Indexer.Lean`)
+
+Native, no upstream; targets the latest stable Lean, **v4.36.0**. Lean 3 is out of scope. Options evaluated:
+
+- **Lean's own parser and elaborator** (`lean --server`, `lean --json`, `.ilean` files, or LeanInk/Alectryon-style
+  output). These give exact semantics, but they need the Lean toolchain and a fully built project, Mathlib included:
+  hours of compilation and gigabytes of `.olean`s. That breaks the pure-native rule and makes indexing depend on a build.
+  Not used at runtime. Its sources at v4.36.0 (`.reference/lean4`: `Lean/Parser`, `Init/Meta/Defs.lean`,
+  `Lean/ResolveName.lean`, `Lean/Elab/{Declaration,DeclModifiers,DeclNameGen,Structure,Inductive,AutoBound,Open,...}`)
+  are the specification the C# code follows. They define the identifier character classes, the command and modifier
+  grammar, the `resolveGlobalName` algorithm, anonymous-instance naming, and the auto-bound rule.
+- **Existing indexers for Lean**: no SCIP or LSIF indexer was found. The Lean server's `.ilean` reference files are the
+  closest thing, but they need a build.
+- **tree-sitter-lean** (`Julian/tree-sitter-lean`, `.reference/tree-sitter-lean`): a partial Lean 4 grammar with no name
+  resolution. Loading it would mean a native parser library. Used only as a cross-reference while writing the command
+  splitter; the generated `parser.c` was not kept.
+
+So the indexer is a hand-written lexer (Lean's `isIdFirst`/`isIdRest`/`isLetterLike`/`isSubScriptAlnum`, «» escapes,
+nested comments, name literals, and a token table that grows with the project's notation atoms) plus a command splitter
+over line-initial command keywords and modifier chains. Pass 1 collects every declaration of every file; pass 2 walks
+headers, bodies and tactic blocks with a scope stack (binders, `let`/`have`, match alternatives, binding tactics) and
+resolves names with a C# port of `resolveGlobalName`. Lean resolves against the environment of everything imported;
+the indexer only knows the project, so a name it cannot resolve becomes an external symbol written as in the source
+rather than a guess. The auto-bound rule is always the strict one for the same reason. Symbols are
+`scip-lean <lake|.> <package> <version>` with one descriptor per name component. See the project README for the scheme and
+gaps; the test corpus is a slice of the simplified Lean proof of the generalized Riemann hypothesis (lsernau/grh-lean).

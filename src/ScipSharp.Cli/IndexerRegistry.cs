@@ -9,6 +9,7 @@ using ScipSharp.Indexer.Fortran;
 using ScipSharp.Indexer.FSharp;
 using ScipSharp.Indexer.Go;
 using ScipSharp.Indexer.Java;
+using ScipSharp.Indexer.Lean;
 using ScipSharp.Indexer.Pascal;
 using ScipSharp.Indexer.Php;
 using ScipSharp.Indexer.Pli;
@@ -46,6 +47,7 @@ internal static class IndexerRegistry
         new DelphiIndexer(),
         new PascalIndexer(),
         new SqlIndexer(),
+        new LeanIndexer(),
         new AbapIndexer(),
         new CapIndexer(),
         new Ui5Indexer(),
