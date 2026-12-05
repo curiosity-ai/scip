@@ -4,7 +4,7 @@
    <asx:values>
     <SCO2>
      <IBS_ID>/DMO/UI_TRAVEL_O4_CD_0001_G4BA</IBS_ID>
-*            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/UI_TRAVEL_O4_CD_0001_G4BA`#
+*            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . SCO2/`/DMO/UI_TRAVEL_O4_CD_0001_G4BA`#
 *                                           kind Type
 *                                           display_name /DMO/UI_TRAVEL_O4_CD_0001_G4BA
 *                                           documentation

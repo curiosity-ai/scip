@@ -3,7 +3,7 @@
 A C# / .NET 11 port of [SCIP](https://github.com/scip-code/scip), the Code Intelligence Protocol — the protocol
 library, the `scip` CLI, and the per-language indexers
 (Java, TypeScript, Go, Rust, C/C++, Ruby, Python, C#/VB incl. XAML, Dart, PHP, ABAP incl. CDS/RAP), plus native indexers for languages without an
-upstream SCIP indexer (COBOL, Visual Basic 6, PL/I, Fortran, Delphi, Pascal, SQL in 25+ dialects incl. SAP HANA, Snowflake and BigQuery, SAP CAP CDS, SAP UI5/Fiori, F#).
+upstream SCIP indexer (COBOL, Visual Basic 6, PL/I, Fortran, Delphi, Pascal, SQL in 25+ dialects incl. SAP HANA, Snowflake and BigQuery, SAP CAP CDS, SAP UI5/Fiori, F#, Lean 4).
 
 > **Status: working port, partial fidelity.** The core library, the `scip` CLI commands and all twenty-one indexers are implemented
 > and tested: ten pure-C# ports of the upstream `scip-*` indexers, an ABAP indexer built on a C# port of abaplint, and ten
@@ -37,7 +37,7 @@ NuGet packages (all published from `main` by `.azure-devops/build-nuget.yml`):
 | `ScipSharp` | core library: protobuf types, symbols, positions, index writer (namespace `ScipSharp`) |
 | `ScipSharp.Indexing` | indexer abstractions (`IIndexer`) |
 | `ScipSharp.Indexer.DotNet` / `.Java` / `.TypeScript` / `.Go` / `.Python` / `.Ruby` / `.Rust` / `.Clang` / `.Dart` / `.Php` / `.Abap` | one package per language indexer |
-| `ScipSharp.Indexer.Cobol` / `.Vb6` / `.Pli` / `.Fortran` / `.Delphi` / `.Pascal` / `.Sql` / `.Cap` / `.Ui5` / `.FSharp` | one package per native language indexer |
+| `ScipSharp.Indexer.Cobol` / `.Vb6` / `.Pli` / `.Fortran` / `.Delphi` / `.Pascal` / `.Sql` / `.Cap` / `.Ui5` / `.FSharp` / `.Lean` | one package per native language indexer |
 
 ## Build & test
 

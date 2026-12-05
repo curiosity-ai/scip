@@ -1,0 +1,4 @@
+scip-lean . . . List.
+scip-lean . . . Mathlib/foo.
+scip-lean . . . Nat.
+scip-lean . . . Repr.

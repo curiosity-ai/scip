@@ -58,6 +58,7 @@
 *                            > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>SYSUUID_X16</ROLLNAME>
+*               ^^^^^^^^^^^ reference scip-abap abap . . SYSUUID_X16#
       <ADMINFIELD>0</ADMINFIELD>
       <NOTNULL>X</NOTNULL>
       <COMPTYPE>E</COMPTYPE>
@@ -72,6 +73,7 @@
 *                          > /DMO/A_TRAVEL_CD-TRAVEL_ID TYPE /dmo/travel_id
 *                          > ```
       <ROLLNAME>/DMO/TRAVEL_ID</ROLLNAME>
+*               ^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/TRAVEL_ID`#
       <ADMINFIELD>0</ADMINFIELD>
       <NOTNULL>X</NOTNULL>
       <COMPTYPE>E</COMPTYPE>
@@ -86,6 +88,7 @@
 *                           > /DMO/A_TRAVEL_CD-BEGIN_DATE TYPE /dmo/begin_date
 *                           > ```
       <ROLLNAME>/DMO/BEGIN_DATE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/BEGIN_DATE`#
       <ADMINFIELD>0</ADMINFIELD>
       <SHLPORIGIN>T</SHLPORIGIN>
       <COMPTYPE>E</COMPTYPE>
@@ -100,6 +103,7 @@
 *                         > /DMO/A_TRAVEL_CD-END_DATE TYPE /dmo/end_date
 *                         > ```
       <ROLLNAME>/DMO/END_DATE</ROLLNAME>
+*               ^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/END_DATE`#
       <ADMINFIELD>0</ADMINFIELD>
       <SHLPORIGIN>T</SHLPORIGIN>
       <COMPTYPE>E</COMPTYPE>
@@ -114,6 +118,7 @@
 *                            > /DMO/A_TRAVEL_CD-BOOKING_FEE TYPE /dmo/booking_fee
 *                            > ```
       <ROLLNAME>/DMO/BOOKING_FEE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/BOOKING_FEE`#
       <ADMINFIELD>0</ADMINFIELD>
       <REFTABLE>/DMO/A_TRAVEL_CD</REFTABLE>
       <REFFIELD>CURRENCY_CODE</REFFIELD>
@@ -129,6 +134,7 @@
 *                              > /DMO/A_TRAVEL_CD-CURRENCY_CODE TYPE /dmo/currency_code
 *                              > ```
       <ROLLNAME>/DMO/CURRENCY_CODE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CURRENCY_CODE`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -142,6 +148,7 @@
 *                            > /DMO/A_TRAVEL_CD-DESCRIPTION TYPE /dmo/description
 *                            > ```
       <ROLLNAME>/DMO/DESCRIPTION</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/DESCRIPTION`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -155,6 +162,7 @@
 *                               > /DMO/A_TRAVEL_CD-OVERALL_STATUS TYPE /dmo/overall_status
 *                               > ```
       <ROLLNAME>/DMO/OVERALL_STATUS</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/OVERALL_STATUS`#
       <ADMINFIELD>0</ADMINFIELD>
       <VALEXI>X</VALEXI>
       <SHLPORIGIN>F</SHLPORIGIN>
@@ -170,6 +178,7 @@
 *                                 > /DMO/A_TRAVEL_CD-LOCAL_CREATED_BY TYPE abp_creation_user
 *                                 > ```
       <ROLLNAME>ABP_CREATION_USER</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_CREATION_USER#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
       <ANONYMOUS>X</ANONYMOUS>
@@ -184,6 +193,7 @@
 *                                 > /DMO/A_TRAVEL_CD-LOCAL_CREATED_AT TYPE abp_creation_tstmpl
 *                                 > ```
       <ROLLNAME>ABP_CREATION_TSTMPL</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_CREATION_TSTMPL#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -197,6 +207,7 @@
 *                                      > /DMO/A_TRAVEL_CD-LOCAL_LAST_CHANGED_BY TYPE abp_locinst_lastchange_user
 *                                      > ```
       <ROLLNAME>ABP_LOCINST_LASTCHANGE_USER</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_LOCINST_LASTCHANGE_USER#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
       <ANONYMOUS>X</ANONYMOUS>
@@ -211,6 +222,7 @@
 *                                      > /DMO/A_TRAVEL_CD-LOCAL_LAST_CHANGED_AT TYPE abp_locinst_lastchange_tstmpl
 *                                      > ```
       <ROLLNAME>ABP_LOCINST_LASTCHANGE_TSTMPL</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_LOCINST_LASTCHANGE_TSTMPL#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -224,6 +236,7 @@
 *                                > /DMO/A_TRAVEL_CD-LAST_CHANGED_AT TYPE abp_lastchange_tstmpl
 *                                > ```
       <ROLLNAME>ABP_LASTCHANGE_TSTMPL</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ABP_LASTCHANGE_TSTMPL#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>

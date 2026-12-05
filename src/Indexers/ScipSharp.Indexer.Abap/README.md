@@ -4,7 +4,7 @@ A SCIP indexer for ABAP. It reads a folder of abapGit sources and needs no SAP s
 
 ```
 scip index abap --project-root <dir> --output index.scip [--release=v740sp08] [--config=abaplint.json]
-                [--project-name=<name>] [--project-version=<v>] [--trace] [--watchdog=<seconds>]
+                [--project-name=<name>] [--project-version=<v>] [--root-package=<name>] [--trace] [--watchdog=<seconds>]
 ```
 
 The folder holds abapGit files: `zcl_foo.clas.abap`, `zcl_foo.clas.locals_imp.abap`, `zif_bar.intf.abap`,
@@ -12,7 +12,9 @@ The folder holds abapGit files: `zcl_foo.clas.abap`, `zcl_foo.clas.locals_imp.ab
 and the CDS and RAP sources: data definitions (`zi_travel.ddls.asddls`), metadata extensions (`.ddlx.asddlxs`), access
 controls (`.dcls.asdcls`), behavior definitions (`.bdef.asbdef`), service definitions (`.srvd.srvdsrv`) and bindings
 (`.srvb.xml`).
-If the root has an `abaplint.json`, its syntax settings (release, error namespace, …) are used.
+If the root has an `abaplint.json`, its syntax settings (release, error namespace, …) are used. If it has an `.abapgit.xml`,
+only the objects below its `STARTING_FOLDER` are read (the table contents in `data/` too), the files its `IGNORE` lists are
+skipped, and its `FOLDER_LOGIC` names the packages, see [abapGit objects](#abapgit-objects-that-are-not-code).
 
 ### Tracing a slow or hanging run
 
@@ -38,6 +40,8 @@ Hosts embedding the indexer pass their own `ILogger` in `IndexerOptions.Logger` 
 | Dynamic ABAP whose names are known statically (`CREATE OBJECT x TYPE ('ZCL_X')`, `PERFORM … IN PROGRAM`, …) | `AbapProjectIndexer.Dynamic.cs` |
 | Dynamic operands read from database columns, and the table contents in the repository (`data/*.tabu.json`, BC Sets) | `AbapProjectIndexer.Provenance.cs`, `AbapProjectIndexer.TableContents.cs` |
 | Methods of classes outside the sources | `AbapProjectIndexer.ExternalMethods.cs` |
+| Messages, screens and modules, transactions, authorizations, transformations, names in object XML | `AbapProjectIndexer.Objects.cs` |
+| `.abapgit.xml` and packages | `AbapProjectIndexer.Packages.cs` |
 | CDS and RAP: what the sources declare and reference, readers for DCLS, SRVD and SRVB (no abaplint counterpart) | `Rap/` |
 
 The `Language/` folder is a C# port of the abaplint core (`packages/core` of https://github.com/abaplint/abaplint, MIT;
@@ -64,6 +68,39 @@ The indexer:
 6. adds hover text (the declaring statement and its ABAP Doc `"!` comment) and relationships (super class,
    implemented interfaces, redefined methods);
 7. indexes the CDS and RAP sources and the ABAP that uses them, see below.
+
+## abapGit objects that are not code
+
+Every object with an XML file is a symbol defined at its name there. A table, view, data element or table type is `NAME#`,
+the name `TYPE ztable` uses; every other object is `TYPE/NAME#` (`DOMA/ZSTATUS#`, `MSAG/ZMSG#`, `TRAN/ZTX#`, `ENHO/…#`), so a
+domain and the data element of the same name stay two symbols. Objects outside the sources are external symbols of the same
+shape (`TRAN/VA01#`, `AUTH/ACTVT#`).
+
+| Object | Defined | Referenced from |
+|---|---|---|
+| Message `MSAG/ZMSG#001.` | `<MSGNR>` of the `.msag.xml`, the text as hover | `MESSAGE e001(zmsg)`, `MESSAGE e001` (the program's `MESSAGE-ID`, or the `MSG_ID` of a global class's `.clas.xml`), `MESSAGE ID 'ZMSG' TYPE … NUMBER '001'` and `RAISE … MESSAGE …` with literals or constants, T100 keys (`CONSTANTS BEGIN OF … msgid … VALUE 'ZMSG', msgno … VALUE '001'`) |
+| Screen `ZPROG/0100#` | `<SCREEN>` of the dynpros in `.prog.xml` / `.fugr.xml` (`SAPLZFG/0100#`), the description as hover | `CALL SCREEN 100`, `SET SCREEN`, `LEAVE TO SCREEN` (number literal or constant; never 0), `<NEXTSCREEN>` |
+| Module `ZPROG/STATUS_0100(module).` | `MODULE status_0100 OUTPUT.`, enclosing up to `ENDMODULE` | `MODULE x` and `FIELD f MODULE x` in the flow logic of the program's screens (an include belongs to the one program that includes it) |
+| Transaction `TRAN/ZTX#` | `.tran.xml` | `CALL TRANSACTION 'ZTX'`, `LEAVE TO TRANSACTION`; its `<PGMNA>` references the program |
+| Authorization object `SUSO/Z_OBJ#`, field `AUTH/F#` | `.suso.xml`, `.auth.xml` | `AUTHORITY-CHECK OBJECT 'Z_OBJ' ID 'F'`, the fields `<FIEL1…10>` of the object |
+| Transformation `XSLT/ZX#` | `.xslt.xml` | `CALL TRANSFORMATION zx`, `CALL TRANSFORMATION ('ZX')` |
+| Package `DEVC/ZROOT_SUB#` | the `<CTEXT>` of `package.devc.xml`, kind `Package` | — |
+
+Names one object's XML gives another are references: a data element's `DOMNAME` (domain), `SHLPNAME` (search help) and
+`MEMORYID` (parameter); a domain's value table; a table's or view's field types (`ROLLNAME`), `.INCLUDE`s (`PRECFIELD`) and check
+tables, a view's tables; a table type's row type; a lock object's tables; a search help's selection method, text table and exit
+function module; an authorization field's data element and check table; a class's message class; a transaction's program; an ICF
+node's handler classes; a classic BAdI implementation's class and definition (`SXCI`); an enhancement implementation's class and
+spot (`ENHO`); a number range object's domain.
+
+abapGit does not store the root package of a repository (it is chosen when the repository is linked), so a package's name is
+known when `--root-package` gives it (`PREFIX`: `ZROOT_SUB_SUBSUB`; `MIXED`: a folder named like a package of the root is that
+package), or with `FULL` below the starting folder (the folder is the package, `#` for `/`). Otherwise the package is
+`DEVC/` and its folder (`` DEVC/`SRC/SUB`# ``).
+
+Not linked: hook implementations of `ENHO` (their source is inside the XML), the fields of a screen and the dynpro elements
+other than modules (`CALL SUBSCREEN`, `LOOP AT SCREEN`), GUI statuses and titles, selection screens, parameter transactions, the
+programs of OO transactions, number ranges used by `NUMBER_GET_NEXT`, `.apack-manifest.xml` dependencies.
 
 ## Components of structures
 

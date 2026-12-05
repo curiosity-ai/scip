@@ -5,12 +5,15 @@
     <TOOL>BADI_IMPL</TOOL>
     <SHORTTEXT>CD: Data Generator BAdI</SHORTTEXT>
     <SPOT_NAME>/DMO/DATA_GENERATION_ENH_SPOT</SPOT_NAME>
+*              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ENHS/`/DMO/DATA_GENERATION_ENH_SPOT`#
     <IMPL>
      <ENH_BADI_IMPL_DATA>
       <SPOT_NAME>/DMO/DATA_GENERATION_ENH_SPOT</SPOT_NAME>
+*                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . ENHS/`/DMO/DATA_GENERATION_ENH_SPOT`#
       <BADI_NAME>/DMO/DATA_GENERATION_BADI</BADI_NAME>
       <IMPL_NAME>/DMO/CL_DATA_GEN_TRAVEL_CD</IMPL_NAME>
       <IMPL_CLASS>/DMO/CL_DATA_GEN_TRAVEL_CD</IMPL_CLASS>
+*                 ^^^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap refscen-flight . `/DMO/CL_DATA_GEN_TRAVEL_CD`#
       <ACTIVE>X</ACTIVE>
       <LOCKED_IN_CUSTOMIZING>X</LOCKED_IN_CUSTOMIZING>
      </ENH_BADI_IMPL_DATA>
@@ -41,7 +44,7 @@
       <PGMID>R3TR</PGMID>
       <OBJECT>ENHO</OBJECT>
       <OBJ_NAME>/DMO/DATA_GEN_TRAVEL_CD</OBJ_NAME>
-*               ^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/DATA_GEN_TRAVEL_CD`#
+*               ^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap refscen-flight . ENHO/`/DMO/DATA_GEN_TRAVEL_CD`#
 *                                       kind Type
 *                                       display_name /DMO/DATA_GEN_TRAVEL_CD
 *                                       documentation

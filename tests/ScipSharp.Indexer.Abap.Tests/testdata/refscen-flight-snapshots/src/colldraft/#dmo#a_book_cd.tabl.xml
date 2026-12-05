@@ -58,6 +58,7 @@
 *                             > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>SYSUUID_X16</ROLLNAME>
+*               ^^^^^^^^^^^ reference scip-abap abap . . SYSUUID_X16#
       <ADMINFIELD>0</ADMINFIELD>
       <NOTNULL>X</NOTNULL>
       <COMPTYPE>E</COMPTYPE>
@@ -72,6 +73,7 @@
 *                            > /DMO/A_BOOK_CD-PARENT_UUID TYPE sysuuid_x16
 *                            > ```
       <ROLLNAME>SYSUUID_X16</ROLLNAME>
+*               ^^^^^^^^^^^ reference scip-abap abap . . SYSUUID_X16#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -85,6 +87,7 @@
 *                           > /DMO/A_BOOK_CD-BOOKING_ID TYPE /dmo/booking_id
 *                           > ```
       <ROLLNAME>/DMO/BOOKING_ID</ROLLNAME>
+*               ^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/BOOKING_ID`#
       <ADMINFIELD>0</ADMINFIELD>
       <NOTNULL>X</NOTNULL>
       <COMPTYPE>E</COMPTYPE>
@@ -99,6 +102,7 @@
 *                             > /DMO/A_BOOK_CD-BOOKING_DATE TYPE /dmo/booking_date
 *                             > ```
       <ROLLNAME>/DMO/BOOKING_DATE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/BOOKING_DATE`#
       <ADMINFIELD>0</ADMINFIELD>
       <SHLPORIGIN>T</SHLPORIGIN>
       <COMPTYPE>E</COMPTYPE>
@@ -113,6 +117,7 @@
 *                            > /DMO/A_BOOK_CD-FLIGHT_DATE TYPE /dmo/flight_date
 *                            > ```
       <ROLLNAME>/DMO/FLIGHT_DATE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/FLIGHT_DATE`#
       <ADMINFIELD>0</ADMINFIELD>
       <SHLPORIGIN>T</SHLPORIGIN>
       <COMPTYPE>E</COMPTYPE>
@@ -127,6 +132,7 @@
 *                             > /DMO/A_BOOK_CD-FLIGHT_PRICE TYPE /dmo/flight_price
 *                             > ```
       <ROLLNAME>/DMO/FLIGHT_PRICE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/FLIGHT_PRICE`#
       <ADMINFIELD>0</ADMINFIELD>
       <REFTABLE>/DMO/A_BOOK_CD</REFTABLE>
       <REFFIELD>CURRENCY_CODE</REFFIELD>
@@ -142,6 +148,7 @@
 *                              > /DMO/A_BOOK_CD-CURRENCY_CODE TYPE /dmo/currency_code
 *                              > ```
       <ROLLNAME>/DMO/CURRENCY_CODE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CURRENCY_CODE`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>

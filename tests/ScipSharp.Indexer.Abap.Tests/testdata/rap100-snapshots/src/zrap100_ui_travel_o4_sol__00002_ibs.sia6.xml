@@ -5,7 +5,7 @@
     <SIA6>
      <MAIN_OBJECT>
       <NAME>ZRAP100_UI_TRAVEL_O4_SOL__00002_IBS</NAME>
-*           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . ZRAP100_UI_TRAVEL_O4_SOL__00002_IBS#
+*           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ definition scip-abap abap rap100 . SIA6/ZRAP100_UI_TRAVEL_O4_SOL__00002_IBS#
 *                                               kind Type
 *                                               display_name ZRAP100_UI_TRAVEL_O4_SOL__00002_IBS
 *                                               documentation

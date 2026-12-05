@@ -40,6 +40,7 @@
 *                      > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>MANDT</ROLLNAME>
+*               ^^^^^ reference scip-abap abap . . MANDT#
       <ADMINFIELD>0</ADMINFIELD>
       <NOTNULL>X</NOTNULL>
       <COMPTYPE>E</COMPTYPE>
@@ -55,6 +56,7 @@
 *                            > ```
       <KEYFLAG>X</KEYFLAG>
       <ROLLNAME>SYSUUID_X16</ROLLNAME>
+*               ^^^^^^^^^^^ reference scip-abap abap . . SYSUUID_X16#
       <ADMINFIELD>0</ADMINFIELD>
       <NOTNULL>X</NOTNULL>
       <COMPTYPE>E</COMPTYPE>
@@ -69,6 +71,7 @@
 *                           > /DMO/D_BOOK_CD-TRAVELUUID TYPE sysuuid_x16
 *                           > ```
       <ROLLNAME>SYSUUID_X16</ROLLNAME>
+*               ^^^^^^^^^^^ reference scip-abap abap . . SYSUUID_X16#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -82,6 +85,7 @@
 *                          > /DMO/D_BOOK_CD-BOOKINGID TYPE /dmo/booking_id
 *                          > ```
       <ROLLNAME>/DMO/BOOKING_ID</ROLLNAME>
+*               ^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/BOOKING_ID`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -95,6 +99,7 @@
 *                            > /DMO/D_BOOK_CD-BOOKINGDATE TYPE /dmo/booking_date
 *                            > ```
       <ROLLNAME>/DMO/BOOKING_DATE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/BOOKING_DATE`#
       <ADMINFIELD>0</ADMINFIELD>
       <SHLPORIGIN>T</SHLPORIGIN>
       <COMPTYPE>E</COMPTYPE>
@@ -109,6 +114,7 @@
 *                           > /DMO/D_BOOK_CD-FLIGHTDATE TYPE /dmo/flight_date
 *                           > ```
       <ROLLNAME>/DMO/FLIGHT_DATE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/FLIGHT_DATE`#
       <ADMINFIELD>0</ADMINFIELD>
       <SHLPORIGIN>T</SHLPORIGIN>
       <COMPTYPE>E</COMPTYPE>
@@ -123,6 +129,7 @@
 *                            > /DMO/D_BOOK_CD-FLIGHTPRICE TYPE /dmo/flight_price
 *                            > ```
       <ROLLNAME>/DMO/FLIGHT_PRICE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/FLIGHT_PRICE`#
       <ADMINFIELD>0</ADMINFIELD>
       <REFTABLE>/DMO/D_BOOK_CD</REFTABLE>
       <REFFIELD>CURRENCYCODE</REFFIELD>
@@ -138,6 +145,7 @@
 *                             > /DMO/D_BOOK_CD-CURRENCYCODE TYPE /dmo/currency_code
 *                             > ```
       <ROLLNAME>/DMO/CURRENCY_CODE</ROLLNAME>
+*               ^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . `/DMO/CURRENCY_CODE`#
       <ADMINFIELD>0</ADMINFIELD>
       <COMPTYPE>E</COMPTYPE>
      </DD03P>
@@ -145,6 +153,7 @@
       <FIELDNAME>.INCLUDE</FIELDNAME>
       <ADMINFIELD>0</ADMINFIELD>
       <PRECFIELD>SYCH_BDL_DRAFT_ADMIN_INC</PRECFIELD>
+*                ^^^^^^^^^^^^^^^^^^^^^^^^ reference scip-abap abap . . SYCH_BDL_DRAFT_ADMIN_INC#
       <MASK>      S</MASK>
       <DDTEXT>Standard Include for Draft Administration (BDL Syntax Check)</DDTEXT>
       <COMPTYPE>S</COMPTYPE>

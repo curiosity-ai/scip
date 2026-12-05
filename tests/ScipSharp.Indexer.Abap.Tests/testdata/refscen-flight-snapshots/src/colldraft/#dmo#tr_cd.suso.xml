@@ -4,7 +4,7 @@
    <asx:values>
     <TOBJ>
      <OBJCT>/DMO/TR_CD</OBJCT>
-*           ^^^^^^^^^^ definition scip-abap abap refscen-flight . `/DMO/TR_CD`#
+*           ^^^^^^^^^^ definition scip-abap abap refscen-flight . SUSO/`/DMO/TR_CD`#
 *                      kind Type
 *                      display_name /DMO/TR_CD
 *                      documentation
@@ -12,7 +12,9 @@
 *                      > SUSO /DMO/TR_CD
 *                      > ```
      <FIEL1>ACTVT</FIEL1>
+*           ^^^^^ reference scip-abap abap . . AUTH/ACTVT#
      <FIEL2>/DMO/OAST</FIEL2>
+*           ^^^^^^^^^ reference scip-abap abap refscen-flight . AUTH/`/DMO/OAST`#
      <OCLSS>CPAE</OCLSS>
     </TOBJ>
     <TOBJT>

@@ -5,7 +5,7 @@
     <SCP1>
      <SCPRATTR>
       <ID>ZDT_ROUTES</ID>
-*         ^^^^^^^^^^ definition scip-abap abap dynamic-tables . ZDT_ROUTES#
+*         ^^^^^^^^^^ definition scip-abap abap dynamic-tables . SCP1/ZDT_ROUTES#
 *                    kind Type
 *                    display_name ZDT_ROUTES
 *                    documentation

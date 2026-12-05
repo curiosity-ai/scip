@@ -27,7 +27,8 @@ public sealed record AbapIndexerSettings(
     IReadOnlyList<string>? Arguments = null,
     Microsoft.Extensions.Logging.ILogger? Logger = null,
     bool Trace = false,
-    TimeSpan? Watchdog = null);
+    TimeSpan? Watchdog = null,
+    string? RootPackage = null);
 
 /// <summary>
 /// Indexes a folder of ABAP sources in abapGit layout (<c>zcl_foo.clas.abap</c>, <c>zprog.prog.abap</c>,
@@ -120,6 +121,9 @@ internal sealed partial class AbapProjectIndexer
 
         AbapTrace.Phase("declare objects");
         DeclareObjects(objects);
+        ScanPrograms(objects);
+        DeclareObjectContents(objects);
+        DeclarePackages();
         AbapTrace.Phase("declare CDS");
         DeclareCds(reg, objects);
         AbapTrace.Phase("collect scopes");
@@ -165,6 +169,8 @@ internal sealed partial class AbapProjectIndexer
             StatementOccurrences(f);
         }
 
+        AbapTrace.Phase("names in XML");
+        XmlOccurrences(objects);
         AbapTrace.Phase("implementation relationships");
         AddImplementationRelationships();
 
@@ -205,10 +211,12 @@ internal sealed partial class AbapProjectIndexer
         }
 
         var reg = new Registry(new Config(conf));
+        _abapGit = AbapGitSettings.Read(_root, _log);
         var paths = ProjectFiles.EnumerateFiles(_root)
             .Where(p => IsSource(p) || IsTableContents(p))
             .Select(p => Path.GetRelativePath(_root, p).Replace(Path.DirectorySeparatorChar, '/'))
             .Where(p => !p.Split('/').Any(part => part.StartsWith('.') || part is "node_modules" or "bin" or "obj"))
+            .Where(p => !_abapGit.IsIgnored(p) && (IsTableContents(p) || _abapGit.IsObjectFile(p)))
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToList();
         _contentFiles.AddRange(paths.Where(IsTableContents));
@@ -282,13 +290,26 @@ internal sealed partial class AbapProjectIndexer
                 case var _ when CdsObjectTypes.Contains(o.GetType()):
                     // declared with their sources, see AbapProjectIndexer.Cds.cs and AbapProjectIndexer.Rap.cs
                     break;
+                case var _ when o.GetType() == "DEVC":
+                    // named by the folders, see AbapProjectIndexer.Packages.cs
+                    break;
                 default:
                     var xml = o.GetXMLFile();
                     if (xml != null && _files.TryGetValue(xml.GetFilename(), out var xf))
                     {
-                        var symbol = _symbols.Global(AbapSymbols.Type(name));
+                        // a domain, a message class or a transaction may be named like a table: only the types share the type namespace
+                        var isType = TypeNamespaceObjects.Contains(o.GetType());
+                        var symbol = isType ? _symbols.Global(AbapSymbols.Type(name)) : ObjectSymbol(o.GetType(), name);
                         _objectSymbolByXml[xf.Path] = symbol;
-                        _ddicByName[AbapSymbols.Upper(name)] = symbol;
+                        if (isType)
+                        {
+                            _ddicByName[AbapSymbols.Upper(name)] = symbol;
+                        }
+                        else
+                        {
+                            _typedObjects.Add(TypedKey(o.GetType(), name));
+                        }
+
                         Info(symbol, name, DdicKind(o.GetType()), xf, o.GetDescription(), $"{o.GetType()} {AbapSymbols.Upper(name)}");
                         var at = xf.Find(name);
                         if (at is { } range)
@@ -318,6 +339,10 @@ internal sealed partial class AbapProjectIndexer
         "DOMA" => Kind.Type,
         "MSAG" => Kind.Namespace,
         "TRAN" => Kind.Function,
+        "AUTH" => Kind.Field,
+        "PARA" => Kind.Variable,
+        "SXSD" or "ENHS" => Kind.Interface,
+        "XSLT" or "SICF" => Kind.Function,
         _ => Kind.Type,
     };
 
@@ -779,9 +804,12 @@ internal sealed partial class AbapProjectIndexer
     private void StatementOccurrences(FileState f)
     {
         StatementNode? body = null;
+        StatementNode? module = null;
         string? currentClass = null;
+        _t100 = null;
         foreach (var s in f.Abap!.GetStatements())
         {
+            ObjectOccurrences(f, s, ref module);
             if (s.Get() is St.ClassImplementation)
             {
                 currentClass = s.FindDirectExpression<Ex.ClassName>()?.GetFirstToken() is { } named && named.GetStart() is not VirtualPosition
