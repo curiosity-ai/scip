@@ -220,6 +220,23 @@ internal sealed class Named : GoType
 
     public bool IsInstance => !ReferenceEquals(Origin, this);
 
+    /// <summary>
+    /// The instances of this generic origin type created so far (lock the list to read or add), so that instantiating it
+    /// twice with identical arguments gives the same <see cref="Named"/>. Kept on the origin rather than in a
+    /// process-wide table: it lives exactly as long as the program it belongs to, and a long-running process that indexes
+    /// one repository after another keeps none of them.
+    /// </summary>
+    internal List<Named> Instances
+    {
+        get
+        {
+            var list = Volatile.Read(ref _instances);
+            return list ?? Interlocked.CompareExchange(ref _instances, [], null) ?? _instances!;
+        }
+    }
+
+    private List<Named>? _instances;
+
     /// <summary>Resolves the declaration lazily (dependency packages are checked on demand).</summary>
     public Action<Named>? Resolver { get; set; }
 
@@ -364,6 +381,18 @@ internal sealed class Alias : GoType
     public List<GoType> TypeArgs { get; } = [];
 
     public Action<Alias>? Resolver { get; set; }
+
+    /// <summary>The instances of this generic alias created so far (lock the list); see <see cref="Named.Instances"/>.</summary>
+    internal List<Alias> Instances
+    {
+        get
+        {
+            var list = Volatile.Read(ref _instances);
+            return list ?? Interlocked.CompareExchange(ref _instances, [], null) ?? _instances!;
+        }
+    }
+
+    private List<Alias>? _instances;
 
     public void Resolve()
     {

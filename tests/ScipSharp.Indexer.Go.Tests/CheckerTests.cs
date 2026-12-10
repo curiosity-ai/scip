@@ -258,4 +258,52 @@ public class CheckerTests
         await Assert.That(c.TypeOf("b")).IsEqualTo("invalid type");
         await Assert.That(c.TypeOf("d")).IsEqualTo("invalid type");
     }
+
+    [Test]
+    public async Task InstancesAreSharedWithinAProgram()
+    {
+        using var c = new Checked("""
+            package p
+            type Box[T any] struct{ Value T }
+            type Alias[T any] = Box[T]
+            var b1 Box[int]
+            var b2 Box[int]
+            var b3 Box[string]
+            var a1 Alias[int]
+            var a2 Alias[int]
+            """);
+        await Assert.That(c.ObjectOf("b1")!.Type).IsSameReferenceAs(c.ObjectOf("b2")!.Type);
+        await Assert.That(c.ObjectOf("b3")!.Type).IsNotSameReferenceAs(c.ObjectOf("b1")!.Type);
+        await Assert.That(c.ObjectOf("a1")!.Type).IsSameReferenceAs(c.ObjectOf("a2")!.Type);
+    }
+
+    [Test]
+    public async Task InstancesDoNotOutliveTheirProgram()
+    {
+        // A process that checks one program after another (an indexing server) must not keep the earlier ones alive
+        // through the instances of their generic types.
+        var origin = CheckAndForget();
+
+        for (var i = 0; i < 3 && origin.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        await Assert.That(origin.IsAlive).IsFalse();
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference CheckAndForget()
+    {
+        using var c = new Checked("""
+            package p
+            type Box[T any] struct{ Value T }
+            type Alias[T any] = Box[T]
+            var b Box[int]
+            var a Alias[string]
+            """);
+        var instance = (Named)c.ObjectOf("b")!.Type!;
+        return new WeakReference(instance.Origin);
+    }
 }

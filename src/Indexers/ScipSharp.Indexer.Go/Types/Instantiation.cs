@@ -3,10 +3,6 @@ namespace ScipSharp.Indexer.Go.Types;
 /// <summary>Type substitution and instantiation of generic types (port of <c>subst.go</c>, <c>instantiate.go</c>).</summary>
 internal static class Instantiation
 {
-    private static readonly Dictionary<Named, List<Named>> NamedInstances = new(ReferenceEqualityComparer.Instance);
-    private static readonly Dictionary<Alias, List<Alias>> AliasInstances = new(ReferenceEqualityComparer.Instance);
-    private static readonly Lock CacheLock = new();
-
     public static GoType Instantiate(GoType generic, List<GoType> targs)
     {
         if (generic is Alias ga)
@@ -22,14 +18,9 @@ internal static class Instantiation
         {
             case Named n:
                 {
-                    var origin = n.Origin;
-                    lock (CacheLock)
+                    var list = n.Origin.Instances;
+                    lock (list)
                     {
-                        if (!NamedInstances.TryGetValue(origin, out var list))
-                        {
-                            NamedInstances[origin] = list = [];
-                        }
-
                         foreach (var inst in list)
                         {
                             if (ArgsIdentical(inst.TypeArgs, targs))
@@ -38,7 +29,7 @@ internal static class Instantiation
                             }
                         }
 
-                        var created = new Named(origin, targs);
+                        var created = new Named(n.Origin, targs);
                         list.Add(created);
                         return created;
                     }
@@ -48,13 +39,9 @@ internal static class Instantiation
                 {
                     var origin = a.Origin;
                     origin.Resolve();
-                    lock (CacheLock)
+                    var list = origin.Instances;
+                    lock (list)
                     {
-                        if (!AliasInstances.TryGetValue(origin, out var list))
-                        {
-                            AliasInstances[origin] = list = [];
-                        }
-
                         foreach (var inst in list)
                         {
                             if (ArgsIdentical(inst.TypeArgs, targs))
@@ -67,9 +54,17 @@ internal static class Instantiation
                     var map = MakeMap(origin.TypeParams, targs);
                     var rhs = Subst(origin.Rhs ?? Universe.Invalid, map);
                     var created = new Alias(origin, targs, rhs);
-                    lock (CacheLock)
+                    lock (list)
                     {
-                        AliasInstances[origin].Add(created);
+                        foreach (var inst in list)
+                        {
+                            if (ArgsIdentical(inst.TypeArgs, targs))
+                            {
+                                return inst;
+                            }
+                        }
+
+                        list.Add(created);
                     }
 
                     return created;
