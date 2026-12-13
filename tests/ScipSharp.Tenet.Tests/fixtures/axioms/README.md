@@ -37,10 +37,6 @@ is what makes it reproduce.
 
 ## Running it
 
-```
-dotnet publish src/Tenet/ScipSharp.Tenet.Cli -c Release -o axiom-bin
-./tests/ScipSharp.Tenet.Tests/fixtures/axioms/compare.sh "$PWD/axiom-bin/tenet"
-```
-
-It needs `lean` on the path; `lean-toolchain` pins the version the expectations were recorded with, so
-elan will fetch it. CI runs it in the `check-prelude` job, which already has a toolchain.
+Upstream compared these expectations with Lean's `#print axioms` through `compare.sh`, which drove the `tenet`
+command-line tool. ScipSharp ships Tenet as a library only, so the script was not kept; `AxiomCollectionTests` holds the
+transcribed expectations, and the script is in the upstream repository for a re-check against a real toolchain.

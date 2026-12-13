@@ -1,3 +1,6 @@
+> ScipSharp ships Tenet as a library: where this README runs `tenet check`, use `OleanChecker` (see
+> `src/Tenet/README.md`). `OleanTests.EdgeCaseCorpusChecksAndKeepsChecking` checks this corpus once it is built.
+
 # Kernel edge-case corpus
 
 A small Lean library whose declarations are dense in the kernel rules a general export

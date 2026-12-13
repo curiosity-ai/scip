@@ -78,10 +78,9 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [x] Decision: pure native C# for all indexers (no runtime compilers/toolchains; see CLAUDE.md)
 
 ## 4b. Tenet (`src/Tenet`, vendored from `curiosity-ai/tenet@b35e92a`)
-- [x] Import Kernel/Olean/Export as one `ScipSharp.Tenet` package, CLI as `ScipSharp.Tenet.Cli` (tool `tenet`), tests (xUnit v3 on MTP, 265 passing), fixtures, docs and tools (`tools/tenet`); see `src/Tenet/UPSTREAM.md`
-- [ ] Run the negative corpus through the CLI (upstream CI step) and the differential tester somewhere (the Azure pipeline runs no tests)
+- [x] Import Kernel/Olean/Export as one `ScipSharp.Tenet` package, tests (xUnit v3 on MTP), fixtures, docs; see `src/Tenet/UPSTREAM.md`
+- [x] Library only: the `tenet` CLI and the tools that drove it (DiffTest, leancheck, bench, readercheck, completions) removed
 - [x] `OleanModule.NameEntriesOf` / `NamePairEntriesOf` (tag extensions such as `protectedExt`, `aliasExtension`), used by the Lean indexer
-- [ ] Decide whether to reach Tenet from the `scip` CLI as well (e.g. `scip tenet check`)
 - [ ] Lean indexer: per-file import closures; signatures for external symbols (Tenet's `ExprPrinter` on the constant's type); scoped notations/instances of dependencies
 
 ## 5. Quality

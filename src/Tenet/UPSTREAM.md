@@ -13,14 +13,19 @@ from upstream below so fixes can still be exchanged in both directions.
 | Upstream | Here |
 |---|---|
 | `src/Tenet.Kernel`, `src/Tenet.Olean`, `src/Tenet.Export` (three packages) | `src/Tenet/ScipSharp.Tenet/{Kernel,Olean,Export}` — one package, `ScipSharp.Tenet` |
-| `src/Tenet.Cli` (tool `tenet`) | `src/Tenet/ScipSharp.Tenet.Cli` — package `ScipSharp.Tenet.Cli`, tool command still `tenet` |
 | `tests/Tenet.Tests`, `tests/fixtures` | `tests/ScipSharp.Tenet.Tests`, `tests/ScipSharp.Tenet.Tests/fixtures` |
-| `tools/Tenet.DiffTest`, `tools/{bench,edgecases,leancheck,readercheck}` | `tools/tenet/…` (`ScipSharp.Tenet.DiffTest`) |
-| `docs/*.md`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `completions/` | `src/Tenet/…` |
+| `tools/edgecases` | `tools/tenet/edgecases` |
+| `docs/*.md`, `README.md`, `CHANGELOG.md`, `SECURITY.md` | `src/Tenet/…` |
 | `.editorconfig` (analyzer tuning) | `src/Tenet/.editorconfig`, `tests/ScipSharp.Tenet.Tests/.editorconfig`, `tools/tenet/.editorconfig` (without `root = true`) |
 
 Not imported: `.github/` (workflows, issue templates; ScipSharp builds on Azure DevOps), `action.yml`, `Formula/`,
 `packaging/arena`, `samples/Tenet.Explorer`, `global.json`, `Tenet.slnx`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`.
+
+Removed after the import, because ScipSharp uses Tenet as a library only: the command-line tool `src/Tenet.Cli` (all of
+its checking is `OleanChecker`/`ExportChecker`, its `axioms`/`audit` walk is `Replay.AxiomsOf`), and what only drove
+that binary: `completions/`, `tools/Tenet.DiffTest` with its `tools/leancheck` oracle, `tools/bench`,
+`tools/readercheck` and `tests/fixtures/axioms/compare.sh`. The docs still describe `tenet …` commands as upstream has
+them.
 
 ## Changes made in the move
 

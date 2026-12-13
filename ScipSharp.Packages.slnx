@@ -7,7 +7,6 @@
   </Folder>
   <Folder Name="/src/Tenet/">
     <Project Path="src/Tenet/ScipSharp.Tenet/ScipSharp.Tenet.csproj" />
-    <Project Path="src/Tenet/ScipSharp.Tenet.Cli/ScipSharp.Tenet.Cli.csproj" />
   </Folder>
   <Folder Name="/src/Indexers/">
     <Project Path="src/Indexers/ScipSharp.Indexer.Abap/ScipSharp.Indexer.Abap.csproj" />

@@ -3,10 +3,26 @@
 > **Vendored copy.** This is Tenet as of
 > [`curiosity-ai/tenet@b35e92a`](https://github.com/curiosity-ai/tenet/commit/b35e92a31fd2988e8f0f6ded6f66a5248f7ad8d0)
 > (a fork of [keithadler/tenet](https://github.com/keithadler/tenet), v0.11.5), brought into ScipSharp so it can be
-> adapted here. It ships as the `ScipSharp.Tenet` package (the former Tenet.Kernel, Tenet.Olean and Tenet.Export in one
-> assembly, namespaces `ScipSharp.Tenet.*`) and the `ScipSharp.Tenet.Cli` dotnet tool (command `tenet`). See
-> [UPSTREAM.md](UPSTREAM.md) for what changed in the move. The rest of this README is upstream's; badges, release and
-> install instructions refer to the original project.
+> adapted here. It ships as **one library**, the `ScipSharp.Tenet` package (the former Tenet.Kernel, Tenet.Olean and
+> Tenet.Export in one assembly, namespaces `ScipSharp.Tenet.*`); the `tenet` command-line tool was not kept. See
+> [UPSTREAM.md](UPSTREAM.md) for what changed in the move. The rest of this README is upstream's: where it shows
+> `tenet …` commands, badges, releases or installs, it describes the original project, and the library calls below do
+> the same work.
+>
+> ```csharp
+> using ScipSharp.Tenet.Kernel;
+> using ScipSharp.Tenet.Olean;
+>
+> var search = new LeanSearchPath();
+> search.Add(".lake/build/lib/lean");            // the project's build; the toolchain is found from the .olean header
+> using var checker = new OleanChecker(search);
+> var module = Name.Parse("Mathlib");
+> checker.Load([(module, search.Find(module)!)]);
+> OleanCheckResult result = checker.Check([module], new OleanCheckOptions { CheckImports = true });
+> // result.Success, result.Failures, result.Checked …
+>
+> var (axioms, _) = Replay.AxiomsOf(checker.Resolve, Name.Parse("Euler.euler_breakdown_R3"));   // `tenet axioms`
+> ```
 
 **An independent implementation of the Lean 4 kernel on .NET, and a checker for Lean exports.**
 
@@ -318,7 +334,7 @@ original project also targeted `net8.0` and `net10.0`).
 
 ```bash
 dotnet build -c Release
-dotnet run -c Release --project src/Tenet/ScipSharp.Tenet.Cli -- check path/to/export.ndjson
+# check from code: see the library example at the top of this README
 dotnet test --project tests/ScipSharp.Tenet.Tests
 ```
 
@@ -424,9 +440,8 @@ var tc = new TypeChecker(env);
 Expr t = tc.Infer(Expr.Const(Name.Of("id"), [Level.One]));   // ∀ {α : Type}, α → α
 ```
 
-`Tenet.Export` reads `.ndjson` exports into the same data structures and drives the
-checker; `Tenet.Olean` memory-maps compiled modules and decodes constants on demand;
-`Tenet.Cli` is the `tenet` command.
+`ScipSharp.Tenet.Export` reads `.ndjson` exports into the same data structures and drives the
+checker; `ScipSharp.Tenet.Olean` memory-maps compiled modules and decodes constants on demand.
 
 ## Other checkers
 
@@ -599,10 +614,9 @@ the method.
 src/Tenet/ScipSharp.Tenet/Kernel     the kernel (no dependencies)
 src/Tenet/ScipSharp.Tenet/Export     export reader and check driver
 src/Tenet/ScipSharp.Tenet/Olean      .olean reader (memory-mapped, lazy) and in-place checker
-src/Tenet/ScipSharp.Tenet.Cli        the tenet command
 tests/ScipSharp.Tenet.Tests    xunit tests; large-export tests run when TENET_EXPORTS is set
 tests/ScipSharp.Tenet.Tests/fixtures       small committed exports
-docs/                design notes, status, testing, divergences, specification
+src/Tenet/docs/       design notes, status, testing, divergences, specification
 ```
 
 ## Contributing
