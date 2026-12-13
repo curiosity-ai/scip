@@ -53,59 +53,82 @@ public static class ExprOps
         (t_cachePool ??= new()).Push(cache);
     }
 
+    /// <summary>A substitution applied by <see cref="Replace{T}"/>: returns the replacement of a subterm, or null to descend.</summary>
+    public interface IReplacer
+    {
+        Expr? Visit(Expr t, int offset);
+    }
+
+    /// <summary>Adapts a delegate to <see cref="IReplacer"/> for the public <see cref="Replace(Expr, Func{Expr, int, Expr?})"/>.</summary>
+    private readonly struct FuncReplacer(Func<Expr, int, Expr?> f) : IReplacer
+    {
+        public Expr? Visit(Expr t, int offset) => f(t, offset);
+    }
+
     public static Expr Replace(Expr e, Func<Expr, int, Expr?> f)
+    {
+        var r = new FuncReplacer(f);
+        return Replace(e, ref r);
+    }
+
+    /// <summary>
+    /// <see cref="Replace(Expr, Func{Expr, int, Expr?})"/> with the substitution as a struct, so the JIT specializes the
+    /// walk for it and no delegate or closure is allocated per call. A <c>ref struct</c> is allowed, so a substitution
+    /// can hold a <see cref="ReadOnlySpan{T}"/> of its terms instead of copying them to an array.
+    /// </summary>
+    public static Expr Replace<T>(Expr e, ref T f) where T : IReplacer, allows ref struct
     {
         Dictionary<(Expr, int), Expr> cache = RentCache();
         try
         {
-            return Go(e, 0, 0);
+            return ReplaceGo(e, 0, 0, ref f, cache);
         }
         finally
         {
             ReturnCache(cache);
         }
+    }
 
-        Expr Go(Expr t, int offset, int depth)
+    private static Expr ReplaceGo<T>(Expr t, int offset, int depth, ref T f, Dictionary<(Expr, int), Expr> cache) where T : IReplacer, allows ref struct
+    {
+        StackGuard.CheckEvery(depth);
+        bool compound = t.Kind is ExprKind.App or ExprKind.Lam or ExprKind.Pi or ExprKind.Let or ExprKind.Proj;
+        if (compound && cache.TryGetValue((t, offset), out Expr? hit))
         {
-            StackGuard.CheckEvery(depth);
-            bool compound = t.Kind is ExprKind.App or ExprKind.Lam or ExprKind.Pi or ExprKind.Let or ExprKind.Proj;
-            if (compound && cache.TryGetValue((t, offset), out Expr? hit))
-            {
-                return hit;
-            }
-            Expr? r = f(t, offset);
-            if (r is null)
-            {
-                int d = depth + 1;
-                switch (t)
-                {
-                    case AppExpr a:
-                        {
-                            Expr nf = Go(a.Fn, offset, d);
-                            Expr na = Go(a.Arg, offset, d);
-                            r = ReferenceEquals(nf, a.Fn) && ReferenceEquals(na, a.Arg) ? t : Expr.App(nf, na);
-                            break;
-                        }
-                    case BindingExpr b:
-                        r = b.Update(Go(b.Domain, offset, d), Go(b.Body, offset + 1, d));
-                        break;
-                    case LetExpr l:
-                        r = l.Update(Go(l.Type, offset, d), Go(l.Value, offset, d), Go(l.Body, offset + 1, d));
-                        break;
-                    case ProjExpr p:
-                        r = p.Update(Go(p.Struct, offset, d));
-                        break;
-                    default:
-                        r = t;
-                        break;
-                }
-            }
-            if (compound)
-            {
-                cache[(t, offset)] = r;
-            }
-            return r;
+            return hit;
         }
+        Expr? r = f.Visit(t, offset);
+        if (r is null)
+        {
+            int d = depth + 1;
+            switch (t)
+            {
+                case AppExpr a:
+                    {
+                        Expr nf = ReplaceGo(a.Fn, offset, d, ref f, cache);
+                        Expr na = ReplaceGo(a.Arg, offset, d, ref f, cache);
+                        r = ReferenceEquals(nf, a.Fn) && ReferenceEquals(na, a.Arg) ? t : Expr.App(nf, na);
+                        break;
+                    }
+                case BindingExpr b:
+                    r = b.Update(ReplaceGo(b.Domain, offset, d, ref f, cache), ReplaceGo(b.Body, offset + 1, d, ref f, cache));
+                    break;
+                case LetExpr l:
+                    r = l.Update(ReplaceGo(l.Type, offset, d, ref f, cache), ReplaceGo(l.Value, offset, d, ref f, cache), ReplaceGo(l.Body, offset + 1, d, ref f, cache));
+                    break;
+                case ProjExpr p:
+                    r = p.Update(ReplaceGo(p.Struct, offset, d, ref f, cache));
+                    break;
+                default:
+                    r = t;
+                    break;
+            }
+        }
+        if (compound)
+        {
+            cache[(t, offset)] = r;
+        }
+        return r;
     }
 
     /// <summary>Visit every subterm; the predicate returns false to skip a subterm's children. Shared subterms are visited once.</summary>
@@ -179,64 +202,133 @@ public static class ExprOps
         }
     }
 
+    /// <summary>A visit for <see cref="ForEach{T}"/>: return false to skip a subterm's children.</summary>
+    public interface IVisitor
+    {
+        bool Visit(Expr t, int offset);
+    }
+
+    private readonly struct FuncVisitor(Func<Expr, int, bool> f) : IVisitor
+    {
+        public bool Visit(Expr t, int offset) => f(t, offset);
+    }
+
+    [ThreadStatic] private static Stack<HashSet<(Expr, int)>>? t_visitedPool;
+
+    private static HashSet<(Expr, int)> RentVisited()
+    {
+        Stack<HashSet<(Expr, int)>> pool = t_visitedPool ??= new();
+        return pool.Count > 0 ? pool.Pop() : new HashSet<(Expr, int)>(RefOffsetComparer.Instance);
+    }
+
+    private static void ReturnVisited(HashSet<(Expr, int)> visited)
+    {
+        if (visited.Count > MaxPooledCache)
+        {
+            return;
+        }
+        visited.Clear();
+        (t_visitedPool ??= new()).Push(visited);
+    }
+
     public static void ForEach(Expr e, Func<Expr, int, bool> f)
     {
-        var visited = new HashSet<(Expr, int)>(RefOffsetComparer.Instance);
-        Go(e, 0, 0);
+        var v = new FuncVisitor(f);
+        ForEach(e, ref v);
+    }
 
-        void Go(Expr t, int offset, int depth)
+    /// <summary>Visit every subterm once (shared subterms are visited once per binder offset), without allocating per call.</summary>
+    public static void ForEach<T>(Expr e, ref T f) where T : IVisitor, allows ref struct
+    {
+        HashSet<(Expr, int)> visited = RentVisited();
+        try
         {
-            StackGuard.CheckEvery(depth);
-            bool compound = t.Kind is ExprKind.App or ExprKind.Lam or ExprKind.Pi or ExprKind.Let or ExprKind.Proj;
-            if (compound && !visited.Add((t, offset)))
+            ForEachGo(e, 0, 0, ref f, visited);
+        }
+        finally
+        {
+            ReturnVisited(visited);
+        }
+    }
+
+    private static void ForEachGo<T>(Expr t, int offset, int depth, ref T f, HashSet<(Expr, int)> visited) where T : IVisitor, allows ref struct
+    {
+        StackGuard.CheckEvery(depth);
+        bool compound = t.Kind is ExprKind.App or ExprKind.Lam or ExprKind.Pi or ExprKind.Let or ExprKind.Proj;
+        if (compound && !visited.Add((t, offset)))
+        {
+            return;
+        }
+        if (!f.Visit(t, offset))
+        {
+            return;
+        }
+        int d = depth + 1;
+        switch (t)
+        {
+            case AppExpr a:
+                ForEachGo(a.Fn, offset, d, ref f, visited);
+                ForEachGo(a.Arg, offset, d, ref f, visited);
+                break;
+            case BindingExpr b:
+                ForEachGo(b.Domain, offset, d, ref f, visited);
+                ForEachGo(b.Body, offset + 1, d, ref f, visited);
+                break;
+            case LetExpr l:
+                ForEachGo(l.Type, offset, d, ref f, visited);
+                ForEachGo(l.Value, offset, d, ref f, visited);
+                ForEachGo(l.Body, offset + 1, d, ref f, visited);
+                break;
+            case ProjExpr p:
+                ForEachGo(p.Struct, offset, d, ref f, visited);
+                break;
+        }
+    }
+
+    private struct FindVisitor(Func<Expr, int, bool> pred) : IVisitor
+    {
+        public bool Found;
+
+        public bool Visit(Expr t, int offset)
+        {
+            if (Found)
             {
-                return;
+                return false;
             }
-            if (!f(t, offset))
+            if (pred(t, offset))
             {
-                return;
+                Found = true;
+                return false;
             }
-            int d = depth + 1;
-            switch (t)
-            {
-                case AppExpr a:
-                    Go(a.Fn, offset, d);
-                    Go(a.Arg, offset, d);
-                    break;
-                case BindingExpr b:
-                    Go(b.Domain, offset, d);
-                    Go(b.Body, offset + 1, d);
-                    break;
-                case LetExpr l:
-                    Go(l.Type, offset, d);
-                    Go(l.Value, offset, d);
-                    Go(l.Body, offset + 1, d);
-                    break;
-                case ProjExpr p:
-                    Go(p.Struct, offset, d);
-                    break;
-            }
+            return true;
         }
     }
 
     /// <summary>True when some subterm satisfies the predicate.</summary>
     public static bool Find(Expr e, Func<Expr, int, bool> pred)
     {
-        bool found = false;
-        ForEach(e, (t, off) =>
+        var v = new FindVisitor(pred);
+        ForEach(e, ref v);
+        return v.Found;
+    }
+
+    private struct LooseBVarVisitor(int i) : IVisitor
+    {
+        public bool Found;
+
+        public bool Visit(Expr t, int off)
         {
-            if (found)
+            if (Found || i + off >= t.LooseBVarRange)
             {
                 return false;
             }
-            if (pred(t, off))
+            if (t is BVarExpr b && b.Idx == i + off)
             {
-                found = true;
+                Found = true;
                 return false;
             }
             return true;
-        });
-        return found;
+        }
     }
 
     /// <summary>Does the loose bound variable <paramref name="i"/> occur in <paramref name="e"/>?</summary>
@@ -246,24 +338,14 @@ public static class ExprOps
         {
             return false;
         }
-        return Find(e, (t, off) =>
-        {
-            if (i + off >= t.LooseBVarRange)
-            {
-                return false;
-            }
-            return t is BVarExpr b && b.Idx == i + off;
-        });
+        var v = new LooseBVarVisitor(i);
+        ForEach(e, ref v);
+        return v.Found;
     }
 
-    /// <summary>Add <paramref name="d"/> to every loose bound variable with index at least <paramref name="s"/>.</summary>
-    public static Expr LiftLooseBVars(Expr e, int s, int d)
+    private readonly struct ShiftReplacer(int s, int d) : IReplacer
     {
-        if (d == 0 || s >= e.LooseBVarRange)
-        {
-            return e;
-        }
-        return Replace(e, (t, off) =>
+        public Expr? Visit(Expr t, int off)
         {
             if (s + off >= t.LooseBVarRange)
             {
@@ -274,7 +356,18 @@ public static class ExprOps
                 return Expr.BVar(b.Idx + d);
             }
             return null;
-        });
+        }
+    }
+
+    /// <summary>Add <paramref name="d"/> to every loose bound variable with index at least <paramref name="s"/>.</summary>
+    public static Expr LiftLooseBVars(Expr e, int s, int d)
+    {
+        if (d == 0 || s >= e.LooseBVarRange)
+        {
+            return e;
+        }
+        var r = new ShiftReplacer(s, d);
+        return Replace(e, ref r);
     }
 
     public static Expr LiftLooseBVars(Expr e, int d) => LiftLooseBVars(e, 0, d);
@@ -286,52 +379,28 @@ public static class ExprOps
         {
             return e;
         }
-        return Replace(e, (t, off) =>
-        {
-            if (s + off >= t.LooseBVarRange)
-            {
-                return t;
-            }
-            if (t is BVarExpr b && b.Idx >= s + off)
-            {
-                return Expr.BVar(b.Idx - d);
-            }
-            return null;
-        });
+        var r = new ShiftReplacer(s, -d);
+        return Replace(e, ref r);
     }
 
     /// <summary>
     /// Replace loose bound variables <c>s, s+1, …, s+n-1</c> by <c>subst[0], …, subst[n-1]</c> (variable <c>s+i</c> gets
     /// <c>subst[i]</c>); higher variables are lowered by <c>n</c>.
     /// </summary>
-    public static Expr Instantiate(Expr e, int s, Expr[] subst)
+    public static Expr Instantiate(Expr e, int s, Expr[] subst) => Instantiate(e, s, (ReadOnlySpan<Expr>)subst);
+
+    /// <summary>Instantiate with the substitution as a span (no copy). Variable <c>s+i</c> gets <c>subst[i]</c>.</summary>
+    public static Expr Instantiate(Expr e, int s, ReadOnlySpan<Expr> subst)
     {
-        int n = subst.Length;
-        if (s >= e.LooseBVarRange || n == 0)
+        if (s >= e.LooseBVarRange || subst.Length == 0)
         {
             return e;
         }
-        return Replace(e, (m, off) =>
-        {
-            int s1 = s + off;
-            if (s1 >= m.LooseBVarRange)
-            {
-                return m;
-            }
-            if (m is BVarExpr b && b.Idx >= s1)
-            {
-                int h = s1 + n;
-                if (b.Idx < h)
-                {
-                    return LiftLooseBVars(subst[b.Idx - s1], off);
-                }
-                return Expr.BVar(b.Idx - n);
-            }
-            return null;
-        });
+        var r = new InstantiateReplacer(s, subst, reverse: false);
+        return Replace(e, ref r);
     }
 
-    public static Expr Instantiate(Expr e, Expr[] subst) => Instantiate(e, 0, subst);
+    public static Expr Instantiate(Expr e, Expr[] subst) => Instantiate(e, 0, (ReadOnlySpan<Expr>)subst);
 
     /// <summary>Replace loose bound variable 0 by <paramref name="v"/>.</summary>
     public static Expr Instantiate1(Expr e, Expr v)
@@ -340,7 +409,33 @@ public static class ExprOps
         {
             return e;
         }
-        return Instantiate(e, 0, [v]);
+        return Instantiate(e, 0, new ReadOnlySpan<Expr>(in v));
+    }
+
+    /// <summary>Variables <c>s..s+n-1</c> get the substitution (in order or reversed); higher ones are lowered by <c>n</c>.</summary>
+    private readonly ref struct InstantiateReplacer(int s, ReadOnlySpan<Expr> subst, bool reverse) : IReplacer
+    {
+        private readonly ReadOnlySpan<Expr> _subst = subst;
+
+        public Expr? Visit(Expr m, int off)
+        {
+            int s1 = s + off;
+            if (s1 >= m.LooseBVarRange)
+            {
+                return m;
+            }
+            if (m is BVarExpr b && b.Idx >= s1)
+            {
+                int n = _subst.Length;
+                if (b.Idx < s1 + n)
+                {
+                    int k = b.Idx - s1;
+                    return LiftLooseBVars(_subst[reverse ? n - k - 1 : k], off);
+                }
+                return Expr.BVar(b.Idx - n);
+            }
+            return null;
+        }
     }
 
     /// <summary>
@@ -349,29 +444,12 @@ public static class ExprOps
     /// </summary>
     public static Expr InstantiateRev(Expr e, ReadOnlySpan<Expr> subst)
     {
-        int n = subst.Length;
-        if (!e.HasLooseBVars || n == 0)
+        if (!e.HasLooseBVars || subst.Length == 0)
         {
             return e;
         }
-        Expr[] arr = subst.ToArray();
-        return Replace(e, (m, off) =>
-        {
-            if (off >= m.LooseBVarRange)
-            {
-                return m;
-            }
-            if (m is BVarExpr b && b.Idx >= off)
-            {
-                int h = off + n;
-                if (b.Idx < h)
-                {
-                    return LiftLooseBVars(arr[n - (b.Idx - off) - 1], off);
-                }
-                return Expr.BVar(b.Idx - n);
-            }
-            return null;
-        });
+        var r = new InstantiateReplacer(0, subst, reverse: true);
+        return Replace(e, ref r);
     }
 
     public static Expr InstantiateRev(Expr e, IReadOnlyList<Expr> subst) => InstantiateRev(e, ToSpan(subst));
@@ -386,13 +464,15 @@ public static class ExprOps
         {
             return e;
         }
-        int n = fvars.Length;
-        var ids = new FVarId[n];
-        for (int i = 0; i < n; i++)
-        {
-            ids[i] = ((FVarExpr)fvars[i]).Id;
-        }
-        return Replace(e, (m, off) =>
+        var r = new AbstractReplacer(fvars);
+        return Replace(e, ref r);
+    }
+
+    private readonly ref struct AbstractReplacer(ReadOnlySpan<Expr> fvars) : IReplacer
+    {
+        private readonly ReadOnlySpan<Expr> _fvars = fvars;
+
+        public Expr? Visit(Expr m, int off)
         {
             if (!m.HasFVar)
             {
@@ -400,16 +480,17 @@ public static class ExprOps
             }
             if (m is FVarExpr fv)
             {
+                int n = _fvars.Length;
                 for (int i = n - 1; i >= 0; i--)
                 {
-                    if (ids[i] == fv.Id)
+                    if (((FVarExpr)_fvars[i]).Id == fv.Id)
                     {
                         return Expr.BVar(off + n - i - 1);
                     }
                 }
             }
             return null;
-        });
+        }
     }
 
     public static Expr Abstract(Expr e, IReadOnlyList<Expr> fvars) => Abstract(e, ToSpan(fvars));
@@ -428,7 +509,13 @@ public static class ExprOps
         {
             return e;
         }
-        return Replace(e, (t, _) =>
+        var r = new LevelParamReplacer(ps, ls);
+        return Replace(e, ref r);
+    }
+
+    private readonly struct LevelParamReplacer(IReadOnlyList<Name> ps, IReadOnlyList<Level> ls) : IReplacer
+    {
+        public Expr? Visit(Expr t, int offset)
         {
             if (!t.HasLevelParam)
             {
@@ -438,24 +525,32 @@ public static class ExprOps
             {
                 case ConstExpr c:
                     {
-                        var nl = new Level[c.Levels.Length];
-                        bool changed = false;
-                        for (int i = 0; i < nl.Length; i++)
+                        // allocate the new level array only once a level actually changes
+                        Level[]? nl = null;
+                        for (int i = 0; i < c.Levels.Length; i++)
                         {
-                            nl[i] = c.Levels[i].Instantiate(ps, ls);
-                            changed |= !ReferenceEquals(nl[i], c.Levels[i]);
+                            Level li = c.Levels[i].Instantiate(ps, ls);
+                            if (nl is null && !ReferenceEquals(li, c.Levels[i]))
+                            {
+                                nl = new Level[c.Levels.Length];
+                                Array.Copy(c.Levels, nl, i);
+                            }
+                            if (nl is not null)
+                            {
+                                nl[i] = li;
+                            }
                         }
-                        return changed ? Expr.Const(c.Name, nl) : t;
+                        return nl is null ? t : Expr.Const(c.Name, nl);
                     }
-                case SortExpr s:
+                case SortExpr srt:
                     {
-                        Level nl = s.Level.Instantiate(ps, ls);
-                        return ReferenceEquals(nl, s.Level) ? t : Expr.Sort(nl);
+                        Level nl = srt.Level.Instantiate(ps, ls);
+                        return ReferenceEquals(nl, srt.Level) ? t : Expr.Sort(nl);
                     }
                 default:
                     return null;
             }
-        });
+        }
     }
 
     /// <summary>Beta-reduce the head of an application repeatedly.</summary>
@@ -463,14 +558,15 @@ public static class ExprOps
     {
         while (e is AppExpr && e.GetAppFn() is LamExpr)
         {
-            Expr f = e.GetAppRevArgs(out Expr[] revArgs);
-            e = ApplyBeta(f, revArgs);
+            Expr f = e.GetAppRevArgsPooled(out AppArgs revArgs);
+            using AppArgs owner = revArgs;
+            e = ApplyBeta(f, revArgs.Span);
         }
         return e;
     }
 
     /// <summary>Apply a lambda to reversed arguments, consuming as many binders as possible.</summary>
-    private static Expr ApplyBeta(Expr f, Expr[] revArgs)
+    private static Expr ApplyBeta(Expr f, ReadOnlySpan<Expr> revArgs)
     {
         int n = revArgs.Length;
         int m = 0;
@@ -481,8 +577,8 @@ public static class ExprOps
             m++;
         }
         // The m consumed arguments are the first m in application order = revArgs[n-m .. n).
-        Expr r = Instantiate(body, 0, revArgs.AsSpan(n - m, m).ToArray());
-        return Expr.MkRevApp(r, revArgs.AsSpan(0, n - m));
+        Expr r = Instantiate(body, 0, revArgs.Slice(n - m, m));
+        return Expr.MkRevApp(r, revArgs[..(n - m)]);
     }
 
     /// <summary>The kernel's <c>cheap_beta_reduce</c>: beta-reduce only when the result needs no substitution.</summary>
@@ -497,7 +593,8 @@ public static class ExprOps
         {
             return e;
         }
-        e.GetAppArgs(out Expr[] args);
+        e.GetAppArgsPooled(out AppArgs args);
+        using AppArgs owner = args;
         int i = 0;
         while (fn is LamExpr l && i < args.Length)
         {
@@ -506,11 +603,11 @@ public static class ExprOps
         }
         if (!fn.HasLooseBVars)
         {
-            return Expr.MkApp(fn, args.AsSpan(i));
+            return Expr.MkApp(fn, args.Slice(i));
         }
         if (fn is BVarExpr b)
         {
-            return Expr.MkApp(args[i - b.Idx - 1], args.AsSpan(i));
+            return Expr.MkApp(args[i - b.Idx - 1], args.Slice(i));
         }
         return e;
     }

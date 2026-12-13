@@ -149,7 +149,8 @@ public static class Inductive
         {
             return null;
         }
-        e.GetAppArgs(out Expr[] recArgs);
+        e.GetAppArgsPooled(out AppArgs recArgs);
+        using AppArgs recArgsOwner = recArgs;
         int majorIdx = recVal.MajorIdx;
         if (majorIdx >= recArgs.Length)
         {
@@ -189,7 +190,8 @@ public static class Inductive
         {
             return null;
         }
-        major.GetAppArgs(out Expr[] majorArgs);
+        major.GetAppArgsPooled(out AppArgs majorArgs);
+        using AppArgs majorArgsOwner = majorArgs;
         if (rule.NumFields > majorArgs.Length)
         {
             return null;
@@ -200,13 +202,13 @@ public static class Inductive
         }
         Expr rhs = ExprOps.InstantiateLevelParams(rule.Rhs, recVal.LevelParams, recFn.Levels);
         // parameters, motives, minor premises
-        rhs = Expr.MkApp(rhs, recArgs.AsSpan(0, recVal.NumParams + recVal.NumMotives + recVal.NumMinors));
+        rhs = Expr.MkApp(rhs, recArgs.Slice(0, recVal.NumParams + recVal.NumMotives + recVal.NumMinors));
         // fields of the major premise (its parameter count may differ from the recursor's for nested types)
         int nparams = majorArgs.Length - rule.NumFields;
-        rhs = Expr.MkApp(rhs, majorArgs.AsSpan(nparams, rule.NumFields));
+        rhs = Expr.MkApp(rhs, majorArgs.Slice(nparams, rule.NumFields));
         if (recArgs.Length > majorIdx + 1)
         {
-            rhs = Expr.MkApp(rhs, recArgs.AsSpan(majorIdx + 1));
+            rhs = Expr.MkApp(rhs, recArgs.Slice(majorIdx + 1));
         }
         Rules.Hit(byK ? Rule.IotaK : Rule.Iota);
         KernelTrace.Record(byK ? Rule.IotaK : Rule.Iota, e, rhs);

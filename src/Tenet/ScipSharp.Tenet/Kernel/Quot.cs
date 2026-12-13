@@ -135,7 +135,8 @@ public static class Quot
         {
             return null;
         }
-        e.GetAppArgs(out Expr[] args);
+        e.GetAppArgsPooled(out AppArgs args);
+        using AppArgs argsOwner = args;
         if (args.Length <= mkPos)
         {
             return null;
@@ -149,7 +150,7 @@ public static class Quot
         int elimArity = mkPos + 1;
         if (args.Length > elimArity)
         {
-            r = Expr.MkApp(r, args.AsSpan(elimArity));
+            r = Expr.MkApp(r, args.Slice(elimArity));
         }
         Rules.Hit(rule);
         KernelTrace.Record(rule, e, r);

@@ -133,9 +133,9 @@ public sealed unsafe class OleanModule : IDisposable
     private readonly List<Region> _regions = new();
     // Decoded objects by address. Concurrent: two workers may decode the same object at once and both results are
     // equal, so whichever lands is fine. Cleared by TrimCaches to bound memory.
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, Name> _names = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, Level> _levels = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, Expr> _exprs = new();
+    private readonly AddressCache<Name> _names = new();
+    private readonly AddressCache<Level> _levels = new();
+    private readonly AddressCache<Expr> _exprs = new();
 
     // merged constant table: name -> address of its ConstantInfo object (private part wins)
     private readonly Name[] _constNames;
@@ -267,6 +267,9 @@ public sealed unsafe class OleanModule : IDisposable
         }
         return DecodeConstantInfo(Ptr(a));
     }
+
+    /// <summary>Decoded names, levels and expressions currently cached for this module (what <see cref="TrimCaches"/> frees).</summary>
+    public long CachedObjectCount => (long)_names.Count + _levels.Count + _exprs.Count;
 
     /// <summary>Drop the decoded-object caches (the constant name table stays). Objects are decoded again when needed.</summary>
     public void TrimCaches()
@@ -854,7 +857,7 @@ public sealed unsafe class OleanModule : IDisposable
             2 => pre.Num((ulong)DecodeNat(Field(off, 1))),
             _ => throw new OleanFormatException(Path, $"unexpected Name constructor tag {Tag(off)} at 0x{off:x}"),
         };
-        _names[off] = r;
+        r = _names.GetOrAdd(off, r);
         return r;
     }
 
@@ -879,7 +882,7 @@ public sealed unsafe class OleanModule : IDisposable
             5 => throw new OleanFormatException(Path, "universe metavariable in a stored constant"),
             _ => throw new OleanFormatException(Path, $"unexpected Level constructor tag {Tag(off)} at 0x{off:x}"),
         };
-        _levels[off] = r;
+        r = _levels.GetOrAdd(off, r);
         return r;
     }
 
@@ -955,7 +958,7 @@ public sealed unsafe class OleanModule : IDisposable
             default:
                 throw new OleanFormatException(Path, $"unexpected Expr constructor tag {Tag(off)} at 0x{off:x}");
         }
-        _exprs[off] = r;
+        r = _exprs.GetOrAdd(off, r);
         return r;
     }
 

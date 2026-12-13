@@ -25,6 +25,26 @@ public sealed class OleanCheckOptions
     public Action<Name>? BeforeUnit { get; init; }
     /// <summary>Check only these constants (their units); everything else in the module is installed unchecked.</summary>
     public HashSet<Name>? Only { get; init; }
+
+    /// <summary>
+    /// Upper bound, in bytes, for the managed heap while checking; null (the default) means no bound. Past
+    /// <see cref="MemoryBudgetTrimAt"/> of it the checker drops everything it can recompute (resolved constants,
+    /// decoded-object caches, the type checkers' memo tables) and compacts; if the heap is still over, fewer declarations
+    /// run at once, down to one. Nothing is skipped and no verdict changes: staying under the budget costs time. The
+    /// mapped <c>.olean</c> files are not counted: they are file-backed pages the system reclaims on its own.
+    /// </summary>
+    public long? MemoryBudget { get; init; }
+
+    /// <summary>The fraction of <see cref="MemoryBudget"/> at which caches are shed (default 0.75).</summary>
+    public double MemoryBudgetTrimAt { get; init; } = 0.75;
+
+    /// <summary>
+    /// Also make <see cref="MemoryBudget"/> the garbage collector's hard heap limit for the process while checking (through
+    /// <c>GCHeapHardLimit</c> and <see cref="GC.RefreshMemoryLimit"/>), restored afterwards. The heap then cannot grow past
+    /// the budget at all: a declaration that needs more fails with <see cref="OutOfMemoryException"/> instead of being
+    /// checked. It applies to the whole process, so leave it off in a host that does other work at the same time.
+    /// </summary>
+    public bool MemoryBudgetHardLimit { get; init; }
 }
 
 public sealed class OleanCheckResult
@@ -43,6 +63,27 @@ public sealed class OleanCheckResult
     public TimeSpan KernelTime { get; internal set; }
     public string LeanVersion { get; internal set; } = "";
     public bool Success => Failures.Count == 0;
+
+    /// <summary>The most memory the garbage collector held (committed) during the check; only measured with a memory budget.</summary>
+    public long PeakCommittedBytes { get; internal set; }
+
+    /// <summary>The most memory that survived a collection during the check; only measured with a memory budget.</summary>
+    public long PeakLiveBytes { get; internal set; }
+
+    /// <summary>Full compacting collections the memory budget asked for (not counting those that came with a shed).</summary>
+    public int MemoryCollections { get; internal set; }
+
+    /// <summary>How often caches were shed to stay under the memory budget.</summary>
+    public int MemorySheds { get; internal set; }
+
+    /// <summary>How often concurrency was halved because the heap stayed over the budget after shedding.</summary>
+    public int MemoryThrottles { get; internal set; }
+
+    /// <summary>The fewest declarations allowed to run at once (equals the job count when the budget never throttled).</summary>
+    public int MinConcurrency { get; internal set; }
+
+    /// <summary>Times the heap was still over the budget after shedding (with one job left, a declaration needed more than the budget).</summary>
+    public int OverBudget { get; internal set; }
 }
 
 /// <summary>
@@ -99,9 +140,15 @@ public sealed class OleanChecker : IDisposable
 
     // The module being checked. Its import closure decides which declaration an ambiguous name means, exactly
     // as it does for Lean: a module can only see what it imports.
+    //
+    // The closure is a bit set over module indices, computed on the first ambiguous lookup in a module and kept only
+    // while that module is checked. Upstream cached a HashSet<Name> of the closure for every module checked: with
+    // Mathlib's 626 ambiguous names (generated `congr_simp` and `eq_1` lemmas) that was 10,976 sets of up to ~10,000
+    // names each, gigabytes that stayed live for the whole run.
     private Name? _scope;
-    private HashSet<Name>? _scopeClosure;
-    private readonly Dictionary<Name, HashSet<Name>> _closureCache = new();
+    private System.Collections.BitArray? _scopeClosure;
+    private readonly object _scopeLock = new();
+    private readonly Dictionary<Name, int> _moduleIndex = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Name, byte> _touched = new(); // modules decoded from since the last trim
 
     public OleanChecker(LeanSearchPath search) => _search = search;
@@ -237,12 +284,12 @@ public sealed class OleanChecker : IDisposable
                     return m;      // the module's own declaration always wins
                 }
             }
-            HashSet<Name>? closure = _scopeClosure;
+            System.Collections.BitArray? closure = ScopeClosure(scope);
             if (closure is not null)
             {
                 foreach (Name m in all)
                 {
-                    if (closure.Contains(m))
+                    if (_moduleIndex.TryGetValue(m, out int mi) && closure[mi])
                     {
                         return m;
                     }
@@ -258,18 +305,52 @@ public sealed class OleanChecker : IDisposable
     /// <summary>Check the following module in its own scope, so ambiguous names mean what they mean there.</summary>
     private void EnterScope(Name module)
     {
-        _scope = module;
+        lock (_scopeLock)
+        {
+            _scope = module;
+            _scopeClosure = null;
+        }
+    }
+
+    /// <summary>The import closure of <paramref name="scope"/> (itself included), computed once per module on demand.</summary>
+    private System.Collections.BitArray? ScopeClosure(Name scope)
+    {
         if (_ambiguous.Count == 0)
         {
-            _scopeClosure = null;
-            return;
+            return null;
         }
-        if (!_closureCache.TryGetValue(module, out HashSet<Name>? closure))
+        lock (_scopeLock)
         {
-            closure = new HashSet<Name>(DependencyOrder(new[] { module }));
-            _closureCache[module] = closure;
+            if (_scopeClosure is null && scope.Equals(_scope))
+            {
+                if (_moduleIndex.Count != _modules.Count)
+                {
+                    _moduleIndex.Clear();
+                    foreach (Name m in _modules.Keys)
+                    {
+                        _moduleIndex[m] = _moduleIndex.Count;
+                    }
+                }
+                var bits = new System.Collections.BitArray(_moduleIndex.Count);
+                var stack = new Stack<Name>();
+                stack.Push(scope);
+                while (stack.Count > 0)
+                {
+                    Name m = stack.Pop();
+                    if (!_moduleIndex.TryGetValue(m, out int i) || bits[i])
+                    {
+                        continue;
+                    }
+                    bits[i] = true;
+                    foreach (Import imp in _modules[m].Imports)
+                    {
+                        stack.Push(imp.Module);
+                    }
+                }
+                _scopeClosure = bits;
+            }
+            return _scopeClosure;
         }
-        _scopeClosure = closure;
     }
 
     public OleanCheckResult Check(IReadOnlyList<Name> targets, OleanCheckOptions? options = null)
@@ -299,6 +380,12 @@ public sealed class OleanChecker : IDisposable
             toCheck.UnionWith(order);
         }
         var modulesInOrder = order.Where(toCheck.Contains).ToList();
+
+        result.MinConcurrency = Math.Max(1, options.Jobs);
+        using MemoryGovernor? governor = options.MemoryBudget is long budget and > 0
+            ? new MemoryGovernor(budget, options.MemoryBudgetTrimAt, options.Jobs, () => Shed(env))
+            : null;
+        using HardLimitScope? hardLimit = options.MemoryBudget is long hl and > 0 && options.MemoryBudgetHardLimit ? new HardLimitScope(hl) : null;
 
         int mi = 0;
         foreach (Name module in modulesInOrder)
@@ -332,10 +419,11 @@ public sealed class OleanChecker : IDisposable
             var sync = new object();
             using var cts = new CancellationTokenSource();
             int next = -1;
-            RunWorkers(options, () =>
+            RunWorkers(options, worker =>
             {
                 while (!cts.IsCancellationRequested)
                 {
+                    governor?.Enter(worker, () => cts.IsCancellationRequested || Volatile.Read(ref next) + 1 >= ordered.Count);
                     int i = Interlocked.Increment(ref next);
                     if (i >= ordered.Count)
                     {
@@ -413,6 +501,16 @@ public sealed class OleanChecker : IDisposable
             {
                 break;
             }
+        }
+        if (governor is not null)
+        {
+            result.PeakCommittedBytes = governor.PeakCommitted;
+            result.PeakLiveBytes = governor.PeakLive;
+            result.MemoryCollections = governor.Collections;
+            result.MemorySheds = governor.Sheds;
+            result.MemoryThrottles = governor.Throttles;
+            result.MinConcurrency = governor.MinAllowed;
+            result.OverBudget = governor.OverBudgetSamples;
         }
         result.Elapsed = total.Elapsed;
         result.KernelTime = TimeSpan.FromSeconds((double)kernelTicks / Stopwatch.Frequency);
@@ -504,18 +602,50 @@ public sealed class OleanChecker : IDisposable
         }
     }
 
-    private static void RunWorkers(OleanCheckOptions options, Action body)
+    /// <summary>Drop what can be recomputed: resolved constants and every module's decoded-object caches.</summary>
+    private void Shed(Environment env)
+    {
+        env.EvictResolved();
+        foreach (OleanModule m in _modules.Values)
+        {
+            if (m.CachedObjectCount > 0)
+            {
+                m.TrimCaches();
+            }
+        }
+    }
+
+    /// <summary>Sets the GC's hard heap limit for the duration of a check and restores the previous setting.</summary>
+    private sealed class HardLimitScope : IDisposable
+    {
+        private readonly object? _previous = AppContext.GetData("GCHeapHardLimit");
+
+        public HardLimitScope(long bytes)
+        {
+            AppContext.SetData("GCHeapHardLimit", (ulong)bytes);
+            GC.RefreshMemoryLimit();
+        }
+
+        public void Dispose()
+        {
+            AppContext.SetData("GCHeapHardLimit", _previous ?? 0UL);
+            GC.RefreshMemoryLimit();
+        }
+    }
+
+    private static void RunWorkers(OleanCheckOptions options, Action<int> body)
     {
         int jobs = Math.Max(1, options.Jobs);
         var threads = new Thread[jobs];
         var errors = new List<Exception>();
         for (int w = 0; w < jobs; w++)
         {
+            int worker = w;
             threads[w] = new Thread(() =>
             {
                 try
                 {
-                    body();
+                    body(worker);
                 }
                 catch (Exception e)
                 {

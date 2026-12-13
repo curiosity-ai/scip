@@ -41,5 +41,18 @@ them.
 - `OleanModule.NameEntriesOf` and `OleanModule.NamePairEntriesOf` (new): read extensions whose entries are names (tag
   extensions such as `Lean.protectedExt`) or name pairs (`Lean.aliasExtension`). `KeysInExtension` reads a bare `Name`
   entry as a pair and returns its prefix. Tests: `ExtensionEntryTests`. Used by the Lean indexer.
+- **Memory.** `OleanCheckOptions.MemoryBudget` / `MemoryBudgetTrimAt` / `MemoryBudgetHardLimit` and the matching result
+  fields, enforced by `Olean/MemoryGovernor.cs`; `Kernel/MemoryPressure.cs` lets type checkers drop their memo tables
+  (`TypeChecker.ShedCaches`). Allocation cuts that change no behaviour: `ExprOps` substitutions run as struct visitors
+  (`Replace<T>`/`ForEach<T>` with `allows ref struct`, spans instead of `ToArray`, pooled visited sets), application
+  arguments come from `ArrayPool` (`Expr.GetAppArgsPooled`, `AppArgs`), recursor-reduction delegates are made once per
+  checker, `InstantiateLevelParams` allocates only on change, and the decode caches are lock-striped dictionaries
+  (`Olean/AddressCache.cs`) instead of `ConcurrentDictionary`. `OleanChecker` no longer caches a `HashSet<Name>` import
+  closure per checked module (gigabytes on Mathlib): the scope closure is a bit set, computed on the first ambiguous
+  lookup. Tests: `MemoryBudgetTests`.
+- **Exporter.** `Export/LeanExporter.cs` and `Export/LeanHash.cs`: a port of Lean 4.36's `LeanExport/Basic.lean`
+  (lean4export, merged into core in 4.35) that writes the NDJSON format from `.olean` files; `LeanHash` ports Lean's
+  `String.hash`/`Name.hash`/`Name.quickCmp`, which decide recursor order. Tests: `LeanExporterTests` (byte-identical with
+  `leanexport` when `TENET_LEAN_LIB` names a toolchain that has it).
 - Upstream CI steps that are not tests (the negative corpus through the CLI, the arena build, the nightly Mathlib run)
   are not part of the ScipSharp pipeline; `NegativeCorpusTests` covers the negative corpus in process.

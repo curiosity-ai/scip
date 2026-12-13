@@ -45,6 +45,40 @@ public readonly record struct FVarId(ulong Value)
     public override string ToString() => "_fvar." + Value;
 }
 
+/// <summary>
+/// The arguments of an application spine in an array rented from <see cref="System.Buffers.ArrayPool{T}"/>. Dispose it
+/// exactly once; the array is cleared before it goes back, so a pooled array never keeps terms alive.
+/// </summary>
+public readonly struct AppArgs : IDisposable
+{
+    private readonly Expr[] _array;
+
+    internal AppArgs(Expr[] array, int length)
+    {
+        _array = array;
+        Length = length;
+    }
+
+    public int Length { get; }
+
+    public ReadOnlySpan<Expr> Span => new(_array, 0, Length);
+
+    public Expr this[int i] => (uint)i < (uint)Length ? _array[i] : throw new IndexOutOfRangeException();
+
+    public ReadOnlySpan<Expr> Slice(int start) => Span[start..];
+
+    public ReadOnlySpan<Expr> Slice(int start, int length) => Span.Slice(start, length);
+
+    public void Dispose()
+    {
+        if (_array is { Length: > 0 })
+        {
+            Array.Clear(_array, 0, Length);
+            System.Buffers.ArrayPool<Expr>.Shared.Return(_array);
+        }
+    }
+}
+
 /// <summary>A literal: a natural number or a string.</summary>
 public abstract class Literal : IEquatable<Literal>
 {
@@ -240,6 +274,52 @@ public abstract class Expr : IEquatable<Expr>
             e = a.Fn;
         }
         return e;
+    }
+
+    /// <summary>
+    /// <see cref="GetAppArgs(out Expr[])"/> into a pooled array, for callers that read the arguments and drop them: dispose
+    /// the result (<c>using</c>) to return the array. The spine walk is the same; only the allocation goes.
+    /// </summary>
+    public Expr GetAppArgsPooled(out AppArgs args)
+    {
+        int n = GetAppNumArgs();
+        Expr[] arr = n == 0 ? [] : System.Buffers.ArrayPool<Expr>.Shared.Rent(n);
+        Expr e = this;
+        for (int i = n - 1; i >= 0; i--)
+        {
+            var a = (AppExpr)e;
+            arr[i] = a.Arg;
+            e = a.Fn;
+        }
+        args = new AppArgs(arr, n);
+        return e;
+    }
+
+    /// <summary><see cref="GetAppRevArgs(out Expr[])"/> into a pooled array; dispose the result to return it.</summary>
+    public Expr GetAppRevArgsPooled(out AppArgs revArgs)
+    {
+        int n = GetAppNumArgs();
+        Expr[] arr = n == 0 ? [] : System.Buffers.ArrayPool<Expr>.Shared.Rent(n);
+        Expr e = this;
+        for (int i = 0; i < n; i++)
+        {
+            var a = (AppExpr)e;
+            arr[i] = a.Arg;
+            e = a.Fn;
+        }
+        revArgs = new AppArgs(arr, n);
+        return e;
+    }
+
+    /// <summary>The <paramref name="index"/>-th argument (in application order) of an application spine of <paramref name="numArgs"/> arguments.</summary>
+    public Expr GetAppArg(int index, int numArgs)
+    {
+        Expr e = this;
+        for (int i = numArgs - 1; i > index; i--)
+        {
+            e = ((AppExpr)e).Fn;
+        }
+        return ((AppExpr)e).Arg;
     }
 
     public bool IsConstOf(Name n) => this is ConstExpr c && c.Name.Equals(n);

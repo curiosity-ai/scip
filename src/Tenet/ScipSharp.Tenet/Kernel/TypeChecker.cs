@@ -146,13 +146,30 @@ public sealed class TypeChecker
     private bool _eagerReduce;
     private Name[]? _lparams;
 
-    private readonly Dictionary<Expr, Expr> _inferOnlyCache = new();
-    private readonly Dictionary<Expr, Expr> _checkCache = new();
-    private readonly Dictionary<Expr, Expr> _whnfCoreCache = new();
-    private readonly Dictionary<Expr, Expr> _whnfCache = new();
-    private readonly Dictionary<Expr, Expr> _unfoldCache = new();
-    private readonly HashSet<(Expr, Expr)> _success = new();
-    private readonly HashSet<(Expr, Expr)> _failure = new();
+    private Dictionary<Expr, Expr> _inferOnlyCache = new();
+    private Dictionary<Expr, Expr> _checkCache = new();
+    private Dictionary<Expr, Expr> _whnfCoreCache = new();
+    private Dictionary<Expr, Expr> _whnfCache = new();
+    private Dictionary<Expr, Expr> _unfoldCache = new();
+    private HashSet<(Expr, Expr)> _success = new();
+    private HashSet<(Expr, Expr)> _failure = new();
+    private int _epoch = MemoryPressure.Epoch;
+
+    /// <summary>
+    /// Drop every memo table (see <see cref="MemoryPressure"/>). New tables replace the old ones rather than clearing them,
+    /// because a cleared Dictionary keeps its grown arrays, and those arrays are the memory being asked for.
+    /// </summary>
+    private void ShedCaches()
+    {
+        _epoch = MemoryPressure.Epoch;
+        _inferOnlyCache = new();
+        _checkCache = new();
+        _whnfCoreCache = new();
+        _whnfCache = new();
+        _unfoldCache = new();
+        _success = new();
+        _failure = new();
+    }
 
     private static readonly Name NatZero = Name.Of("Nat", "zero");
     private static readonly Name NatSucc = Name.Of("Nat", "succ");
@@ -378,7 +395,8 @@ public sealed class TypeChecker
         }
         else
         {
-            Expr f = e.GetAppArgs(out Expr[] args);
+            Expr f = e.GetAppArgsPooled(out AppArgs args);
+            using AppArgs argsOwner = args;
             Expr fType = InferTypeCore(f, inferOnly: true);
             int j = 0;
             int nargs = args.Length;
@@ -390,12 +408,12 @@ public sealed class TypeChecker
                 }
                 else
                 {
-                    fType = ExprOps.InstantiateRev(fType, args.AsSpan(j, i - j));
+                    fType = ExprOps.InstantiateRev(fType, args.Slice(j, i - j));
                     fType = ((PiExpr)EnsurePiCore(fType, e)).Body;
                     j = i;
                 }
             }
-            return ExprOps.InstantiateRev(fType, args.AsSpan(j, nargs - j));
+            return ExprOps.InstantiateRev(fType, args.Slice(j, nargs - j));
         }
     }
 
@@ -527,6 +545,10 @@ public sealed class TypeChecker
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Expr InferTypeCore(Expr e, bool inferOnly)
     {
+        if (_epoch != MemoryPressure.Epoch)
+        {
+            ShedCaches();
+        }
         if (_trace is null)
         {
             return InferTypeCoreImpl(e, inferOnly);
@@ -629,17 +651,24 @@ public sealed class TypeChecker
         }
         if (Env.QuotInitialized)
         {
-            Expr? q = Quot.TryReduceRec(e, fn, Whnf);
+            Expr? q = Quot.TryReduceRec(e, fn, _whnfFn ??= Whnf);
             if (q is not null)
             {
                 return q;
             }
         }
-        Expr? red = Inductive.TryReduceRec(Env, e, fn,
-            t => cheapRec ? WhnfCore(t, cheapRec, cheapProj) : Whnf(t),
-            Infer, IsDefEq, IsProp);
+        // The delegates are made once per checker: building them here allocated four per recursor reduction.
+        Func<Expr, Expr> whnf = !cheapRec ? _whnfFn ??= Whnf
+            : cheapProj ? _whnfCoreCheapRecProjFn ??= t => WhnfCore(t, true, true)
+            : _whnfCoreCheapRecFn ??= t => WhnfCore(t, true, false);
+        Expr? red = Inductive.TryReduceRec(Env, e, fn, whnf,
+            _inferFn ??= Infer, _isDefEqFn ??= IsDefEq, _isPropFn ??= IsProp);
         return red;
     }
+
+    private Func<Expr, Expr>? _whnfFn, _whnfCoreCheapRecFn, _whnfCoreCheapRecProjFn, _inferFn;
+    private Func<Expr, Expr, bool>? _isDefEqFn;
+    private Func<Expr, bool>? _isPropFn;
 
     private Expr WhnfFVar(FVarExpr e, bool cheapRec, bool cheapProj)
     {
@@ -662,7 +691,8 @@ public sealed class TypeChecker
             _trace?.Step(Rule.StringLitToCtor, c, ctorForm);
             c = Whnf(ctorForm);
         }
-        Expr mk = c.GetAppArgs(out Expr[] args);
+        // one argument is needed, so it is read off the spine rather than copying every argument to an array
+        Expr mk = c.GetAppFn();
         if (mk is not ConstExpr mkc || Env.Get(mkc.Name) is not ConstructorInfo mkVal)   // `get`, as in Lean's reduce_proj_core
         {
             return null;
@@ -672,7 +702,8 @@ public sealed class TypeChecker
             return null;
         }
         int nparams = mkVal.NumParams;
-        return nparams + idx < args.Length ? args[nparams + idx] : null;
+        int nargs = c.GetAppNumArgs();
+        return nparams + idx < nargs ? c.GetAppArg(nparams + idx, nargs) : null;
     }
 
     private Expr? ReduceProj(ProjExpr e, bool cheapRec, bool cheapProj)
@@ -763,7 +794,8 @@ public sealed class TypeChecker
                 }
             case AppExpr:
                 {
-                    Expr f0 = e.GetAppRevArgs(out Expr[] revArgs);
+                    Expr f0 = e.GetAppRevArgsPooled(out AppArgs revArgs);
+                    using AppArgs revArgsOwner = revArgs;
                     Expr f = WhnfCore(f0, cheapRec, cheapProj);
                     if (f is LamExpr)
                     {
@@ -776,11 +808,11 @@ public sealed class TypeChecker
                             m++;
                         }
                         Rules.Hit(Rule.Beta);
-                        Expr inst = ExprOps.Instantiate(body, 0, revArgs.AsSpan(numArgs - m, m).ToArray());
-                        Expr reduct = Expr.MkRevApp(inst, revArgs.AsSpan(0, numArgs - m));
+                        Expr inst = ExprOps.Instantiate(body, 0, revArgs.Slice(numArgs - m, m));
+                        Expr reduct = Expr.MkRevApp(inst, revArgs.Slice(0, numArgs - m));
                         // The head was normalized first (a WhnfCore conclusion just above, when it changed), so the
                         // beta step is taken on the application with the normalized head.
-                        _trace?.Step(Rule.Beta, Expr.MkRevApp(f, revArgs), reduct);
+                        _trace?.Step(Rule.Beta, Expr.MkRevApp(f, revArgs.Span), reduct);
                         r = WhnfCore(reduct, cheapRec, cheapProj);
                     }
                     else if (f.Equals(f0))
@@ -798,7 +830,7 @@ public sealed class TypeChecker
                     }
                     else
                     {
-                        r = WhnfCore(Expr.MkRevApp(f, revArgs), cheapRec, cheapProj);
+                        r = WhnfCore(Expr.MkRevApp(f, revArgs.Span), cheapRec, cheapProj);
                     }
                     break;
                 }
@@ -852,9 +884,10 @@ public sealed class TypeChecker
     {
         if (e is AppExpr)
         {
-            Expr f0 = e.GetAppRevArgs(out Expr[] revArgs);
+            Expr f0 = e.GetAppRevArgsPooled(out AppArgs revArgs);
+            using AppArgs revArgsOwner = revArgs;
             Expr? f = UnfoldDefinitionCore(f0);
-            return f is not null ? Expr.MkRevApp(f, revArgs) : null;
+            return f is not null ? Expr.MkRevApp(f, revArgs.Span) : null;
         }
         return UnfoldDefinitionCore(e);
     }
@@ -1065,6 +1098,10 @@ public sealed class TypeChecker
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Expr Whnf(Expr e)
     {
+        if (_epoch != MemoryPressure.Epoch)
+        {
+            ShedCaches();
+        }
         if (_trace is null)
         {
             return WhnfImpl(e);
@@ -1316,7 +1353,8 @@ public sealed class TypeChecker
                 return false;
             }
         }
-        s.GetAppArgs(out Expr[] sArgs);
+        s.GetAppArgsPooled(out AppArgs sArgs);
+        using AppArgs sArgsOwner = sArgs;
         for (int i = fVal.NumParams; i < sArgs.Length; i++)
         {
             Expr proj = Expr.Proj(fVal.Induct, i - fVal.NumParams, t);
@@ -1334,8 +1372,10 @@ public sealed class TypeChecker
     {
         if (t is AppExpr && s is AppExpr)
         {
-            Expr tFn = t.GetAppArgs(out Expr[] tArgs);
-            Expr sFn = s.GetAppArgs(out Expr[] sArgs);
+            Expr tFn = t.GetAppArgsPooled(out AppArgs tArgs);
+            using AppArgs tArgsOwner = tArgs;
+            Expr sFn = s.GetAppArgsPooled(out AppArgs sArgs);
+            using AppArgs sArgsOwner = sArgs;
             if (tArgs.Length == sArgs.Length && IsDefEq(tFn, sFn))
             {
                 for (int i = 0; i < tArgs.Length; i++)
@@ -1851,6 +1891,10 @@ public sealed class TypeChecker
     /// <summary>Definitional equality. Sound but incomplete; results are cached per checker.</summary>
     public bool IsDefEq(Expr t, Expr s)
     {
+        if (_epoch != MemoryPressure.Epoch)
+        {
+            ShedCaches();
+        }
         if (_cacheFailures && FailedBefore(t, s))
         {
             return false;

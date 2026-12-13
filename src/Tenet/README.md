@@ -23,6 +23,19 @@
 >
 > var (axioms, _) = Replay.AxiomsOf(checker.Resolve, Name.Parse("Euler.euler_breakdown_R3"));   // `tenet axioms`
 > ```
+>
+> **Memory budget.** `OleanCheckOptions.MemoryBudget` (bytes) bounds the managed heap of a check: past
+> `MemoryBudgetTrimAt` of it (default 0.75) the checker collects young garbage, then compacts, then drops everything it
+> can recompute (resolved constants, decoded-object caches, the type checkers' memo tables, via `MemoryPressure.Shed()`),
+> and if that is not enough runs fewer declarations at once, down to one. Verdicts never change; it only costs time.
+> `MemoryBudgetHardLimit` also makes it the GC's hard limit for the process. The result reports `PeakCommittedBytes`,
+> `PeakLiveBytes`, `MemorySheds`, `MemoryThrottles`, `MinConcurrency` and `OverBudget`. Mapped `.olean` files are
+> file-backed and not counted.
+>
+> **No lean4export needed.** `LeanExporter.ExportModules(search, [Name.Parse("Mathlib")], writer)` writes the NDJSON
+> export format straight from `.olean` files: a C# port of Lean's `leanexport` (formerly lean4export), byte for byte
+> the same output for the same list of constants. `.lean` sources still have to be compiled by Lean (`lake build`, or
+> `lake exe cache get` for Mathlib): reading them would mean porting Lean's elaborator, and lean4export never did either.
 
 **An independent implementation of the Lean 4 kernel on .NET, and a checker for Lean exports.**
 

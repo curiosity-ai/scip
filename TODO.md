@@ -81,6 +81,9 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [x] Import Kernel/Olean/Export as one `ScipSharp.Tenet` package, tests (xUnit v3 on MTP), fixtures, docs; see `src/Tenet/UPSTREAM.md`
 - [x] Library only: the `tenet` CLI and the tools that drove it (DiffTest, leancheck, bench, readercheck, completions) removed
 - [x] `OleanModule.NameEntriesOf` / `NamePairEntriesOf` (tag extensions such as `protectedExt`, `aliasExtension`), used by the Lean indexer
+- [x] Memory: budget (`OleanCheckOptions.MemoryBudget`, shed/compact/throttle governor), allocation cuts (−47% on Init, −45% on Mathlib), no per-module closure sets
+- [x] lean4export port: `LeanExporter` writes the NDJSON export from `.olean` files, byte-identical with Lean's `leanexport`
+- [ ] Decode a module lazily per declaration under a tight budget (today a module's constants are all decoded before its check)
 - [ ] Lean indexer: per-file import closures; signatures for external symbols (Tenet's `ExprPrinter` on the constant's type); scoped notations/instances of dependencies
 
 ## 5. Quality
