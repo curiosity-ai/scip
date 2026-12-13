@@ -8,14 +8,15 @@ namespace ScipSharp.Lean.Interpreter.IR;
 /// representation: object fields in declaration order, then scalar fields; nullary constructors are boxed scalars;
 /// single-field structures (<c>VarId</c>, <c>JoinPointId</c>, <c>ExternAttrData</c>) are stored as their field.
 /// </summary>
-public sealed class IrDecoder(CompactedRegion region)
+public sealed class IrDecoder(IObjectGraph region)
 {
     private readonly Dictionary<ulong, Name> _names = new();
     private readonly Dictionary<ulong, CtorInfo> _ctorInfos = new();
     private int _maxVar;
     private int _maxJp;
 
-    public CompactedRegion Region => region;
+    /// <summary>The region decoded from (when decoding an <c>.ir</c> file).</summary>
+    public CompactedRegion Region => (CompactedRegion)region;
 
     public Name DecodeName(ulong v)
     {

@@ -69,6 +69,63 @@ public sealed class TaskObject : LeanObject
     internal List<Action<Value>>? Continuations;
     public bool Canceled;
 
+    /// <summary>A promise (<c>IO.Promise.new</c>): resolved by <c>IO.Promise.resolve</c>, or dropped (see <see cref="Drop"/>).</summary>
+    public bool IsPromise;
+
+    /// <summary>The tasks this one waits for (what it was mapped or bound from), to find the promises a wait depends on.</summary>
+    internal List<TaskObject>? Upstream;
+
+    private List<Action>? _onDrop;
+
+    internal void OnDropped(Action k) => (_onDrop ??= []).Add(k);
+
+    /// <summary>
+    /// The promise will never be resolved: as when a Lean promise is freed unresolved, <c>result?</c> becomes <c>none</c>.
+    /// On the sequential scheduler a promise is found to be dropped when something waits for it unresolved: every spawned
+    /// task has already run, so nothing else could resolve it (where Lean would not hang, the promise had been freed).
+    /// </summary>
+    internal void Drop()
+    {
+        List<Action>? ks = _onDrop;
+        _onDrop = null;
+        if (ks is not null && Result is null)
+        {
+            foreach (Action k in ks)
+            {
+                k();
+            }
+        }
+    }
+
+    /// <summary>Drop every unresolved promise this task (transitively) waits for.</summary>
+    internal void DropBlockingPromises()
+    {
+        var seen = new HashSet<TaskObject>(ReferenceEqualityComparer.Instance);
+        var todo = new Stack<TaskObject>();
+        todo.Push(this);
+        var promises = new List<TaskObject>();
+        while (todo.Count > 0)
+        {
+            TaskObject t = todo.Pop();
+            if (t.Result is not null || !seen.Add(t))
+            {
+                continue;
+            }
+            if (t.IsPromise)
+            {
+                promises.Add(t);
+            }
+            foreach (TaskObject u in t.Upstream ?? [])
+            {
+                todo.Push(u);
+            }
+        }
+        foreach (TaskObject p in promises)
+        {
+            p.Drop();
+        }
+    }
+
     public override int ObjTag => 252; // LeanTask
 
     internal void Resolve(Value v)

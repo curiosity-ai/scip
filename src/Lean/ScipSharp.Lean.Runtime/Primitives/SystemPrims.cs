@@ -319,8 +319,13 @@ internal static class SystemPrims
     [LeanExtern("lean_sorry")]
     private static Value Sorry(ReadOnlySpan<Value> a) => throw new InvalidOperationException("executed 'sorry'");
 
+    /// <summary><c>Void.mk</c>: makes the world token (<c>runST</c> uses it); the token is the scalar 0.</summary>
     [LeanExtern("lean_void_mk")]
-    private static Value VoidMk(ReadOnlySpan<Value> a) => throw new InvalidOperationException("Void.mk: unreachable code was reached");
+    private static Value VoidMk(ReadOnlySpan<Value> a)
+    {
+        Rc.Dec(a[^1]);
+        return Value.Box(0);
+    }
 
     /// <summary><c>IO.Option.getOrBlock!</c>: the value of <c>some a</c>; <c>none</c> would block forever.</summary>
     [LeanExtern("lean_option_get_or_block")]

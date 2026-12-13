@@ -101,6 +101,10 @@ internal static class RefThunkTaskPrims
     private static Value TaskGet(ReadOnlySpan<Value> a)
     {
         TaskObject t = a[0].As<TaskObject>();
+        if (t.Result is null)
+        {
+            t.DropBlockingPromises();
+        }
         Value r = t.Result ?? throw new InvalidOperationException("Task.get on a task that can never finish: it waits for a promise nothing has resolved (deterministic scheduler)");
         Rc.Inc(r);
         return r;
@@ -112,7 +116,7 @@ internal static class RefThunkTaskPrims
     {
         Value f = a[0];
         TaskObject src = a[1].As<TaskObject>();
-        var result = new TaskObject();
+        var result = new TaskObject { Upstream = [src] };
         src.OnResolved(v =>
         {
             Rc.Inc(v);
@@ -127,11 +131,13 @@ internal static class RefThunkTaskPrims
     {
         TaskObject src = a[0].As<TaskObject>();
         Value f = a[1];
-        var result = new TaskObject();
+        var result = new TaskObject { Upstream = [src] };
         src.OnResolved(v =>
         {
             Rc.Inc(v);
-            Host.ApplyClosure(f, v).As<TaskObject>().OnResolved(result.Resolve);
+            TaskObject inner = Host.ApplyClosure(f, v).As<TaskObject>();
+            result.Upstream.Add(inner);
+            inner.OnResolved(result.Resolve);
         });
         return Value.Of(result);
     }
@@ -145,7 +151,7 @@ internal static class RefThunkTaskPrims
     {
         Value f = a[0];
         TaskObject src = a[1].As<TaskObject>();
-        var result = new TaskObject();
+        var result = new TaskObject { Upstream = [src] };
         src.OnResolved(v =>
         {
             Rc.Inc(v);
@@ -159,11 +165,13 @@ internal static class RefThunkTaskPrims
     {
         TaskObject src = a[0].As<TaskObject>();
         Value f = a[1];
-        var result = new TaskObject();
+        var result = new TaskObject { Upstream = [src] };
         src.OnResolved(v =>
         {
             Rc.Inc(v);
-            Host.ApplyClosure(f, v, Value.Box(0)).As<TaskObject>().OnResolved(result.Resolve);
+            TaskObject inner = Host.ApplyClosure(f, v, Value.Box(0)).As<TaskObject>();
+            result.Upstream.Add(inner);
+            inner.OnResolved(result.Resolve);
         });
         return Value.Of(result);
     }
@@ -174,6 +182,11 @@ internal static class RefThunkTaskPrims
     [LeanExtern("lean_io_wait_any")]
     private static Value WaitAny(ReadOnlySpan<Value> a)
     {
+        var tasks = Primitives.Lists.Items(a[0]).Select(t => t.As<TaskObject>()).ToList();
+        if (tasks.All(t => t.Result is null))
+        {
+            tasks.ForEach(t => t.DropBlockingPromises());
+        }
         foreach (Value t in Primitives.Lists.Items(a[0]))
         {
             if (t.As<TaskObject>().Result is { } r)
@@ -186,7 +199,7 @@ internal static class RefThunkTaskPrims
     }
 
     [LeanExtern("lean_io_promise_new")]
-    private static Value PromiseNew(ReadOnlySpan<Value> a) => Value.Of(new TaskObject());
+    private static Value PromiseNew(ReadOnlySpan<Value> a) => Value.Of(new TaskObject { IsPromise = true });
 
     [LeanExtern("lean_io_promise_resolve")]
     private static Value PromiseResolve(ReadOnlySpan<Value> a)
@@ -200,12 +213,13 @@ internal static class RefThunkTaskPrims
     private static Value PromiseResultOpt(ReadOnlySpan<Value> a)
     {
         TaskObject p = a[0].As<TaskObject>();
-        var result = new TaskObject();
+        var result = new TaskObject { Upstream = [p] };
         p.OnResolved(v =>
         {
             Rc.Inc(v);
             result.Resolve(Value.Of(new CtorObject(1, [v])));
         });
+        p.OnDropped(() => result.Resolve(Value.Box(0))); // none
         return Value.Of(result);
     }
 

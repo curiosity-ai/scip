@@ -14,7 +14,7 @@ public sealed class CompactedFormatException(string path, string message) : Exce
 /// C object layout (8-byte header: rc, cs_sz, number of object fields, tag; then fields), the same layout Tenet's
 /// <c>.olean</c> reader decodes. The header follows format versions 2 to 4 (Lean 4.13 and later).
 /// </summary>
-public sealed unsafe class CompactedRegion : IDisposable
+public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
 {
     public const int TagMaxCtor = 244;
     public const int TagClosure = 245;

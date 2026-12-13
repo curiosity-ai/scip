@@ -14,8 +14,11 @@ public static class ExprPrims
 
     private const ulong MaxLooseBVarRange = (1UL << 20) - 1;
 
-    /// <summary>The cached <c>Expr.Data</c> (or <c>Level.Data</c>) of a node.</summary>
-    public static ulong Data(Value e) => BitConverter.ToUInt64(e.As<CtorObject>().Scalars!, 0);
+    /// <summary>The <c>Level.Data</c> of <c>Level.zero</c>, a nullary constructor and so the scalar <c>box(0)</c> with no stored data.</summary>
+    public const ulong LevelZeroData = 2221;
+
+    /// <summary>The cached <c>Expr.Data</c> (or <c>Level.Data</c>) of a node; <c>Level.zero</c> is a scalar and has <see cref="LevelZeroData"/>.</summary>
+    public static ulong Data(Value e) => e.Obj is null ? LevelZeroData : BitConverter.ToUInt64(e.As<CtorObject>().Scalars!, 0);
 
     public static uint Hash(ulong data) => (uint)data;
 
@@ -70,6 +73,9 @@ public static class ExprPrims
 
     [LeanExtern("lean_level_eq")]
     private static Value LevelEq(ReadOnlySpan<Value> a) => Value.Bool(StructurallyEqual(a[0], a[1]));
+
+    /// <summary><c>Expr.eqv</c> for C# callers.</summary>
+    public static bool ExprEqv(Value a, Value b) => new ExprEq(compareBinderInfo: false).Equal(a, b);
 
     [LeanExtern("lean_expr_eqv")]
     private static Value Eqv(ReadOnlySpan<Value> a) => Value.Bool(new ExprEq(compareBinderInfo: false).Equal(a[0], a[1]));

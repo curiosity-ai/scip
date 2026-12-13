@@ -121,12 +121,31 @@ public sealed class IrInterpreter
     /// (<c>lean_run_init</c>), and asking for a module's native initializer, which never exists here (<c>lean_run_mod_init_core</c>).
     /// </summary>
     /// <summary>The C symbols this interpreter implements itself (see <see cref="HostPrimitive"/>).</summary>
-    public static IReadOnlyList<string> HostSymbols { get; } = ["lean_run_init", "lean_eval_const", "lean_run_mod_init_core"];
+    public static IReadOnlyList<string> HostSymbols { get; } =
+    [
+        "lean_run_init", "lean_eval_const", "lean_run_mod_init_core",
+        "lean_add_decl", "lean_add_decl_without_checking", "lean_elab_add_decl", "lean_elab_add_decl_without_checking",
+        "lean_kernel_whnf", "lean_kernel_is_def_eq", "lean_kernel_check", "lean_mk_cases_on",
+    ];
+
+    private Kernel.KernelBridge? _kernel;
+
+    /// <summary>The kernel (Tenet) the frontend's <c>addDecl</c> and kernel queries go to.</summary>
+    public Kernel.KernelBridge Kernel => _kernel ??= new Kernel.KernelBridge(this);
 
     private Extern? HostPrimitive(string symbol) => symbol switch
     {
         "lean_run_init" => a => RunInit(Marshal.ToName(a[^3]), Marshal.ToName(a[^2])),
-        "lean_eval_const" => a => EvalConst(Marshal.ToName(a[^1])),
+        "lean_eval_const" => a => EvalConst(Marshal.ToName(a[^1]), a[^3]),
+        // addDeclCore env maxHeartbeats maxRecDepth decl cancelTk? / addDeclWithoutChecking env decl
+        "lean_add_decl" => a => Kernel.AddDecl(a[0], a[3], check: true),
+        "lean_add_decl_without_checking" => a => Kernel.AddDecl(a[0], a[1], check: false),
+        "lean_elab_add_decl" => a => Kernel.ElabAddDecl(a[0], a[3], check: true),
+        "lean_elab_add_decl_without_checking" => a => Kernel.ElabAddDecl(a[0], a[1], check: false),
+        "lean_kernel_whnf" => a => Kernel.Whnf(a[0], a[1], a[2]),
+        "lean_kernel_is_def_eq" => a => Kernel.IsDefEq(a[0], a[1], a[2], a[3]),
+        "lean_kernel_check" => a => Kernel.Check(a[0], a[1], a[2]),
+        "lean_mk_cases_on" => a => Kernel.MkCasesOn(a[0], a[1]),
         "lean_run_mod_init_core" => a => Value.Of(new CtorObject(0, [Value.Bool(NativeInitSymbols.Contains(a[^2].As<StringObject>().ToString()))])),
         _ => null,
     };
@@ -136,9 +155,21 @@ public sealed class IrInterpreter
     /// constructor 0, <c>ok</c> 1). A nullary declaration evaluates to its (cached) value, a function to a closure over it.
     /// The declaration must be in this interpreter's IR library.
     /// </summary>
-    public Value EvalConst(Name name)
+    public Value EvalConst(Name name, Value? env = null)
     {
-        if (!_callables.ContainsKey(name) && !library.Contains(name))
+        if (env is { } e)
+        {
+            // declarations from an earlier environment may have been redefined (`#eval` reuses `_eval`)
+            foreach (Name n in _dynamic)
+            {
+                _callables.Remove(n);
+                _closedTerms.Remove(n);
+            }
+            _dynamic.Clear();
+            Rc.MarkPersistent(e);
+            _evalEnv = e;
+        }
+        if (!_callables.ContainsKey(name) && FindDecl(name) is null)
         {
             return Value.Of(new CtorObject(0, [Marshal.Str($"unknown declaration '{name}' (no IR for it is loaded)")]));
         }
@@ -217,9 +248,37 @@ public sealed class IrInterpreter
         return c;
     }
 
+    private Value? _evalEnv;
+    private readonly HashSet<Name> _dynamic = [];
+
+    /// <summary>
+    /// A declaration's IR: from the loaded <c>.ir</c> files, else from the environment of the latest <c>evalConst</c>
+    /// (declarations compiled in this session: <c>#eval</c>'s auxiliary definitions, macros and elaborators a file
+    /// defines), decoded from its runtime <c>Lean.IR.Decl</c> object (<c>Lean.IR.findEnvDecl</c>).
+    /// </summary>
+    private Decl? FindDecl(Name name)
+    {
+        if (library.Find(name) is { } d)
+        {
+            return d;
+        }
+        if (_evalEnv is not { } env)
+        {
+            return null;
+        }
+        Rc.Inc(env);
+        if (Call("Lean.IR.findEnvDecl", env, Marshal.FromName(name)).Obj is CtorObject { Tag: 1 } some)
+        {
+            var graph = new ScipSharp.Lean.Runtime.Compacted.RuntimeObjectGraph();
+            _dynamic.Add(name);
+            return new IrDecoder(graph).DecodeDecl(graph.Handle(some.Objs[0]));
+        }
+        return null;
+    }
+
     private Callable Build(Name name)
     {
-        Decl? d = library.Find(name);
+        Decl? d = FindDecl(name);
         if (d is null && name.LastString == "_boxed")
         {
             Callable inner = Resolve(name.Prefix);

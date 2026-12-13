@@ -164,5 +164,36 @@ public sealed class LeanSession : IDisposable
         return r.Tag == 1 ? r.Objs[0] : throw new LeanException(Marshal.ToStr(r.Objs[0]));
     }
 
+    /// <summary>
+    /// Elaborate <paramref name="source"/> (commands only, no header) in <paramref name="env"/> with <c>Lean.Elab.process</c>:
+    /// the resulting environment and the messages, each as <c>Message.toString</c> prints it (<c>file:line:col: severity: text</c>).
+    /// </summary>
+    public (Value Env, List<string> Messages) Elaborate(Value env, string source, string fileName = "<input>")
+    {
+        Interpreter.Activate();
+        Rc.Inc(env);
+        var some = Value.Of(new CtorObject(1, [Marshal.Str(fileName)]));
+        var r = Io(Interpreter.Call("Lean.Elab.process", Marshal.Str(source), env, ElabOptions(), some, Value.Unit)).As<CtorObject>();
+        Value newEnv = r.Objs[0];
+        Rc.Inc(r.Objs[1]);
+        var messages = new List<string>();
+        foreach (Value m in Marshal.FromList(Interpreter.Call("Lean.MessageLog.toList", r.Objs[1])))
+        {
+            Rc.Inc(m);
+            messages.Add(Marshal.ToStr(Interpreter.Call("Lean.Message.toString", m, Value.Bool(false), Value.Unit))); // a BaseIO: the string itself
+        }
+        return (newEnv, messages);
+    }
+
+    /// <summary>
+    /// The options elaboration runs with: <c>Elab.async false</c>, since tasks run on a deterministic single-threaded
+    /// scheduler, where waiting for a promise that later sequential code resolves would never return.
+    /// </summary>
+    public Value ElabOptions()
+    {
+        Interpreter.Activate();
+        return Interpreter.Call("Lean.Options.setBool", Interpreter.Call("Lean.Options.empty"), Marshal.Name("Elab.async"), Value.Bool(false));
+    }
+
     public void Dispose() => Library.Dispose();
 }
