@@ -50,6 +50,18 @@ them.
   (`Olean/AddressCache.cs`) instead of `ConcurrentDictionary`. `OleanChecker` no longer caches a `HashSet<Name>` import
   closure per checked module (gigabytes on Mathlib): the scope closure is a bit set, computed on the first ambiguous
   lookup. Tests: `MemoryBudgetTests`.
+  Measured on 4 cores, 15 GB (`OleanChecker`, all imports checked, 4 jobs):
+
+  | Workload | Version | Time | Allocated | Peak GC committed | Peak live |
+  |---|---|---|---|---|---|
+  | Lean 4.36 `Init` (668 modules, 64,828 decls) | upstream | ~34 s | 29.6 GB | 1,042 MB | 350 MB |
+  | | ScipSharp | ~27 s | 15.6 GB | 826 MB | 203 MB |
+  | | ScipSharp, 128 MB budget | ~29 s | 15.8 GB | 177 MB | 105 MB |
+  | Mathlib (10,976 modules, 780,567 decls, 0 failures) | upstream | 1,250 s¹ | 912 GB | 5,094 MB | 4,401 MB |
+  | | ScipSharp | 858 s | 502 GB | 3,045 MB | 2,916 MB |
+  | | ScipSharp, 2 GB budget | 880 s | 509 GB | 2,016 MB | 1,535 MB |
+
+  ¹ partly run alongside other work. Working set additionally holds the mapped `.olean` pages (file-backed).
 - **Exporter.** `Export/LeanExporter.cs` and `Export/LeanHash.cs`: a port of Lean 4.36's `LeanExport/Basic.lean`
   (lean4export, merged into core in 4.35) that writes the NDJSON format from `.olean` files; `LeanHash` ports Lean's
   `String.hash`/`Name.hash`/`Name.quickCmp`, which decide recursor order. Tests: `LeanExporterTests` (byte-identical with
