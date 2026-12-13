@@ -617,10 +617,17 @@ internal sealed partial class FileAnalyzer
             return;
         }
 
-        var symbol = head.Value.Decl is { } d ? _ws.SymbolOf(d) : Workspace.ExternalSymbol(head.Value.Name);
+        var symbol = head.Value.Decl is { } d ? _ws.SymbolOf(d) : _ws.ExternalSymbolOf(head.Value.Name);
         if (head.Value.Decl is null)
         {
-            External(symbol, SymbolInformation.Types.Kind.UnspecifiedKind, Workspace.SplitName(head.Value.Name)[^1]);
+            if (_ws.Env.Find(head.Value.Name) is { } c)
+            {
+                EnvExternal(symbol, c, Workspace.SplitName(head.Value.Name)[^1]);
+            }
+            else
+            {
+                External(symbol, SymbolInformation.Types.Kind.UnspecifiedKind, Workspace.SplitName(head.Value.Name)[^1]);
+            }
         }
 
         var info = _doc!.Info(_ws.SymbolOf(decl), () => DeclInfo(decl));

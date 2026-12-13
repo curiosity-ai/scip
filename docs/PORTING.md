@@ -232,3 +232,15 @@ the indexer only knows the project, so a name it cannot resolve becomes an exter
 rather than a guess. The auto-bound rule is always the strict one for the same reason. Symbols are
 `scip-lean <lake|.> <package> <version>` with one descriptor per name component. See the project README for the scheme and
 gaps; the test corpus is a slice of the simplified Lean proof of the generalized Riemann hypothesis (lsernau/grh-lean).
+
+**Dependencies from `.olean` files (optional, on by default).** When the dependencies have been built (`lake build`,
+or `lake exe cache get` for Mathlib), their compiled `.olean` files are read in managed code with the `.olean` reader of
+the vendored Tenet kernel (`src/Tenet`, `ScipSharp.Tenet.Olean`): nothing is run, so the pure-native rule holds, and a
+project that has not been built is indexed as before. Search roots: `--olean-path`, the project's
+`.lake/build/lib/lean`, `.lake/packages/*/.lake/build/lib/lean`, the path dependencies of `lake-manifest.json`, then the
+elan toolchain named by `lean-toolchain`. The import closure of the project's imports gives the resolver the full
+names of external constants, `protected` (`Lean.protectedExt`), `export` aliases (`Lean.aliasExtension`), which constants
+are inductive types (they have a `.rec`), the package of each module, and docstrings (read lazily, only for referenced
+constants). External symbols then carry the dependency's coordinates as the indexer names that package when indexing it
+(lakefile `name`/`version`; Lean's own libraries are `. lean4 <toolchain version>`), so cross-repository links line up.
+One environment serves the whole project (Lean uses each file's own import closure).

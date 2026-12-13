@@ -54,6 +54,7 @@ Build output goes to `artifacts/` (via `ArtifactsPath`), not next to the project
 - UTF-16 strings are fine for SCIP symbol parsing: every delimiter is ASCII. SCIP *positions*, however, are defined
   in terms of the document's `position_encoding` — never assume UTF-16 offsets are the wire encoding.
 - Indexer projects reference only `ScipSharp.Indexing` (and via it `ScipSharp`); the CLI is the only project that references them all.
+  Exception: the Lean indexer also references `ScipSharp.Tenet` (its managed `.olean` reader resolves names from built dependencies).
 - Not-yet-ported indexers derive from `NotImplementedIndexer` and exit with code 2. Replace the base class when
   you implement one, and update `TODO.md`.
 - **Pure native port.** Indexers must not depend at runtime on external compilers/toolchains (node/tsc, javac, clang,

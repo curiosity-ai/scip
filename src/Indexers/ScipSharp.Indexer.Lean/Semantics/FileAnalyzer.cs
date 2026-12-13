@@ -190,7 +190,7 @@ internal sealed partial class FileAnalyzer
             }
             else
             {
-                var symbol = Workspace.ModuleSymbol(module, null);
+                var symbol = Workspace.ModuleSymbol(module, _ws.Env.FindModule(module)?.Package);
                 External(symbol, SymbolInformation.Types.Kind.Module, module);
                 _doc!.Add(t.Start, t.End, symbol, SymbolRole.Import);
             }
@@ -364,6 +364,10 @@ internal sealed partial class FileAnalyzer
                         {
                             _doc!.Add(T(i + 2).Start, T(i + 2).End, _ws.SymbolOf(d));
                         }
+                        else if (!Declaring && _ws.Env.Find(target) is not null)
+                        {
+                            ExternalOccurrence(T(i + 2).Start, T(i + 2).End, target);
+                        }
 
                         i += 2;
                     }
@@ -408,20 +412,22 @@ internal sealed partial class FileAnalyzer
         if (Declaring)
         {
             // namespaces are not all known yet: keep the first candidate that is (pass 2 recomputes)
-            return NamespaceCandidates(id).FirstOrDefault(_ws.Namespaces.Contains) ?? id;
+            return NamespaceCandidates(id).FirstOrDefault(IsKnownNamespace) ?? id;
         }
 
         var ns = ResolveNamespace(id);
-        if (ns is not null)
+        if (ns is not null && _ws.Namespaces.Contains(ns))
         {
             NamespaceOccurrence(t.Start, t.End, ns, 0);
             return ns;
         }
 
-        var symbol = Workspace.ExternalSymbol(id, isNamespace: true);
-        External(symbol, SymbolInformation.Types.Kind.Namespace, id);
+        // a dependency's namespace (full name, its package), else the name as written
+        ns ??= id;
+        var symbol = _ws.ExternalSymbolOf(ns, isNamespace: true);
+        External(symbol, _ws.Env.IsType(ns) ? SymbolInformation.Types.Kind.Type : SymbolInformation.Types.Kind.Namespace, ns);
         _doc!.Add(t.Start, t.End, symbol);
-        return id;
+        return ns;
     }
 
     /// <summary>An occurrence of <c>ns.x</c> named in an <c>open</c>/<c>export</c> list.</summary>
@@ -531,7 +537,7 @@ internal sealed partial class FileAnalyzer
         string ns;
         if (Declaring)
         {
-            ns = NamespaceCandidates(nsTok.Name).FirstOrDefault(_ws.Namespaces.Contains) ?? nsTok.Name;
+            ns = NamespaceCandidates(nsTok.Name).FirstOrDefault(IsKnownNamespace) ?? nsTok.Name;
         }
         else
         {
@@ -907,9 +913,37 @@ internal sealed partial class FileAnalyzer
 
     private void ExternalOccurrence(int start, int end, string name)
     {
-        var symbol = Workspace.ExternalSymbol(name);
+        var symbol = _ws.ExternalSymbolOf(name);
         var dot = Workspace.LastDot(name);
-        External(symbol, SymbolInformation.Types.Kind.UnspecifiedKind, dot < 0 ? name : name[(dot + 1)..]);
+        var display = dot < 0 ? name : name[(dot + 1)..];
+        if (_ws.Env.Find(name) is { } c)
+        {
+            EnvExternal(symbol, c, display);
+        }
+        else
+        {
+            External(symbol, SymbolInformation.Types.Kind.UnspecifiedKind, display);
+        }
+
         _doc!.Add(start, end, symbol);
+    }
+
+    /// <summary>Records a dependency's declaration: its kind when known and the docstring from its <c>.olean</c>.</summary>
+    private void EnvExternal(string symbol, LeanEnvironment.Constant c, string displayName)
+    {
+        var info = _external!(symbol);
+        if (info.DisplayName.Length == 0)
+        {
+            info.DisplayName = displayName;
+            if (c.IsType)
+            {
+                info.Kind = SymbolInformation.Types.Kind.Type;
+            }
+
+            if (_ws.Env.DocOf(c) is { } doc)
+            {
+                info.Documentation.Add(doc);
+            }
+        }
     }
 }

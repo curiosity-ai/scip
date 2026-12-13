@@ -344,6 +344,113 @@ public sealed unsafe class OleanModule : IDisposable
     }
 
     /// <summary>
+    /// The entries of an extension whose entries are names, such as the tag extensions <c>Lean.protectedExt</c> and
+    /// <c>Lean.noncomputableExt</c>, from every mapped part. <see cref="KeysInExtension"/> cannot answer for these: a
+    /// <c>Name</c> is itself a two-field constructor, so reading it as a <c>(Name × α)</c> pair yields its prefix. Entries
+    /// that do not decode as a name are skipped; an extension stored in another shape yields nothing.
+    /// </summary>
+    public IReadOnlyList<Name> NameEntriesOf(Name extension)
+    {
+        var result = new List<Name>();
+        foreach (ulong entry in RawEntriesOf(extension))
+        {
+            if (TryDecodeName(entry) is { } n)
+            {
+                result.Add(n);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// The entries of an extension whose entries are pairs of names, such as <c>Lean.aliasExtension</c> (an
+    /// <c>export</c>ed alias and its target), from every mapped part. Entries of any other shape are skipped.
+    /// </summary>
+    public IReadOnlyList<(Name Key, Name Value)> NamePairEntriesOf(Name extension)
+    {
+        var result = new List<(Name, Name)>();
+        foreach (ulong entry in RawEntriesOf(extension))
+        {
+            try
+            {
+                if (IsScalar(entry) || Tag(Ptr(entry)) > TagMaxCtor || NumObjs(Ptr(entry)) != 2)
+                {
+                    continue;
+                }
+                ulong pair = Ptr(entry);
+                if (TryDecodeName(Field(pair, 0)) is { } k && TryDecodeName(Field(pair, 1)) is { } v)
+                {
+                    result.Add((k, v));
+                }
+            }
+            catch (OleanFormatException)
+            {
+            }
+        }
+        return result;
+    }
+
+    /// <summary>The raw entry objects an extension stored, in every part that is a module data root.</summary>
+    private List<ulong> RawEntriesOf(Name extension)
+    {
+        var found = new List<ulong>();
+        string wanted = extension.ToString();
+        foreach (Region region in _regions)
+        {
+            try
+            {
+                ulong root = region.RootAddr;
+                if (Tag(root) > TagMaxCtor || NumObjs(root) < 5)
+                {
+                    continue;
+                }
+                ulong entries = Ptr(Field(root, 4));
+                long n = ArrayLength(entries);
+                for (long i = 0; i < n; i++)
+                {
+                    ulong pair = Ptr(ArrayElement(entries, i));
+                    if (DecodeName(Field(pair, 0)).ToString() != wanted)
+                    {
+                        continue;
+                    }
+                    ulong arr = Ptr(Field(pair, 1));
+                    long m = ArrayLength(arr);
+                    for (long j = 0; j < m; j++)
+                    {
+                        found.Add(ArrayElement(arr, j));
+                    }
+                }
+            }
+            catch (OleanFormatException)
+            {
+                // a part this reader cannot walk contributes nothing
+            }
+        }
+        return found;
+    }
+
+    /// <summary>A name, or null when the object is not one (a name is the scalar <c>anonymous</c> or a <c>str</c>/<c>num</c> constructor).</summary>
+    private Name? TryDecodeName(ulong v)
+    {
+        try
+        {
+            if (!IsScalar(v))
+            {
+                ulong p = Ptr(v);
+                if (Tag(p) is not (1 or 2) || NumObjs(p) != 2)
+                {
+                    return null;
+                }
+            }
+            return DecodeName(v);
+        }
+        catch (OleanFormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Where the declaration is in its source file, or null if Lean recorded no range. Constants the elaborator
     /// generates (recursors, <c>noConfusion</c>, equation lemmas, and so on) have none of their own; Lean's own
     /// lookup falls back to the parent declaration for some of them, and callers that want that fallback do it.

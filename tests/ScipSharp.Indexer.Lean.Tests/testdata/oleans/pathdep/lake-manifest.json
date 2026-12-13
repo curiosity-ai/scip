@@ -1,0 +1,12 @@
+{"version": "1.1.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"type": "path",
+   "scope": "",
+   "name": "dep",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../proj/.lake/packages/dep",
+   "configFile": "lakefile.toml"}],
+ "name": "pathdep",
+ "lakeDir": ".lake"}

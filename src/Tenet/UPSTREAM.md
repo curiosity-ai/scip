@@ -33,5 +33,8 @@ Not imported: `.github/` (workflows, issue templates; ScipSharp builds on Azure 
 - Paths that walk up to the repository root: fixtures (`tests/ScipSharp.Tenet.Tests/fixtures`), the specification
   (`src/Tenet/docs/specification.md`), the kernel sources (`src/Tenet/ScipSharp.Tenet/Kernel`), the solution marker
   (`ScipSharp.slnx`) and `tools/tenet/edgecases`. Paths in the docs and scripts were rewritten the same way.
+- `OleanModule.NameEntriesOf` and `OleanModule.NamePairEntriesOf` (new): read extensions whose entries are names (tag
+  extensions such as `Lean.protectedExt`) or name pairs (`Lean.aliasExtension`). `KeysInExtension` reads a bare `Name`
+  entry as a pair and returns its prefix. Tests: `ExtensionEntryTests`. Used by the Lean indexer.
 - Upstream CI steps that are not tests (the negative corpus through the CLI, the arena build, the nightly Mathlib run)
   are not part of the ScipSharp pipeline; `NegativeCorpusTests` covers the negative corpus in process.

@@ -22,6 +22,9 @@ scip lint index.scip
 | `--package-manager=<m>` | package manager (default: `lake` when there is a lakefile, else `.`) |
 | `--auto-implicit=<bool>` | override the lakefile's `autoImplicit` option |
 | `--exclude=<path>` | directory name or project-relative path to skip (repeatable) |
+| `--olean-path=<dir>` | extra `.olean` search root, searched first (repeatable; e.g. a toolchain's `lib/lean`) |
+| `--no-oleans` | do not read the dependencies' `.olean` files |
+| `--no-toolchain` | do not look for the elan toolchain named by `lean-toolchain` |
 
 The indexer reads every `.lean` file below the root. It skips `.lake/`, `lake-packages/`, `build/` and hidden
 directories, so dependencies such as Mathlib are not indexed.
@@ -51,10 +54,37 @@ scip-lean <lake|.> <package> <version|.> <descriptors>
 Each name component is one descriptor, so `Nat.succ_le` is `Nat/succ_le.`. Names that are not plain SCIP identifiers
 (Unicode, `'`, `!`, `?`, «guillemet» names) are back-quoted: `` `π₁`. ``, `` `my name`. ``.
 
-A name the indexer cannot resolve in the project is an **external symbol with an empty package**, written exactly as in
-the source: `scip-lean . . . Nat/succ.`. Mathlib, Batteries and core are never read, so the indexer does not try to guess
-which namespace an `open`ed external name lives in. `open Nat` followed by `succ` gives `succ.`, not `Nat/succ.`.
-Imports of modules outside the project are external module symbols (`` scip-lean . . . `Mathlib/Tactic.lean`/ ``).
+## Dependencies (`.olean` files)
+
+When the dependencies have been built (`lake build`; for Mathlib `lake exe cache get`), the indexer reads their compiled
+`.olean` files with the reader of the vendored Tenet kernel (`src/Tenet`). Nothing is run: it is managed code, and a
+project that was never built is indexed exactly as before. Search order: `--olean-path`, the project's
+`.lake/build/lib/lean`, `.lake/packages/*/.lake/build/lib/lean` (and the older `lake-packages/` and `build/lib` layouts),
+the path dependencies listed in `lake-manifest.json`, and the toolchain `lean-toolchain` names, if elan installed it
+(`$ELAN_HOME/toolchains`, default `~/.elan/toolchains`). Only the import closure of the project's imports (plus `Init`)
+is loaded, as one environment for the whole project.
+
+Names are then resolved against the dependencies too, by the same `resolveGlobalName` rules: `open Nat` followed by
+`succ` is `Nat.succ`, `protected` names need their namespace, `export` aliases work (`true` is `Bool.true`), and
+`Nat.succ.inj` is one name rather than a projection. A dependency's declaration gets that package's coordinates, the
+ones the indexer uses when indexing the dependency itself (its lakefile `name` and `version`; Lean's own libraries are
+`. lean4 <version>`), and types are type descriptors there as well:
+
+```
+open Nat in succ 0      → scip-lean . lean4 4.36.0 Nat#succ.
+Dep.Point.origin        → scip-lean lake dep 0.3.0 Dep/Point#origin.
+import Dep.Basic        → scip-lean lake dep 0.3.0 `Dep/Basic.lean`/
+```
+
+External symbols get the docstring Lean stored and, for types, the `Type` kind. A project declaration under an
+external type's namespace (`def Nat.double`) also uses the type descriptor (`Nat#double.`) when `Nat` is loaded.
+
+## Unresolved names
+
+A name the indexer cannot resolve (no `.olean` holds it, or none were found) is an **external symbol with an empty
+package**, written exactly as in the source: `scip-lean . . . Nat/succ.`. The indexer does not guess which namespace an
+`open`ed external name lives in: without `.olean` files `open Nat` followed by `succ` gives `succ.`, not `Nat/succ.`.
+Imports of such modules are external module symbols (`` scip-lean . . . `Mathlib/Tactic.lean`/ ``).
 
 ## What is indexed
 
@@ -93,10 +123,11 @@ Imports of modules outside the project are external module symbols (`` scip-lean
 
 ## Not supported yet
 
-- Names that only make sense with Lean's environment: projections on externals (`h.symm` on an unknown `h`, or
-  `Nat.succ.inj` read as one name), hypotheses that exist only in a goal's context (`?_` bodies, `intro` without names,
-  `this` from an anonymous `have`, `case` tags), and names brought in by `open`ing an external namespace. These stay
-  externals as written, or get no occurrence (`this`).
+- Without `.olean` files, names that only make sense with Lean's environment: projections on externals (`h.symm` on an
+  unknown `h`, or `Nat.succ.inj` read as one name) and names brought in by `open`ing an external namespace. These stay
+  externals as written. With `.olean` files those resolve, but hypotheses that exist only in a goal's context (`?_`
+  bodies, `intro` without names, `this` from an anonymous `have`, `case` tags) still get no occurrence, and scoped
+  notations and `scoped`/`local` instances of dependencies are not read.
 - Notations, macros and syntax from dependencies (e.g. Mathlib's `ℤ_[p]`, `∑ x ∈ s, f x`): their atoms are not in the
   token table, so their pieces lex as ordinary identifiers and symbols.
 - `macro_rules`, `elab_rules`, `declare_syntax_cat` and custom syntax categories are skipped. Quotations other than a

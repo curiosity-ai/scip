@@ -1,0 +1,5 @@
+name = "pathdep"
+
+[[require]]
+name = "dep"
+path = "../proj/.lake/packages/dep"
