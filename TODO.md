@@ -87,6 +87,13 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [ ] Decode a module lazily per declaration under a tight budget (today a module's constants are all decoded before its check)
 - [ ] Lean indexer: per-file import closures; signatures for external symbols (Tenet's `ExprPrinter` on the constant's type); scoped notations/instances of dependencies
 
+## 4c. Lean frontend in C# (`src/Lean`, plan: `docs/LEAN-ELABORATOR-PLAN.md`)
+- [x] M1: decode `.ir` files (all of 4.36 core: 419,741 bodies / 1,029 externs) and interpret pure `Init` functions (~70 primitives)
+- [ ] M2: runtime breadth (Int, UInt*/Float, ByteArray, Thunk, refs, IO, processes) + single-threaded task manager
+- [ ] M3: module initialization (`[builtin_init]`, `[init]`), `.olean` import into runtime objects, run `Lean.Parser` on a file
+- [ ] M4: elaborate `def x := 1` with the Tenet kernel bridge (`lean_add_decl`), then Init-only files
+- [ ] M5: performance tier (IR → CIL for hot functions); M6: Mathlib (lazy `.olean` views, writing `.olean`); M7: real threads
+
 ## 5. Quality
 - [x] Large-project fix pass (Ruby, TypeScript, Dart, PHP, Java, .NET) — see docs/VALIDATION.md
 - [ ] Python: invalid local symbols on home-assistant/core (364 lint errors) — in progress

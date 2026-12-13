@@ -16,6 +16,7 @@ namespaces, primary constructors, collection expressions, `Span`-based parsing w
 | `src/ScipSharp.Indexing` | `IIndexer` abstraction + shared helpers used by every language indexer. |
 | `src/Indexers/ScipSharp.Indexer.*` | One project per language indexer (Java, TypeScript, Go, Rust, Clang, Ruby, Python, DotNet, Dart, Php, Abap; native, no upstream: Cobol, Vb6, Pli, Fortran, Delphi, Pascal, Sql, Cap, Ui5; on FSharp.Compiler.Service: FSharp). |
 | `src/Tenet` | **Tenet** (vendored from `curiosity-ai/tenet`, ours to change): `ScipSharp.Tenet`, a library only (Lean 4 kernel, `.olean` reader, export reader; no CLI). Keeps its own license (MIT OR Apache-2.0), `.editorconfig` and pinned `AnalysisLevel`; record departures from upstream in `src/Tenet/UPSTREAM.md`. |
+| `src/Lean` | Lean frontend port in progress (`docs/LEAN-ELABORATOR-PLAN.md`): `ScipSharp.Lean.Runtime` (Lean runtime objects, RC, primitives, compacted-region reader) and `ScipSharp.Lean.Interpreter` (`.ir` decoder, IR interpreter). Not packable yet. Tests: `tests/ScipSharp.Lean.Tests` (skip without `LEAN_SYSROOT`). |
 | `src/ScipSharp.Cli` | The `scip` dotnet tool (port of `cmd/scip`) + `scip index <lang>` entry points. |
 | `tests/ScipSharp.Tests` | TUnit tests (Microsoft.Testing.Platform). `tests/ScipSharp.Tenet.Tests` stays on xUnit v3 (also MTP) to remain close to upstream Tenet. |
 | `tools/tenet` | Lean helper projects for the Tenet tests (`edgecases`, `grh` subset of the Riemann hypothesis proof). |
