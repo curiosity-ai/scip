@@ -18,7 +18,7 @@ namespaces, primary constructors, collection expressions, `Span`-based parsing w
 | `src/Tenet` | **Tenet** (vendored from `curiosity-ai/tenet`, ours to change): `ScipSharp.Tenet`, a library only (Lean 4 kernel, `.olean` reader, export reader; no CLI). Keeps its own license (MIT OR Apache-2.0), `.editorconfig` and pinned `AnalysisLevel`; record departures from upstream in `src/Tenet/UPSTREAM.md`. |
 | `src/ScipSharp.Cli` | The `scip` dotnet tool (port of `cmd/scip`) + `scip index <lang>` entry points. |
 | `tests/ScipSharp.Tests` | TUnit tests (Microsoft.Testing.Platform). `tests/ScipSharp.Tenet.Tests` stays on xUnit v3 (also MTP) to remain close to upstream Tenet. |
-| `tools/tenet` | Lean helper projects for the Tenet tests (`edgecases`). |
+| `tools/tenet` | Lean helper projects for the Tenet tests (`edgecases`, `grh` subset of the Riemann hypothesis proof). |
 | `tools/sync-proto.sh` | Regenerates `src/ScipSharp/Protos/scip.proto` from `.reference/scip/scip.proto`. |
 | `.azure-devops/` | Build/test/pack/publish pipeline (NuGet packages + the `scip` tool). |
 | `.reference/` | **Read-only** upstream sources (Go SCIP + the per-language indexers). See below. |

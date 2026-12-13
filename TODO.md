@@ -83,6 +83,7 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [x] `OleanModule.NameEntriesOf` / `NamePairEntriesOf` (tag extensions such as `protectedExt`, `aliasExtension`), used by the Lean indexer
 - [x] Memory: budget (`OleanCheckOptions.MemoryBudget`, shed/compact/throttle governor), allocation cuts (−47% on Init, −45% on Mathlib), no per-module closure sets
 - [x] lean4export port: `LeanExporter` writes the NDJSON export from `.olean` files, byte-identical with Lean's `leanexport`
+- [x] GRH/RH proof subset: `tools/tenet/grh/build-subset.sh` + opt-in `OleanProjectTests` (any built project under a budget)
 - [ ] Decode a module lazily per declaration under a tight budget (today a module's constants are all decoded before its check)
 - [ ] Lean indexer: per-file import closures; signatures for external symbols (Tenet's `ExprPrinter` on the constant's type); scoped notations/instances of dependencies
 
