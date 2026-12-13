@@ -66,7 +66,7 @@ public static class Panics
     public static void Report(string message)
     {
         t_last = message;
-        Console.Error.WriteLine(message);
+        Host.Stderr.WriteLine(message);
     }
 }
 

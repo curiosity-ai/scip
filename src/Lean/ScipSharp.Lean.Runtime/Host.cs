@@ -31,6 +31,21 @@ public static class Host
 
     public static TextReader Stdin { get; set; } = Console.In;
 
+    /// <summary>
+    /// What <c>IO.appPath</c> answers: the Lean executable. The frontend derives its <c>lib/lean</c> from it
+    /// (<c>appDir/../lib/lean</c>), so a host running a toolchain's IR sets it to that toolchain's <c>bin/lean</c>.
+    /// </summary>
+    public static string AppPath { get; set; } = Environment.ProcessPath ?? "lean";
+
+    /// <summary>The Lean version reported by <c>Lean.version.*</c> (the interpreter sets it from the IR it loads).</summary>
+    public static Version LeanVersion { get; set; } = new(4, 0, 0);
+
+    /// <summary>
+    /// <c>IO.getNumHeartbeats</c>: the C runtime counts small allocations; here the interpreter's allocation count, which
+    /// the elaborator's <c>maxHeartbeats</c> limits compare against.
+    /// </summary>
+    public static long Heartbeats { get; set; }
+
     /// <summary>What <c>IO.initializing</c> answers: true while module initializers run.</summary>
     public static bool Initializing { get; set; }
 }

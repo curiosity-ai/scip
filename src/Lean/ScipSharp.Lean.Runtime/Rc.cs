@@ -11,12 +11,19 @@ public static class Rc
         }
     }
 
-    /// <summary>Drops one reference. Reaching zero frees nothing (the GC does); the count just stops mattering.</summary>
+    /// <summary>
+    /// Drops one reference. Reaching zero frees nothing (the GC does) except an external object's resource (a file
+    /// handle is closed then, as <c>lean_dec_ref</c> runs its finalizer); counts never under-approximate, so the object is dead.
+    /// </summary>
     public static void Dec(Value v)
     {
         if (v.Obj is { } o && o.Rc > 0)
         {
             o.Rc--;
+            if (o.Rc == 0 && o is ExternalObject { Payload: IDisposable d })
+            {
+                d.Dispose();
+            }
         }
     }
 

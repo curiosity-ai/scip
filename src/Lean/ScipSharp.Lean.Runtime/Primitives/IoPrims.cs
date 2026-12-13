@@ -8,20 +8,55 @@ namespace ScipSharp.Lean.Runtime.Primitives;
 /// </summary>
 internal static class IoPrims
 {
-    private sealed record HandleData(TextWriter? Writer, TextReader? Reader, bool IsTty);
+    /// <summary>A handle: a std stream (following <see cref="Host"/>'s writers) or a file.</summary>
+    internal sealed class HandleData(string? std, FileStream? file) : IDisposable
+    {
+        public void Dispose() => File?.Dispose();
+
+        public string? Std { get; } = std;
+
+        public FileStream? File { get; set; } = file;
+
+        public bool Locked { get; set; }
+    }
 
     internal static Value Ok(Value v) => Value.Of(new CtorObject(0, [v]));
 
-    /// <summary><c>IO.Error.userError msg</c> (constructor 7 of <c>IO.Error</c> in Lean 4.36: … <c>userError (msg : String)</c>).</summary>
-    internal static Value UserError(string msg) => Value.Of(new CtorObject(1, [Value.Of(new CtorObject(7, [Value.Of(StringObject.From(msg))]))]));
+    internal static Value Error(Value ioError) => Value.Of(new CtorObject(1, [ioError]));
 
-    private static readonly Lazy<Value> s_stdout = new(() => Persistent(new HandleData(Host.Stdout, null, false)));
-    private static readonly Lazy<Value> s_stderr = new(() => Persistent(new HandleData(Host.Stderr, null, false)));
-    private static readonly Lazy<Value> s_stdin = new(() => Persistent(new HandleData(null, Host.Stdin, false)));
+    /// <summary><c>IO.Error.userError msg</c>: constructor 18 of <c>IO.Error</c> in Lean 4.36 (Init/System/IOError.lean).</summary>
+    internal static Value UserError(string msg) => Error(Value.Of(new CtorObject(18, [Value.Of(StringObject.From(msg))])));
+
+    /// <summary>
+    /// An <c>IO.Error</c> for a .NET exception, as <c>lean_decode_io_error</c> maps errno values. Constructors (4.36):
+    /// alreadyExists 0 (filename? osCode details), otherError 1, noFileOrDirectory 11 (filename osCode details),
+    /// invalidArgument 12, permissionDenied 13, inappropriateType 15; <c>osCode : UInt32</c> is a 4-byte scalar field.
+    /// </summary>
+    internal static Value IoError(Exception e, string? path)
+    {
+        static Value Str(string s) => Value.Of(StringObject.From(s));
+        Value OptPath() => path is null ? Value.Box(0) : Value.Of(new CtorObject(1, [Str(path)]));
+        static byte[] Code(uint c) => BitConverter.GetBytes(c);
+        string details = e.Message;
+        CtorObject err = e switch
+        {
+            FileNotFoundException or DirectoryNotFoundException => new CtorObject(11, [Str(path ?? ""), Str(details)], Code(2)),       // ENOENT
+            UnauthorizedAccessException => new CtorObject(13, [OptPath(), Str(details)], Code(13)),                                     // EACCES
+            IOException io when (io.HResult & 0xFFFF) is 80 or 183 || io.Message.Contains("exists", StringComparison.OrdinalIgnoreCase)
+                => new CtorObject(0, [OptPath(), Str(details)], Code(17)),                                                               // EEXIST
+            ArgumentException => new CtorObject(12, [OptPath(), Str(details)], Code(22)),                                                // EINVAL
+            _ => new CtorObject(1, [Str(details)], Code(5)),                                                                             // EIO
+        };
+        return Error(Value.Of(err));
+    }
+
+    private static readonly Lazy<Value> s_stdout = new(() => Persistent(new HandleData("stdout", null)));
+    private static readonly Lazy<Value> s_stderr = new(() => Persistent(new HandleData("stderr", null)));
+    private static readonly Lazy<Value> s_stdin = new(() => Persistent(new HandleData("stdin", null)));
 
     private static Value Persistent(HandleData h) => Value.Of(new ExternalObject(h) { Rc = 0 });
 
-    private static HandleData H(Value v) => (HandleData)v.As<ExternalObject>().Payload;
+    internal static HandleData H(Value v) => (HandleData)v.As<ExternalObject>().Payload;
 
     /// <summary>
     /// The current <c>IO.FS.Stream</c> for a std handle: a structure of closures, made (as the C runtime does with
@@ -53,45 +88,191 @@ internal static class IoPrims
     [LeanExtern("lean_get_set_stderr")] private static Value SetStderr(ReadOnlySpan<Value> a) => SetStream("stderr", s_stderr, a[0]);
     [LeanExtern("lean_get_set_stdin")] private static Value SetStdin(ReadOnlySpan<Value> a) => SetStream("stdin", s_stdin, a[0]);
 
-    /// <summary>Writes go to <see cref="Host.Stdout"/>/<see cref="Host.Stderr"/> as they are when written, so tests can capture them.</summary>
-    private static TextWriter? WriterOf(Value h)
+    /// <summary>Std writers are looked up when written to, so tests can capture them.</summary>
+    private static TextWriter? StdWriter(HandleData h) => h.Std switch
     {
-        if (ReferenceEquals(h.Obj, s_stdout.Value.Obj))
-        {
-            return Host.Stdout;
-        }
-        if (ReferenceEquals(h.Obj, s_stderr.Value.Obj))
-        {
-            return Host.Stderr;
-        }
-        return H(h).Writer;
-    }
+        "stdout" => Host.Stdout,
+        "stderr" => Host.Stderr,
+        _ => null,
+    };
 
     [LeanExtern("lean_io_prim_handle_put_str")]
     private static Value PutStr(ReadOnlySpan<Value> a)
     {
-        TextWriter? w = WriterOf(a[0]);
-        if (w is null)
+        HandleData h = H(a[0]);
+        var s = a[1].As<StringObject>();
+        try
         {
-            return UserError("handle is not writable");
+            if (h.File is { } f)
+            {
+                f.Write(s.Utf8, 0, s.ByteSize);
+            }
+            else if (StdWriter(h) is { } w)
+            {
+                w.Write(s.ToString());
+            }
+            else
+            {
+                return UserError("handle is not writable");
+            }
+            return Ok(Value.Unit);
         }
-        w.Write(a[1].As<StringObject>().ToString());
-        return Ok(Value.Unit);
+        catch (Exception e) when (e is IOException or NotSupportedException or ObjectDisposedException)
+        {
+            return IoError(e, null);
+        }
+    }
+
+    /// <summary><c>IO.FS.Handle.write</c>: bytes; to a std writer they are decoded as UTF-8.</summary>
+    [LeanExtern("lean_io_prim_handle_write")]
+    private static Value Write(ReadOnlySpan<Value> a)
+    {
+        HandleData h = H(a[0]);
+        var b = a[1].As<ByteArrayObject>();
+        try
+        {
+            if (h.File is { } f)
+            {
+                f.Write(b.Data, 0, b.Size);
+            }
+            else if (StdWriter(h) is { } w)
+            {
+                w.Write(Encoding.UTF8.GetString(b.Data, 0, b.Size));
+            }
+            else
+            {
+                return UserError("handle is not writable");
+            }
+            return Ok(Value.Unit);
+        }
+        catch (Exception e) when (e is IOException or NotSupportedException or ObjectDisposedException)
+        {
+            return IoError(e, null);
+        }
     }
 
     [LeanExtern("lean_io_prim_handle_flush")]
     private static Value Flush(ReadOnlySpan<Value> a)
     {
-        WriterOf(a[0])?.Flush();
+        HandleData h = H(a[0]);
+        h.File?.Flush();
+        StdWriter(h)?.Flush();
         return Ok(Value.Unit);
     }
 
+    /// <summary><c>IO.FS.Handle.getLine</c>: the next line including its <c>\n</c>; empty at end of file.</summary>
     [LeanExtern("lean_io_prim_handle_get_line")]
     private static Value GetLine(ReadOnlySpan<Value> a)
     {
-        TextReader? r = ReferenceEquals(a[0].Obj, s_stdin.Value.Obj) ? Host.Stdin : H(a[0]).Reader;
-        string? line = r?.ReadLine();
+        HandleData h = H(a[0]);
+        if (h.File is { } f)
+        {
+            var bytes = new List<byte>();
+            int c;
+            while ((c = f.ReadByte()) >= 0)
+            {
+                bytes.Add((byte)c);
+                if (c == '\n')
+                {
+                    break;
+                }
+            }
+            return Ok(Value.Of(StringObject.From(Encoding.UTF8.GetString(bytes.ToArray()))));
+        }
+        string? line = h.Std == "stdin" ? Host.Stdin.ReadLine() : null;
         return Ok(Value.Of(StringObject.From(line is null ? "" : line + "\n")));
+    }
+
+    /// <summary><c>IO.FS.Handle.read h n</c>: up to <c>n</c> bytes; empty at end of file.</summary>
+    [LeanExtern("lean_io_prim_handle_read")]
+    private static Value Read(ReadOnlySpan<Value> a)
+    {
+        HandleData h = H(a[0]);
+        int n = (int)Math.Min(a[1].Bits, 1 << 30);
+        if (h.File is { } f)
+        {
+            var buf = new byte[n];
+            int got = f.Read(buf, 0, n);
+            return Ok(Value.Of(new ByteArrayObject(buf, got)));
+        }
+        if (h.Std == "stdin")
+        {
+            var chars = new char[n];
+            int got = Host.Stdin.Read(chars, 0, n);
+            byte[] bytes = Encoding.UTF8.GetBytes(chars, 0, got);
+            return Ok(Value.Of(new ByteArrayObject(bytes, bytes.Length)));
+        }
+        return UserError("handle is not readable");
+    }
+
+    /// <summary><c>IO.FS.Handle.mk path mode</c>: modes read 0, write 1, writeNew 2, readWrite 3, append 4.</summary>
+    [LeanExtern("lean_io_prim_handle_mk")]
+    private static Value Mk(ReadOnlySpan<Value> a)
+    {
+        string path = a[0].As<StringObject>().ToString();
+        try
+        {
+            // Writable streams are unbuffered: a handle is closed when its last reference goes, but a program that keeps
+            // one (or a count that over-approximates) must still have its writes visible to a reader of the same file.
+            const FileShare share = FileShare.ReadWrite | FileShare.Delete;
+            FileStream f = a[1].Bits switch
+            {
+                0 => new FileStream(path, FileMode.Open, FileAccess.Read, share),
+                1 => new FileStream(path, FileMode.Create, FileAccess.Write, share, bufferSize: 0),
+                2 => new FileStream(path, FileMode.CreateNew, FileAccess.Write, share, bufferSize: 0),
+                3 => new FileStream(path, FileMode.Open, FileAccess.ReadWrite, share, bufferSize: 0),
+                _ => new FileStream(path, FileMode.Append, FileAccess.Write, share, bufferSize: 0),
+            };
+            return Ok(Value.Of(new ExternalObject(new HandleData(null, f))));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return IoError(e, path);
+        }
+    }
+
+    [LeanExtern("lean_io_prim_handle_rewind")]
+    private static Value Rewind(ReadOnlySpan<Value> a)
+    {
+        if (H(a[0]).File is { } f)
+        {
+            f.Seek(0, SeekOrigin.Begin);
+        }
+        return Ok(Value.Unit);
+    }
+
+    [LeanExtern("lean_io_prim_handle_truncate")]
+    private static Value Truncate(ReadOnlySpan<Value> a)
+    {
+        if (H(a[0]).File is { } f)
+        {
+            f.SetLength(f.Position);
+        }
+        return Ok(Value.Unit);
+    }
+
+    /// <summary>Advisory locks: the interpreter runs one program, so a lock is a flag (<c>tryLock</c> answers whether it was free).</summary>
+    [LeanExtern("lean_io_prim_handle_lock")]
+    private static Value Lock(ReadOnlySpan<Value> a)
+    {
+        H(a[0]).Locked = true;
+        return Ok(Value.Unit);
+    }
+
+    [LeanExtern("lean_io_prim_handle_try_lock")]
+    private static Value TryLock(ReadOnlySpan<Value> a)
+    {
+        HandleData h = H(a[0]);
+        bool free = !h.Locked;
+        h.Locked = true;
+        return Ok(Value.Bool(free));
+    }
+
+    [LeanExtern("lean_io_prim_handle_unlock")]
+    private static Value Unlock(ReadOnlySpan<Value> a)
+    {
+        H(a[0]).Locked = false;
+        return Ok(Value.Unit);
     }
 
     [LeanExtern("lean_io_prim_handle_is_tty")]

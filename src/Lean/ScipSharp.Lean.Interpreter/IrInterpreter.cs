@@ -28,6 +28,10 @@ public sealed class IrInterpreter
         Host.Apply = (f, args) => Apply(f, args);
         Host.Call = (fn, args) => Call(fn, args);
         Host.State = new();
+        if (Version.TryParse(library.LeanVersion.Split('-', '+')[0], out Version? v))
+        {
+            Host.LeanVersion = v;
+        }
     }
 
     private readonly Dictionary<Name, Value> _closedTerms = new();
@@ -86,6 +90,18 @@ public sealed class IrInterpreter
     /// <c>f._boxed</c>: what closures call. Every argument arrives boxed and owned; boxing is the identity here, so the
     /// wrapper only releases the arguments <c>f</c> borrows once it returns.
     /// </summary>
+    /// <summary>
+    /// An <c>@[extern]</c> declaration implemented by a Lean <c>@[export]</c> function. Callers follow the extern
+    /// declaration's borrow annotations and the function its own, so arguments are adapted: one the caller lends but the
+    /// function consumes is incremented first, one the caller gives but the function only borrows is released after.
+    /// </summary>
+    internal sealed class Exported(ExternDecl decl, Function target) : Callable(decl.Name, decl.Params.Length)
+    {
+        public ExternDecl Decl { get; } = decl;
+
+        public Function Target { get; } = target;
+    }
+
     internal sealed class Boxed(Callable inner, Param[] ps) : Callable(inner.Name.Str("_boxed"), inner.Arity)
     {
         public Callable Inner { get; } = inner;
@@ -114,6 +130,7 @@ public sealed class IrInterpreter
             {
                 Function f => f.Decl.Params,
                 Primitive p => p.Decl.Params,
+                Exported x => x.Decl.Params,
                 _ => [],
             };
             return new Boxed(inner, ps);
@@ -127,6 +144,11 @@ public sealed class IrInterpreter
                 if ((sym is not null && _primitives.TryGetValue(sym, out Extern? impl)) || _primitives.TryGetValue(e.Name.ToString(), out impl))
                 {
                     return new Primitive(e, impl);
+                }
+                if (sym is not null && library.ExportTarget(sym) is { } target && library.Find(target) is FDecl impl2
+                    && impl2.Params.Length == e.Params.Length)
+                {
+                    return new Exported(e, new Function(impl2));
                 }
                 throw new MissingFunctionException($"no C# implementation of the primitive {sym ?? "(inline)"} for '{e.Name}' ({string.Join("; ", e.Entries.Select(x => $"{x.Kind} {x.Backend} {x.Text}"))})");
             default:
@@ -150,6 +172,26 @@ public sealed class IrInterpreter
             case Primitive p:
                 Calls++;
                 return p.Call(args);
+            case Exported x:
+                {
+                    Param[] outer = x.Decl.Params, inner = x.Target.Decl.Params;
+                    for (int i = 0; i < args.Length; i++)
+                    {
+                        if (outer[i].Borrow && !inner[i].Borrow)
+                        {
+                            Rc.Inc(args[i]);
+                        }
+                    }
+                    Value r = Invoke(x.Target, args);
+                    for (int i = 0; i < args.Length; i++)
+                    {
+                        if (!outer[i].Borrow && inner[i].Borrow)
+                        {
+                            Rc.Dec(args[i]);
+                        }
+                    }
+                    return r;
+                }
             case Boxed b:
                 {
                     Value r = Invoke(b.Inner, args);

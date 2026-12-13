@@ -31,3 +31,24 @@ dotnet test --project tests/ScipSharp.Tenet.Tests -- --filter-class "*OleanProje
 
 ¹ the test project's Debug build; the Release build checks all of Mathlib in about 880 s under the same budget.
 Building the subset took 95 s after `lake exe cache get`.
+
+### The whole proof
+
+The full build (`lake build` of `Lib`, `New` and `Main`, 794 modules on top of the Mathlib cache) took 7,373 s on the
+4 cores and about 4 GB of memory. Tenet then checked every declaration of the 794 modules (Mathlib trusted, decoded on
+demand), Release build, 4 workers, an 8 GB hard budget:
+
+| Declarations | Failed | Time | Peak GC committed | Peak live | Compactions / sheds / throttles |
+|---|---|---|---|---|---|
+| 51,767 | 2 | 3,270 s (kernel 4,877 s summed) | 6,554 MB | 6,260 MB | 48 / 27 / 0 |
+
+Both failures are Tenet's own per-declaration limit (`TypeChecker.MaxUnfolds`, 100,000,000 definition unfoldings,
+`TENET_MAX_UNFOLDS` to raise it), not rejections: `TorsionCoeff.mulClass_naturality` (887 s before the limit hit) and
+`hasLineFormula_tiltTheory` (721 s), both in `Lib.Cohomology.ProjectiveLine`. Lean's kernel accepts them; Tenet's
+lazy delta reduction unfolds far more on these two than Lean's does. The next slowest took 75 s.
+
+`riemannHypothesis` (`Main.lean`) depends on 207,754 constants and on the axioms `propext`, `Classical.choice` and
+`Quot.sound` only (`OleanChecker.AxiomsOf`, 78 s, 2 GB GC heap). An earlier run that computed the axioms right after the
+check, with the decode caches still full and under the same hard limit, ran out of memory; the check now drops its
+caches when it returns and `AxiomsOf` trims them as it walks.
+

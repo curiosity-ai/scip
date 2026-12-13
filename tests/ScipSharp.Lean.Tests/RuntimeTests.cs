@@ -186,9 +186,98 @@ public class RuntimeTests
     }
 }
 
-/// <summary>Which of core's primitives have a C# implementation (opt in with <c>LEAN_IR_FULL=1</c>: decodes all of core).</summary>
+/// <summary>The file system as Lean's own <c>IO.FS</c> code drives it (paths are <c>System.FilePath</c>, an unboxed string).</summary>
+[NotInParallel(nameof(RuntimeTests))]
+public class FileSystemTests
+{
+    private static readonly Lazy<IrLibrary?> s_lib = new(() => Lib is { } lib ? new IrLibrary(lib, "Init") : null);
+
+    private static T Run<T>(Func<IrInterpreter, T> f)
+    {
+        RequireLib();
+        var i = new IrInterpreter(s_lib.Value!);
+        return OnBigStack(() => f(i));
+    }
+
+    private static Value Ok(Value r) => r.As<CtorObject>() is { Tag: 0 } ok ? ok.Objs[0] : throw new InvalidOperationException("IO error, constructor " + IoErrorTag(r));
+
+    private static int IoErrorTag(Value r) => r.As<CtorObject>().Objs[0] is { Obj: CtorObject e } ? e.Tag : (int)r.As<CtorObject>().Objs[0].Bits;
+
+    [Test]
+    public async Task WriteReadListAndRemove()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "scip-lean-fs-" + Guid.NewGuid().ToString("N"));
+        string sub = Path.Combine(root, "sub"), file = Path.Combine(sub, "a.txt");
+        var r = Run(i =>
+        {
+            Ok(i.Call("IO.FS.createDirAll", Marshal.Str(sub), Value.Unit));
+            Ok(i.Call("IO.FS.writeFile", Marshal.Str(file), Marshal.Str("line1\nline2\n"), Value.Unit));
+            string text = Marshal.ToStr(Ok(i.Call("IO.FS.readFile", Marshal.Str(file), Value.Unit)));
+            var lines = Ok(i.Call("IO.FS.lines", Marshal.Str(file), Value.Unit)).As<ArrayObject>().Items.ToArray().Select(Marshal.ToStr).ToList();
+            var entries = Ok(i.Call("System.FilePath.readDir", Marshal.Str(sub), Value.Unit)).As<ArrayObject>().Items.ToArray()
+                .Select(e => Marshal.ToStr(e.As<CtorObject>().Objs[1])).ToList();
+            var meta = Ok(i.Call("System.FilePath.metadata", Marshal.Str(file), Value.Unit)).As<CtorObject>();
+            ulong size = BitConverter.ToUInt64(meta.Scalars!, 0);
+            byte type = meta.Scalars![16];
+            bool isDir = i.Call("System.FilePath.isDir", Marshal.Str(sub), Value.Unit).AsBool;
+            Ok(i.Call("IO.FS.removeDirAll", Marshal.Str(root), Value.Unit));
+            bool existsAfter = i.Call("System.FilePath.pathExists", Marshal.Str(root), Value.Unit).AsBool;
+            return (text, lines, entries, size, type, isDir, existsAfter);
+        });
+        await Assert.That(r.text).IsEqualTo("line1\nline2\n");
+        await Assert.That(r.lines).IsEquivalentTo(new[] { "line1", "line2" });
+        await Assert.That(r.entries).IsEquivalentTo(new[] { "a.txt" });
+        await Assert.That(r.size).IsEqualTo(12UL);
+        await Assert.That(r.type).IsEqualTo((byte)1); // IO.FS.FileType.file
+        await Assert.That(r.isDir).IsTrue();
+        await Assert.That(r.existsAfter).IsFalse();
+    }
+
+    /// <summary>A missing file is <c>IO.Error.noFileOrDirectory</c> (constructor 11), as <c>lean_decode_io_error</c> maps ENOENT.</summary>
+    [Test]
+    public async Task AMissingFileIsNoFileOrDirectory()
+    {
+        int tag = Run(i => IoErrorTag(i.Call("IO.FS.readFile", Marshal.Str(Path.Combine(Path.GetTempPath(), "no-such-file-" + Guid.NewGuid())), Value.Unit)));
+        await Assert.That(tag).IsEqualTo(11);
+    }
+
+    [Test]
+    public async Task LibmFrExpAndVersion()
+    {
+        var (sin, mant, exp, version) = Run(i =>
+        {
+            double s = i.Call("Float.sin", Value.Float(0.5)).AsFloat;
+            var pair = i.Call("Float.frExp", Value.Float(-12.0)).As<CtorObject>();
+            return (s, pair.Objs[0].AsFloat, (long)IntPrims.Get(pair.Objs[1]), Marshal.ToStr(i.Call("Lean.versionString")));
+        });
+        await Assert.That(sin).IsEqualTo(Math.Sin(0.5));
+        await Assert.That(mant).IsEqualTo(-0.75);
+        await Assert.That(exp).IsEqualTo(4L);
+        await Assert.That(version).IsEqualTo("4.36.0");
+    }
+}
+
+/// <summary>
+/// Which of core's primitives have a C# implementation (opt in with <c>LEAN_IR_FULL=1</c>: decodes all of core). An
+/// extern is covered by a C# primitive or by the Lean <c>@[export]</c> function that implements it. What is left must be
+/// out of scope for good or belong to a later milestone; anything else is a gap.
+/// </summary>
 public class PrimitiveCoverageTests
 {
+    private static readonly string[] s_notPorted =
+    [
+        "lean_uv_", "lean_cadical_", "lean_llvm_", "llvm_", "lean_init_llvm", "lean_emit_llvm", // libuv, the SAT solver, the LLVM backend
+        "lean_dynlib_", "lean_io_allocprof",                                                    // native plugins, the C++ allocation profiler
+    ];
+
+    private static readonly string[] s_laterMilestones =
+    [
+        "lean_compacted_region_", "lean_run_init", "lean_run_mod_init_core", "lean_eval_const", "lean_eval_main", // M3: .olean import, initialization, eval
+        "lean_expr_", "lean_level_", "lean_kernel_", "lean_add_decl", "lean_elab_add_decl", "lean_find_expr", "lean_find_ext_expr",
+        "lean_instantiate_", "lean_replace_expr", "lean_mk_cases_on", "lean_internal_",                           // M4: Expr helpers, kernel bridge, shell
+        "lean_io_process_", "lean_get_current_time", "lean_windows_", "lean_get_windows_",                         // processes, Std.Time: not yet
+    ];
+
     [Test]
     public async Task CoreExternsAreImplemented()
     {
@@ -197,24 +286,34 @@ public class PrimitiveCoverageTests
         {
             Skip.Test("set LEAN_IR_FULL=1 to decode all of core");
         }
-        var missing = OnBigStack(() =>
+        var (total, missing) = OnBigStack(() =>
         {
             using var ir = new IrLibrary(lib);
             var all = PrimitiveRegistry.All;
+            var symbols = new SortedSet<string>(StringComparer.Ordinal);
             var result = new SortedSet<string>(StringComparer.Ordinal);
             foreach (Decl d in ir.DecodeAll())
             {
-                if (d is ExternDecl e && !((e.CSymbol is { } sym && all.ContainsKey(sym)) || all.ContainsKey(e.Name.ToString())))
+                if (d is not ExternDecl e)
                 {
-                    result.Add((e.CSymbol ?? "?") + "\t" + e.Name);
+                    continue;
+                }
+                string sym = e.CSymbol ?? e.Name.ToString();
+                symbols.Add(sym);
+                bool covered = all.ContainsKey(sym) || all.ContainsKey(e.Name.ToString()) || (ir.ExportTarget(sym) is { } t && ir.Contains(t));
+                if (!covered)
+                {
+                    result.Add(sym);
                 }
             }
-            return result;
+            return (symbols.Count, result);
         });
         if (Environment.GetEnvironmentVariable("LEAN_PRIM_REPORT") is { Length: > 0 } report)
         {
             await File.WriteAllLinesAsync(report, missing);
         }
-        await Assert.That(missing.Count).IsGreaterThanOrEqualTo(0);
+        List<string> gaps = missing.Where(m => !s_notPorted.Concat(s_laterMilestones).Any(p => m.StartsWith(p, StringComparison.Ordinal))).ToList();
+        await Assert.That(gaps).IsEmpty();
+        await Assert.That(total).IsGreaterThan(900);
     }
 }

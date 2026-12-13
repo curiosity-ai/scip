@@ -84,12 +84,15 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [x] Memory: budget (`OleanCheckOptions.MemoryBudget`, shed/compact/throttle governor), allocation cuts (−47% on Init, −45% on Mathlib), no per-module closure sets
 - [x] lean4export port: `LeanExporter` writes the NDJSON export from `.olean` files, byte-identical with Lean's `leanexport`
 - [x] GRH/RH proof subset: `tools/tenet/grh/build-subset.sh` + opt-in `OleanProjectTests` (any built project under a budget)
+- [x] Whole GRH proof checked (794 modules, 51,767 declarations, 8 GB budget, 3,270 s): 2 hit `MaxUnfolds`, `riemannHypothesis` uses only propext/choice/Quot.sound (tools/tenet/grh/README.md)
+- [ ] Tenet: `TorsionCoeff.mulClass_naturality` and `hasLineFormula_tiltTheory` (GRH, `Lib.Cohomology.ProjectiveLine`) exceed 100M unfoldings where Lean's kernel is fast: compare lazy delta reduction heuristics with Lean's `lazy_delta_reduction_step`
 - [ ] Decode a module lazily per declaration under a tight budget (today a module's constants are all decoded before its check)
 - [ ] Lean indexer: per-file import closures; signatures for external symbols (Tenet's `ExprPrinter` on the constant's type); scoped notations/instances of dependencies
 
 ## 4c. Lean frontend in C# (`src/Lean`, plan: `docs/LEAN-ELABORATOR-PLAN.md`)
 - [x] M1: decode `.ir` files (all of 4.36 core: 419,741 bodies / 1,029 externs) and interpret pure `Init` functions (~70 primitives)
-- [ ] M2: runtime breadth (Int, UInt*/Float, ByteArray, Thunk, refs, IO, processes) + single-threaded task manager
+- [x] M2: runtime breadth (Int, UInt*/Float/libm, ByteArray/FloatArray, Thunk, refs, IO files/dirs, mutexes) + single-threaded task manager; `@[export]`-implemented externs resolved from `.olean`s; 701 of core's 980 extern symbols run (`PrimitiveCoverageTests`)
+- [ ] M2 leftovers: `IO.Process.spawn` and child processes, `Std.Time` (`lean_get_current_time`), heartbeats counted by the interpreter's allocations (only settable now), file locks are per-process flags, hard links are copies; differential tests against `lean --run`
 - [ ] M3: module initialization (`[builtin_init]`, `[init]`), `.olean` import into runtime objects, run `Lean.Parser` on a file
 - [ ] M4: elaborate `def x := 1` with the Tenet kernel bridge (`lean_add_decl`), then Init-only files
 - [ ] M5: performance tier (IR → CIL for hot functions); M6: Mathlib (lazy `.olean` views, writing `.olean`); M7: real threads

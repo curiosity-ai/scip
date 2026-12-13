@@ -11,11 +11,14 @@ namespace ScipSharp.Lean.Interpreter.IR;
 public sealed class IrLibrary : IDisposable
 {
     private static readonly Name DeclMapExt = Name.Of("Lean", "IR", "declMapExt");
+    private static readonly Name ExportAttr = Name.Of("Lean", "exportAttr");
 
     private readonly List<IrDecoder> _modules = [];
     private readonly Dictionary<Name, (IrDecoder Module, ulong Addr)> _index = new();
     private readonly Dictionary<Name, Decl> _decoded = new();
     private readonly object _lock = new();
+    private readonly List<string> _irPaths = [];
+    private Dictionary<string, Name>? _exports;
 
     /// <summary>Index the <c>.ir</c> files under <paramref name="libRoot"/> (a toolchain's or package's <c>lib/lean</c>), optionally only below <paramref name="subdirs"/>.</summary>
     public IrLibrary(string libRoot, params string[] subdirs)
@@ -50,6 +53,7 @@ public sealed class IrLibrary : IDisposable
         var region = new CompactedRegion(File.Exists(sig) ? [sig, irPath] : [irPath]);
         var decoder = new IrDecoder(region);
         _modules.Add(decoder);
+        _irPaths.Add(irPath);
         ulong root = region.Root;
         ulong entries = region.Field(root, 4);
         for (long i = 0; i < region.ArraySize(entries); i++)
@@ -69,6 +73,65 @@ public sealed class IrLibrary : IDisposable
     }
 
     public bool Contains(Name n) => _index.ContainsKey(n);
+
+    /// <summary>
+    /// The declaration that a Lean <c>@[export sym]</c> attribute names for the C symbol <paramref name="symbol"/>, or null.
+    /// Some <c>@[extern]</c> declarations are implemented in Lean this way, in a later module (<c>lean_whnf</c> is
+    /// <c>Lean.Meta.whnfImp</c>). The attribute is not in the <c>.ir</c> files but in each module's <c>.olean</c> parts
+    /// (<c>Lean.exportAttr</c> entries, pairs of declaration and C name); they are read once, on first use, which for all
+    /// of core is about half a second.
+    /// </summary>
+    public Name? ExportTarget(string symbol)
+    {
+        lock (_lock)
+        {
+            _exports ??= ReadExports();
+            return _exports.GetValueOrDefault(symbol);
+        }
+    }
+
+    private Dictionary<string, Name> ReadExports()
+    {
+        var map = new Dictionary<string, Name>(StringComparer.Ordinal);
+        foreach (string ir in _irPaths)
+        {
+            string olean = Path.ChangeExtension(ir, ".olean");
+            if (!File.Exists(olean))
+            {
+                continue;
+            }
+            // Each part has its own root module data; a later part can point into the earlier ones.
+            var parts = new List<string> { olean };
+            foreach (string suffix in (string[])[".server", ".private"])
+            {
+                if (File.Exists(olean + suffix))
+                {
+                    parts.Add(olean + suffix);
+                }
+            }
+            for (int n = 1; n <= parts.Count; n++)
+            {
+                using var region = new CompactedRegion(parts.Take(n));
+                var decoder = new IrDecoder(region);
+                ulong entries = region.Field(region.Root, 4);
+                for (long i = 0; i < region.ArraySize(entries); i++)
+                {
+                    ulong pair = region.ArrayElement(entries, i);
+                    if (!decoder.DecodeName(region.Field(pair, 0)).Equals(ExportAttr))
+                    {
+                        continue;
+                    }
+                    ulong exports = region.Field(pair, 1);
+                    for (long k = 0; k < region.ArraySize(exports); k++)
+                    {
+                        ulong e = region.ArrayElement(exports, k);
+                        map.TryAdd(decoder.DecodeName(region.Field(e, 1)).ToString(), decoder.DecodeName(region.Field(e, 0)));
+                    }
+                }
+            }
+        }
+        return map;
+    }
 
     /// <summary>The declaration named <paramref name="n"/>, decoded on first use; null when no module has it.</summary>
     public Decl? Find(Name n)

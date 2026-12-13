@@ -272,6 +272,44 @@ public sealed class OleanChecker : IDisposable
         return _modules[m].FindConstant(n);
     }
 
+    /// <summary>
+    /// The axioms <paramref name="start"/> depends on (<see cref="Replay.AxiomsOf"/> over <see cref="Resolve"/>). The
+    /// walk can reach hundreds of thousands of constants (a theorem stated over Mathlib reaches most of it); each module's
+    /// decoded-object cache is dropped every <paramref name="trimEvery"/> constants, so memory stays bounded by what
+    /// one stretch of the walk decodes rather than growing with everything it has seen.
+    /// </summary>
+    public (SortedSet<Name> Axioms, long Visited) AxiomsOf(Name start, int trimEvery = 20_000)
+    {
+        long resolved = 0;
+        try
+        {
+            return Replay.AxiomsOf(n =>
+            {
+                if (++resolved % trimEvery == 0)
+                {
+                    TrimModuleCaches();
+                }
+                return Resolve(n);
+            }, start);
+        }
+        finally
+        {
+            TrimModuleCaches();
+        }
+    }
+
+    /// <summary>Drop every module's decoded names, levels and expressions; they are decoded again when needed.</summary>
+    public void TrimModuleCaches()
+    {
+        foreach (OleanModule m in _modules.Values)
+        {
+            if (m.CachedObjectCount > 0)
+            {
+                m.TrimCaches();
+            }
+        }
+    }
+
     /// <summary>Which of several declaring modules the module under check can see, nearest first.</summary>
     private Name? PickInScope(Name n, List<Name> all)
     {
@@ -512,6 +550,9 @@ public sealed class OleanChecker : IDisposable
             result.MinConcurrency = governor.MinAllowed;
             result.OverBudget = governor.OverBudgetSamples;
         }
+        // The decoded objects are recomputable; keeping them would hand the caller every expression the check decoded
+        // (gigabytes for a Mathlib-sized closure), outside any budget.
+        TrimModuleCaches();
         result.Elapsed = total.Elapsed;
         result.KernelTime = TimeSpan.FromSeconds((double)kernelTicks / Stopwatch.Frequency);
         result.DecodeTime = TimeSpan.FromSeconds((double)decodeTicks / Stopwatch.Frequency);
@@ -606,13 +647,7 @@ public sealed class OleanChecker : IDisposable
     private void Shed(Environment env)
     {
         env.EvictResolved();
-        foreach (OleanModule m in _modules.Values)
-        {
-            if (m.CachedObjectCount > 0)
-            {
-                m.TrimCaches();
-            }
-        }
+        TrimModuleCaches();
     }
 
     /// <summary>Sets the GC's hard heap limit for the duration of a check and restores the previous setting.</summary>
