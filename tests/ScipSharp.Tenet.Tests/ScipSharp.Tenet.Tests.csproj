@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tenet's own suite, kept on xUnit (v3, which runs natively on Microsoft.Testing.Platform) so that it stays close
+       to upstream and fixes can be exchanged in both directions. -->
+  <PropertyGroup>
+    <RootNamespace>ScipSharp.Tenet.Tests</RootNamespace>
+    <AnalysisLevel>10.0-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="..\..\src\Tenet\ScipSharp.Tenet\ScipSharp.Tenet.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="fixtures\**" CopyToOutputDirectory="PreserveNewest" LinkBase="fixtures" />
+  </ItemGroup>
+</Project>

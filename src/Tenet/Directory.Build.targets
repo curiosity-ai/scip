@@ -1,0 +1,7 @@
+<Project>
+  <!-- Tenet packages ship Tenet's README (not the repository one) and both license texts. -->
+  <ItemGroup Condition="'$(IsPackable)' != 'false'">
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)LICENSE-MIT;$(MSBuildThisFileDirectory)LICENSE-APACHE" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+</Project>

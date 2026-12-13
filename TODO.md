@@ -77,6 +77,11 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [ ] Shared indexing helpers in `ScipSharp.Indexing` (document builder, package metadata) — extract duplication across the indexers
 - [x] Decision: pure native C# for all indexers (no runtime compilers/toolchains; see CLAUDE.md)
 
+## 4b. Tenet (`src/Tenet`, vendored from `curiosity-ai/tenet@b35e92a`)
+- [x] Import Kernel/Olean/Export as one `ScipSharp.Tenet` package, CLI as `ScipSharp.Tenet.Cli` (tool `tenet`), tests (xUnit v3 on MTP, 265 passing), fixtures, docs and tools (`tools/tenet`); see `src/Tenet/UPSTREAM.md`
+- [ ] Run the negative corpus through the CLI (upstream CI step) and the differential tester somewhere (the Azure pipeline runs no tests)
+- [ ] Decide whether to reach Tenet from the `scip` CLI as well (e.g. `scip tenet check`)
+
 ## 5. Quality
 - [x] Large-project fix pass (Ruby, TypeScript, Dart, PHP, Java, .NET) — see docs/VALIDATION.md
 - [ ] Python: invalid local symbols on home-assistant/core (364 lint errors) — in progress

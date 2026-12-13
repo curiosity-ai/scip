@@ -15,8 +15,10 @@ namespaces, primary constructors, collection expressions, `Span`-based parsing w
 | `src/ScipSharp` | Core library: protobuf types (generated), `SymbolParser`, `SymbolFormatter`, `IndexWriter`. Port of `bindings/go/scip`. |
 | `src/ScipSharp.Indexing` | `IIndexer` abstraction + shared helpers used by every language indexer. |
 | `src/Indexers/ScipSharp.Indexer.*` | One project per language indexer (Java, TypeScript, Go, Rust, Clang, Ruby, Python, DotNet, Dart, Php, Abap; native, no upstream: Cobol, Vb6, Pli, Fortran, Delphi, Pascal, Sql, Cap, Ui5; on FSharp.Compiler.Service: FSharp). |
+| `src/Tenet` | **Tenet** (vendored from `curiosity-ai/tenet`, ours to change): `ScipSharp.Tenet` (Lean 4 kernel, `.olean` reader, export reader) and `ScipSharp.Tenet.Cli` (tool `tenet`). Keeps its own license (MIT OR Apache-2.0), `.editorconfig` and pinned `AnalysisLevel`; record departures from upstream in `src/Tenet/UPSTREAM.md`. |
 | `src/ScipSharp.Cli` | The `scip` dotnet tool (port of `cmd/scip`) + `scip index <lang>` entry points. |
-| `tests/ScipSharp.Tests` | TUnit tests (Microsoft.Testing.Platform). |
+| `tests/ScipSharp.Tests` | TUnit tests (Microsoft.Testing.Platform). `tests/ScipSharp.Tenet.Tests` stays on xUnit v3 (also MTP) to remain close to upstream Tenet. |
+| `tools/tenet` | Tenet's differential tester, benchmarks and Lean helper projects. |
 | `tools/sync-proto.sh` | Regenerates `src/ScipSharp/Protos/scip.proto` from `.reference/scip/scip.proto`. |
 | `.azure-devops/` | Build/test/pack/publish pipeline (NuGet packages + the `scip` tool). |
 | `.reference/` | **Read-only** upstream sources (Go SCIP + the per-language indexers). See below. |

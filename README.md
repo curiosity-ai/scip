@@ -16,6 +16,7 @@ src/ScipSharp              core library (protobuf types, symbols, index writer)
 src/ScipSharp.Indexing     indexer abstractions
 src/Indexers/*        one project per language indexer
 src/ScipSharp.Cli          the `scip` dotnet tool
+src/Tenet                  Tenet, an independent Lean 4 kernel and .olean reader (vendored; see src/Tenet/UPSTREAM.md)
 tests/ScipSharp.Tests      TUnit tests
 .reference/           upstream Go SCIP and the language indexers being ported (read-only)
 ```
@@ -25,7 +26,7 @@ tests/ScipSharp.Tests      TUnit tests
 ```bash
 dotnet tool install -g ScipSharp.Cli  # the `scip` command
 scip index python --project-root .   # also: dotnet, java, typescript, go, rust, clang, ruby, dart, php, abap,
-                                     #       cobol, vb6, pli, fortran, delphi, pascal, sql, cap, ui5, fsharp
+                                     #       cobol, vb6, pli, fortran, delphi, pascal, sql, cap, ui5, fsharp, lean
 scip print index.scip
 ```
 
