@@ -12,6 +12,9 @@ public static class Host
     internal static Value ApplyClosure(Value closure, params Value[] args) =>
         (Apply ?? throw new InvalidOperationException("no interpreter is installed to apply closures (Host.Apply)"))(closure, args);
 
+    /// <summary>The Lean call stack of the current thread, for diagnostics (empty unless the interpreter tracks frames).</summary>
+    public static Func<string> DescribeStack { get; set; } = () => "";
+
     /// <summary>Call a Lean function by declaration name with owned arguments (e.g. <c>IO.FS.Stream.ofHandle</c>).</summary>
     public static Func<string, Value[], Value>? Call { get; set; }
 
@@ -59,21 +62,59 @@ public sealed class ExternalObject(object payload) : LeanObject
 }
 
 /// <summary>
+/// An <c>IO.Promise</c>. Lean resolves a promise that is freed unresolved: its <c>result?</c> becomes <c>none</c> (and
+/// <c>resultD</c> its default). Here a promise is "freed" when the .NET GC finds it unreachable: the finalizer hands it
+/// to the scheduler, which drops it on the running thread when it next finds every thread blocked.
+/// </summary>
+public sealed class PromiseObject : TaskObject
+{
+    internal static readonly System.Collections.Concurrent.ConcurrentQueue<PromiseObject> Unreachable = new();
+
+    public PromiseObject() => IsPromise = true;
+
+    ~PromiseObject()
+    {
+        if (Result is null && !Dropped)
+        {
+            Unreachable.Enqueue(this);
+        }
+    }
+}
+
+/// <summary>
 /// <c>Task α</c> and <c>IO.Promise α</c>. Tasks are run by a deterministic, single-threaded scheduler: a spawned task runs
 /// at once on the spawning thread; a task waiting on an unresolved promise records its continuation, which runs when the
 /// promise is resolved. Waiting for a promise nothing will resolve is reported, not hung.
 /// </summary>
-public sealed class TaskObject : LeanObject
+public class TaskObject : LeanObject
 {
     public Value? Result;
     internal List<Action<Value>>? Continuations;
     public bool Canceled;
+
+    /// <summary>Queued work that computes this task's value (see <see cref="Primitives.TaskScheduler"/>).</summary>
+    internal Action? Job;
+
+    /// <summary>How the task was made (diagnostics).</summary>
+    internal string Kind = "task";
+
+    /// <summary>The job is running (a wait inside it on itself would be a cycle).</summary>
+    public bool Running;
+
+    /// <summary>The job threw (a runtime error, not a Lean exception): waiting for the task rethrows it.</summary>
+    public Exception? Fault;
 
     /// <summary>A promise (<c>IO.Promise.new</c>): resolved by <c>IO.Promise.resolve</c>, or dropped (see <see cref="Drop"/>).</summary>
     public bool IsPromise;
 
     /// <summary>The tasks this one waits for (what it was mapped or bound from), to find the promises a wait depends on.</summary>
     internal List<TaskObject>? Upstream;
+
+    /// <summary>
+    /// The promise this task (<c>result?</c>) reports on, held weakly: as in Lean, where a promise's result task does not
+    /// keep the promise alive, so a promise nothing else references can be found to be dropped (<see cref="PromiseObject"/>).
+    /// </summary>
+    internal WeakReference<TaskObject>? Promise;
 
     private List<Action>? _onDrop;
 
@@ -97,8 +138,8 @@ public sealed class TaskObject : LeanObject
         }
     }
 
-    /// <summary>Drop every unresolved promise this task (transitively) waits for.</summary>
-    internal void DropBlockingPromises()
+    /// <summary>Drop every unresolved promise this task (transitively) waits for; whether there was any.</summary>
+    internal bool DropBlockingPromises()
     {
         var seen = new HashSet<TaskObject>(ReferenceEqualityComparer.Instance);
         var todo = new Stack<TaskObject>();
@@ -111,7 +152,7 @@ public sealed class TaskObject : LeanObject
             {
                 continue;
             }
-            if (t.IsPromise)
+            if (t.IsPromise && !t.Dropped)
             {
                 promises.Add(t);
             }
@@ -119,12 +160,21 @@ public sealed class TaskObject : LeanObject
             {
                 todo.Push(u);
             }
+            if (t.Promise is not null && t.Promise.TryGetTarget(out TaskObject? pr))
+            {
+                todo.Push(pr);
+            }
         }
         foreach (TaskObject p in promises)
         {
             p.Drop();
+            p.Dropped = true;
         }
+        return promises.Count > 0;
     }
+
+    /// <summary>The promise was found to be dropped (it will not be dropped twice).</summary>
+    internal bool Dropped;
 
     public override int ObjTag => 252; // LeanTask
 

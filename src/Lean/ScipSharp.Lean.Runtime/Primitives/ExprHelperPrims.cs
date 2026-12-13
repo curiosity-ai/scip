@@ -439,6 +439,10 @@ internal static class ExprHelperPrims
                     (a, b) = (c.Objs[2], d.Objs[2]);
                     continue;
                 case ExprPrims.LetE:
+                    if (c.Scalars![8] != d.Scalars![8])
+                    {
+                        return c.Scalars[8] < d.Scalars[8]; // nonDep first
+                    }
                     if (!Eq(c.Objs[1], d.Objs[1]))
                     {
                         (a, b) = (c.Objs[1], d.Objs[1]);

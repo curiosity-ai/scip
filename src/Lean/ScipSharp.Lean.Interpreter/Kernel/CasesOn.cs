@@ -59,22 +59,38 @@ internal static class CasesOn
         {
             recArgs.Add(i == main ? motives[i] : ConstantFamily(lctx, lctx.Get(motives[i]).Type, T.Expr.Const(PUnit, [elimUniv])));
         }
+        // the motives as the recursor receives them, substituted into the minor premises' types
+        T.Expr[] motiveArgs = recArgs.Skip(nParams).Take(nMotives).ToArray();
         for (int j = 0; j < nMinors; j++)
         {
             T.Expr minor = fvars[nParams + nMotives + j];
             T.LocalDecl md = lctx.Get(minor);
+            // which arguments are induction hypotheses, from the original type (their conclusions are headed by a motive)
+            var isIh = new List<bool>();
+            for (T.Expr ot = md.Type; ot is T.PiExpr op; ot = op.Body)
+            {
+                isIh.Add(IsInductionHypothesis(op.Domain, motives));
+            }
             var bs = new List<T.Expr>();
-            T.Expr mt = md.Type;
+            T.Expr mt = T.ExprOps.InstantiateRev(T.ExprOps.Abstract(md.Type, motives), motiveArgs);
+            bool isMain;
+            {
+                T.Expr head = md.Type;
+                while (head is T.PiExpr hp)
+                {
+                    head = hp.Body;
+                }
+                isMain = head.GetAppFn() is T.FVarExpr hf && hf.Id.Equals(((T.FVarExpr)motives[main]).Id);
+            }
             while (mt is T.PiExpr mp)
             {
                 T.Expr fv = lctx.MkLocalDecl(mp.BinderName, mp.Domain, mp.Info);
                 bs.Add(fv);
                 mt = T.ExprOps.Instantiate1(mp.Body, fv);
             }
-            bool isMain = mt.GetAppFn() is T.FVarExpr head && head.Id.Equals(((T.FVarExpr)motives[main]).Id);
             if (isMain)
             {
-                var fields = bs.Where(b => !IsInductionHypothesis(lctx, lctx.Get(b).Type, motives)).ToList();
+                var fields = bs.Where((_, i) => !isIh[i]).ToList();
                 T.Expr newMinor = lctx.MkLocalDecl(md.UserName, lctx.MkPi(fields, mt), md.Info);
                 casesParams.Add(newMinor);
                 recArgs.Add(lctx.MkLambda(bs, T.Expr.MkApp(newMinor, fields)));
@@ -107,7 +123,7 @@ internal static class CasesOn
     }
 
     /// <summary>A minor premise argument is an induction hypothesis when its type's conclusion is headed by a motive.</summary>
-    private static bool IsInductionHypothesis(T.LocalContext lctx, T.Expr type, T.Expr[] motives)
+    private static bool IsInductionHypothesis(T.Expr type, T.Expr[] motives)
     {
         while (type is T.PiExpr p)
         {

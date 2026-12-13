@@ -46,6 +46,7 @@ public sealed class IrInterpreter
         Host.Call = (fn, args) => Call(fn, args);
         Host.State = _state;
         Host.LeanVersion = _version;
+        Host.DescribeStack = () => string.Join(" < ", CurrentFrames.Reverse().Take(12));
     }
 
     private readonly Dictionary<Name, Value> _closedTerms = new();
@@ -210,6 +211,27 @@ public sealed class IrInterpreter
         return Invoke(c, args);
     }
 
+    /// <summary>A declaration replaced by C# code (<see cref="Override"/>).</summary>
+    internal sealed class HostFunction(Name name, int arity, Func<Value[], Value> impl) : Callable(name, arity)
+    {
+        public Func<Value[], Value> Impl { get; } = impl;
+    }
+
+    private readonly Dictionary<Name, HostFunction> _overrides = new();
+
+    /// <summary>
+    /// Replace the Lean function <paramref name="name"/> by <paramref name="impl"/> (same arguments, owned, and result);
+    /// <paramref name="original"/> receives a way to call the Lean definition. For caching and other host-level hooks.
+    /// </summary>
+    public void Override(Name name, Func<Func<Value[], Value>, Func<Value[], Value>> wrap)
+    {
+        Callable orig = Build(name);
+        Func<Value[], Value> callOriginal = args => Invoke(orig, args);
+        var h = new HostFunction(name, orig.Arity, wrap(callOriginal));
+        _overrides[name] = h;
+        _callables[name] = h;
+    }
+
     /// <summary>A declaration whose value an initializer set (<c>builtin_initialize x : T ← act</c>, <c>lean_run_init</c>).</summary>
     internal sealed class Constant(Name name, Value value) : Callable(name, 0)
     {
@@ -334,6 +356,9 @@ public sealed class IrInterpreter
                 return p.Call(args);
             case Constant k:
                 return k.Value;
+            case HostFunction h:
+                Calls++;
+                return h.Impl(args);
             case Exported x:
                 {
                     Param[] outer = x.Decl.Params, inner = x.Target.Decl.Params;
@@ -431,8 +456,26 @@ public sealed class IrInterpreter
 
     // ------------------------------------------------------------------ execution
 
+    private static readonly bool s_traceFrames = System.Environment.GetEnvironmentVariable("SCIP_DEBUG_FRAMES") is not null;
+    [ThreadStatic] private static List<Name>? t_frames;
+
+    /// <summary>The Lean functions running on this thread, innermost last (only with <c>SCIP_DEBUG_FRAMES</c> set).</summary>
+    public static IReadOnlyList<Name> CurrentFrames => t_frames ?? [];
+
     private Value Run(FDecl decl, Value[] args)
     {
+        if (s_traceFrames)
+        {
+            (t_frames ??= []).Add(decl.Name);
+            try
+            {
+                return RunFrame(decl, args);
+            }
+            finally
+            {
+                t_frames.RemoveAt(t_frames.Count - 1);
+            }
+        }
         try
         {
             return RunFrame(decl, args);
@@ -583,10 +626,14 @@ public sealed class IrInterpreter
     {
         if (f.Target is Callable c)
         {
+            if (_overrides.Count > 0 && _overrides.TryGetValue(c.Name, out HostFunction? h))
+            {
+                return h;
+            }
             return c is Function fn && fn.Decl.Params.Length == 0 && _callables.GetValueOrDefault(fn.Name) is Constant k ? k : c;
         }
         c = Resolve(f.Fn);
-        if (c is not Constant)
+        if (c is not Constant and not HostFunction)
         {
             f.Target = c;
         }

@@ -23,6 +23,40 @@ public sealed class LeanSession : IDisposable
         Initialization = init;
     }
 
+    /// <summary>Environments already imported, by import list: importing is deterministic and environments are immutable.</summary>
+    private readonly Dictionary<string, Value> _imports = new(StringComparer.Ordinal);
+
+    /// <summary>Whether <c>importModules</c> results are reused within the session (default on).</summary>
+    public bool CacheImports { get; set; } = true;
+
+    /// <summary>
+    /// Wrap <c>Lean.importModules</c> so the same imports are imported once per session, however they are reached
+    /// (<c>runFrontend</c>, <c>processHeaderCore</c>, <see cref="ImportModules"/>): importing <c>Init</c> costs half a minute
+    /// and gigabytes. Only plain imports are cached (no plugins, no import artifacts) and only successful ones.
+    /// </summary>
+    private void InstallImportCache()
+    {
+        Interpreter.Override(Name.Of("Lean", "importModules"), original => args =>
+        {
+            // [imports, opts, trustLevel, plugins, leakEnv, loadExts, level, arts, world]
+            bool plain = args[3].As<ArrayObject>().Size == 0 && args[7].Obj is null;
+            string key = string.Join(" ", args[0].As<ArrayObject>().Items.ToArray()
+                    .Select(i => Marshal.ToName(i.As<CtorObject>().Objs[0]) + "/" + string.Join("", (i.As<CtorObject>().Scalars ?? []).Take(3)))) // importAll, isExported, isMeta
+                + $" exts={args[5].Bits} level={args[6].Bits} trust={args[2].Bits}";
+            if (CacheImports && plain && _imports.TryGetValue(key, out Value env))
+            {
+                return Value.Of(new CtorObject(0, [env]));
+            }
+            Value r = original(args);
+            if (CacheImports && plain && r.Obj is CtorObject { Tag: 0 } ok)
+            {
+                Rc.MarkPersistent(ok.Objs[0]);
+                _imports[key] = ok.Objs[0];
+            }
+            return r;
+        });
+    }
+
     /// <summary>The toolchain directory (the one with <c>bin</c> and <c>lib/lean</c>).</summary>
     public string Sysroot { get; }
 
@@ -51,8 +85,8 @@ public sealed class LeanSession : IDisposable
                 throw new LeanException($"{init.Failures.Count} initializers failed, first: {init.Failures[0]}");
             }
             var session = new LeanSession(sysroot, library, interpreter, init);
+            session.InstallImportCache();
             session.Io(interpreter.Call("Lean.initSearchPath", Marshal.Str(sysroot), Value.Box(0), Value.Unit));
-            interpreter.Call("Lean.enableInitializersExecution", Value.Unit);
             return session;
         }
         catch
@@ -82,6 +116,7 @@ public sealed class LeanSession : IDisposable
     public Value ImportModules(params string[] modules)
     {
         Interpreter.Activate();
+        EnableInitializers();
         var imports = modules.Select(m => Value.Of(new CtorObject(0, [Marshal.Name(m)], [0, 1, 0, 0, 0, 0, 0, 0]))).ToArray(); // importAll false, isExported true, isMeta false
         return Io(Interpreter.Call("Lean.importModules",
             Value.Of(new ArrayObject(imports, imports.Length)),
@@ -174,25 +209,123 @@ public sealed class LeanSession : IDisposable
         Rc.Inc(env);
         var some = Value.Of(new CtorObject(1, [Marshal.Str(fileName)]));
         var r = Io(Interpreter.Call("Lean.Elab.process", Marshal.Str(source), env, ElabOptions(), some, Value.Unit)).As<CtorObject>();
-        Value newEnv = r.Objs[0];
-        Rc.Inc(r.Objs[1]);
+        Runtime.Primitives.TaskScheduler.Drain();
+        return (r.Objs[0], Messages(r.Objs[1]));
+    }
+
+    /// <summary>
+    /// <c>enableInitializersExecution</c>, needed before every import: <c>withImporting</c> turns it off again afterwards
+    /// (a <c>lean</c> process imports once; a session imports for every file).
+    /// </summary>
+    private void EnableInitializers() => Interpreter.Call("Lean.enableInitializersExecution", Value.Unit);
+
+    /// <summary>
+    /// Run a file through <c>Lean.Elab.runFrontend</c>, as <c>lean file.lean</c> does (command-line snapshots, asynchronous
+    /// elaboration, the shell's trust level and main module name), and return what it prints: the messages, in the order
+    /// and format <c>lean</c> prints them. The working directory is taken as the file's directory, as for <c>lean</c>.
+    /// </summary>
+    public (string Output, Value? Env) RunFrontend(string source, string fileName)
+    {
+        Interpreter.Activate();
+        EnableInitializers();
+        Value fname = Marshal.Str(fileName);
+        Value mainModule;
+        Rc.Inc(fname);
+        Value modName = Interpreter.Call("Lean.moduleNameOfFileName", fname, Value.Box(0), Value.Unit);
+        mainModule = modName.Obj is CtorObject { Tag: 0 } ok ? ok.Objs[0] : Marshal.Name("_stdin");
+        var output = new StringWriter();
+        TextWriter saved = Host.Stdout;
+        Host.Stdout = output;
+        Value result;
+        try
+        {
+            Rc.Inc(fname);
+            Value opts = Interpreter.Call("Lean.Options.setBool", Interpreter.Call("Lean.Options.empty"), Marshal.Name("Elab.async"), Value.Bool(Async));
+            result = Interpreter.Call("Lean.Elab.runFrontend", Marshal.Str(source), opts, fname, mainModule,
+                Value.Box(1025),                               // trust level: the shell's default (LEAN_BELIEVER_TRUST_LEVEL + 1)
+                Value.Box(0), Value.Box(0),                    // no .olean / .ilean output
+                Value.Bool(false),                             // json output
+                Value.Of(new ArrayObject(0)), Value.Of(new ArrayObject(0)), // errorOnKinds, plugins
+                Value.Bool(false),                             // printStats
+                Value.Box(0), Value.Box(0), Value.Box(0), Value.Box(0), // setup?, incremental snapshot files
+                Value.Unit);
+            Runtime.Primitives.TaskScheduler.Drain();
+        }
+        finally
+        {
+            Host.Stdout = saved;
+        }
+        Value? env = result.Obj is CtorObject { Tag: 0 } r && r.Objs[0].Obj is CtorObject { Tag: 1 } some ? some.Objs[0] : null;
+        if (result.Obj is CtorObject { Tag: 1 })
+        {
+            Io(result); // throws with the error
+        }
+        return (output.ToString(), env);
+    }
+
+    /// <summary>Each message of a <c>MessageLog</c> as <c>Message.toString</c> prints it.</summary>
+    public List<string> Messages(Value log)
+    {
+        Rc.Inc(log);
         var messages = new List<string>();
-        foreach (Value m in Marshal.FromList(Interpreter.Call("Lean.MessageLog.toList", r.Objs[1])))
+        foreach (Value m in Marshal.FromList(Interpreter.Call("Lean.MessageLog.toList", log)))
         {
             Rc.Inc(m);
             messages.Add(Marshal.ToStr(Interpreter.Call("Lean.Message.toString", m, Value.Bool(false), Value.Unit))); // a BaseIO: the string itself
         }
-        return (newEnv, messages);
+        return messages;
     }
 
     /// <summary>
-    /// The options elaboration runs with: <c>Elab.async false</c>, since tasks run on a deterministic single-threaded
-    /// scheduler, where waiting for a promise that later sequential code resolves would never return.
+    /// Elaborate a whole file as <c>lean</c> does: its header (<c>import</c>s; <c>Init</c> unless <c>prelude</c>) is parsed and
+    /// imported with <c>processHeaderCore</c>, then every command is elaborated with <c>IO.processCommands</c>. Returns the
+    /// final environment and all messages (header errors included).
     /// </summary>
+    public (Value Env, List<string> Messages) ElaborateFile(string source, string fileName = "<input>")
+    {
+        Interpreter.Activate();
+        Value input = Marshal.Str(source);
+        Value inputCtx = Interpreter.Call("Lean.Parser.mkInputContext", input, Marshal.Str(fileName), Value.Bool(true),
+            Value.Nat(input.As<StringObject>().ByteSize), Value.Unit);
+        Rc.Inc(inputCtx);
+        var parsed = Io(Interpreter.Call("Lean.Parser.parseHeader", inputCtx, Value.Unit)).As<CtorObject>(); // (header, parserState, messages)
+        Value header = parsed.Objs[0];
+        var rest = parsed.Objs[1].As<CtorObject>();
+        Value parserState = rest.Objs[0], headerMessages = rest.Objs[1];
+        Rc.Inc(header);
+        Value startPos = Interpreter.Call("Lean.Elab.HeaderSyntax.startPos", header);
+        Rc.Inc(header);
+        Value imports = Interpreter.Call("Lean.Elab.HeaderSyntax.imports", header, Value.Bool(true));
+        bool isModule = Interpreter.Call("Lean.Elab.HeaderSyntax.isModule", header).AsBool;
+        Value opts = ElabOptions();
+        Rc.Inc(opts);
+        Rc.Inc(inputCtx);
+        EnableInitializers();
+        var envAndLog = Io(Interpreter.Call("Lean.Elab.processHeaderCore", startPos, imports, Value.Bool(isModule), opts, headerMessages, inputCtx,
+            Value.Box(0), Value.Of(new ArrayObject(0)), Value.Bool(false), Value.Box(0), Value.Box(0), Interpreter.Call("Lean.mkNameMap", Value.Box(0)),
+            Value.Box(0), Value.Box(0), Value.Unit)).As<CtorObject>();
+        Value env = envAndLog.Objs[0], log = envAndLog.Objs[1];
+        Rc.Inc(opts);
+        Value cmdState = Interpreter.Call("Lean.Elab.Command.mkState", env, log, opts);
+        var state = Io(Interpreter.Call("Lean.Elab.IO.processCommands", inputCtx, parserState, cmdState, Value.Unit)).As<CtorObject>();
+        Runtime.Primitives.TaskScheduler.Drain();
+        var commandState = state.Objs[0].As<CtorObject>(); // Command.State: [env, messages, …]
+        return (commandState.Objs[0], Messages(commandState.Objs[1]));
+    }
+
+    /// <summary>
+    /// Whether elaboration runs proofs and other work as tasks (<c>Elab.async</c>, Lean's default, true). Tasks run on the
+    /// deterministic cooperative scheduler (<see cref="Runtime.Primitives.TaskScheduler"/>); messages come out in the order
+    /// <c>lean</c> reports them (the snapshot tree's), which differs from the synchronous order.
+    /// </summary>
+    public bool Async { get; set; } = true;
+
+    /// <summary>The options elaboration runs with: Lean's defaults, with <c>Elab.async</c> as <see cref="Async"/> says.</summary>
     public Value ElabOptions()
     {
         Interpreter.Activate();
-        return Interpreter.Call("Lean.Options.setBool", Interpreter.Call("Lean.Options.empty"), Marshal.Name("Elab.async"), Value.Bool(false));
+        Value opts = Interpreter.Call("Lean.Options.empty");
+        return Async ? opts : Interpreter.Call("Lean.Options.setBool", opts, Marshal.Name("Elab.async"), Value.Bool(false));
     }
 
     public void Dispose() => Library.Dispose();

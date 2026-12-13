@@ -466,6 +466,10 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         try
         {
             T.DefinitionDecl d = CasesOn.Make(TenetEnv(kenv), Name(declName));
+            if (System.Environment.GetEnvironmentVariable("SCIP_DEBUG_CASESON") is not null)
+            {
+                Console.WriteLine($"casesOn {d.Name}: {d.Type}\n  := {d.Value}");
+            }
             Value hints = Value.Box(1); // abbrev
             Value val = interpreter.Call("Lean.mkDefinitionValEx", RName(d.Name), RNames(d.LevelParams), RExpr(d.Type), RExpr(d.Value), hints,
                 Value.Box((ulong)d.Safety), RNames(d.All));
