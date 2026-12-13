@@ -8,7 +8,8 @@ namespace ScipSharp.Tenet.Tests;
 /// An opt-in check of a real, built Lean project under a memory budget: <c>TENET_PROJECT_OLEANS</c> lists its
 /// <c>.olean</c> files (separated by the path separator), <c>TENET_PROJECT_BUDGET_MB</c> sets the budget (default 2048),
 /// <c>TENET_PROJECT_ALL=1</c> re-checks every import too. <c>tools/tenet/grh/build-subset.sh</c> builds a subset of the
-/// Riemann hypothesis proof for it; Mathlib works as well. Skipped when the variable is not set.
+/// Riemann hypothesis proof for it; Mathlib works as well. <c>TENET_PROJECT_REPORT</c> names a file the summary is
+/// appended to. Skipped when <c>TENET_PROJECT_OLEANS</c> is not set.
 /// </summary>
 public class OleanProjectTests(ITestOutputHelper output)
 {
@@ -46,9 +47,15 @@ public class OleanProjectTests(ITestOutputHelper output)
             Jobs = System.Environment.ProcessorCount,
         });
 
-        output.WriteLine($"{r.Checked} declarations in {r.ModulesChecked} modules ({checker.Modules.Count} mapped), {r.Elapsed.TotalSeconds:F0}s");
-        output.WriteLine($"budget {budget >> 20} MB: peak committed {r.PeakCommittedBytes >> 20} MB, peak live {r.PeakLiveBytes >> 20} MB, " +
-                         $"{r.MemoryCollections} compactions, {r.MemorySheds} sheds, {r.MemoryThrottles} throttles (min {r.MinConcurrency} jobs), over budget {r.OverBudget}");
+        string report =
+            $"{r.Checked} declarations in {r.ModulesChecked} modules ({checker.Modules.Count} mapped), {r.Failures.Count} failed, {r.Elapsed.TotalSeconds:F0}s\n" +
+            $"budget {budget >> 20} MB: peak committed {r.PeakCommittedBytes >> 20} MB, peak live {r.PeakLiveBytes >> 20} MB, " +
+            $"{r.MemoryCollections} compactions, {r.MemorySheds} sheds, {r.MemoryThrottles} throttles (min {r.MinConcurrency} jobs), over budget {r.OverBudget}\n";
+        output.WriteLine(report);
+        if (System.Environment.GetEnvironmentVariable("TENET_PROJECT_REPORT") is { Length: > 0 } reportFile)
+        {
+            File.AppendAllText(reportFile, report);
+        }
         Assert.True(r.Success, string.Join("\n", r.Failures.Take(20).Select(f => $"{f.Module} {f.Name}: {f.Message}")));
         Assert.True(r.Checked > 0);
     }

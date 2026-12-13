@@ -15,6 +15,7 @@ tools/tenet/grh/build-subset.sh /tmp/grh      # prints TENET_PROJECT_OLEANS and 
 export TENET_PROJECT_OLEANS=…  LEAN_SYSROOT=…
 export TENET_PROJECT_BUDGET_MB=2048           # optional; default 2048
 export TENET_PROJECT_ALL=1                     # optional: also re-check every import (all of Mathlib)
+export TENET_PROJECT_REPORT=grh-report.txt     # optional: append the summary (counts, peak memory) to a file
 dotnet test --project tests/ScipSharp.Tenet.Tests -- --filter-class "*OleanProjectTests"
 ```
 
