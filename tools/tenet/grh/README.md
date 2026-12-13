@@ -21,3 +21,13 @@ dotnet test --project tests/ScipSharp.Tenet.Tests -- --filter-class "*OleanProje
 
 `OleanProjectTests` skips unless `TENET_PROJECT_OLEANS` is set, so it works for any built project (Mathlib itself:
 `.lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean`).
+
+## Results (4 cores, 15 GB, Lean v4.35.0, Mathlib 56a00585, grh-lean 72fead10)
+
+| Run | Declarations | Modules checked | Failed | Time | Budget | Peak GC committed | Peak live |
+|---|---|---|---|---|---|---|---|
+| GRH subset only (Mathlib decoded on demand) | 1,222 | 13 | 0 | 13 s | 1 GB | 854 MB | 691 MB |
+| GRH subset with every import (`TENET_PROJECT_ALL=1`) | 781,789 | 10,989 | 0 | 2,389 s¹ | 2 GB | 1,720 MB | 1,535 MB |
+
+¹ the test project's Debug build; the Release build checks all of Mathlib in about 880 s under the same budget.
+Building the subset took 95 s after `lake exe cache get`.
