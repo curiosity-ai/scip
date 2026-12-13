@@ -8,6 +8,7 @@ using Name = ScipSharp.Tenet.Kernel.Name;
 namespace ScipSharp.Lean.Tests;
 
 /// <summary>Functions of Lean's <c>Init</c>, run from their compiled IR on the C# runtime.</summary>
+[NotInParallel(Serial)]
 public class InterpreterTests
 {
     private static readonly Lazy<IrLibrary?> s_init = new(() => Lib is { } lib ? new IrLibrary(lib, "Init") : null);

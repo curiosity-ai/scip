@@ -93,7 +93,8 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [x] M1: decode `.ir` files (all of 4.36 core: 419,741 bodies / 1,029 externs) and interpret pure `Init` functions (~70 primitives)
 - [x] M2: runtime breadth (Int, UInt*/Float/libm, ByteArray/FloatArray, Thunk, refs, IO files/dirs, mutexes) + single-threaded task manager; `@[export]`-implemented externs resolved from `.olean`s; 701 of core's 980 extern symbols run (`PrimitiveCoverageTests`)
 - [ ] M2 leftovers: `IO.Process.spawn` and child processes, `Std.Time` (`lean_get_current_time`), heartbeats counted by the interpreter's allocations (only settable now), file locks are per-process flags, hard links are copies; differential tests against `lean --run`
-- [ ] M3: module initialization (`[builtin_init]`, `[init]`), `.olean` import into runtime objects, run `Lean.Parser` on a file
+- [x] M3: module initialization (5,173 builtin initializers in 5 s), `.olean` import into runtime objects (`lean_compacted_region_read`), `importModules #[Init]` = Tenet's 66,150 constants, `Lean.Parser` round-trips a file (`LeanSession`, `FrontendTests`)
+- [ ] M3 follow-ups: importing costs ~2 GB for `Init` (eager materialization of every part; lazy views are M6); `lean_eval_const` only for declarations in the loaded IR (imported user modules' `.ir` must be added for `[init]`/macros they define); `lean_compacted_region_save` (writing `.olean`)
 - [ ] M4: elaborate `def x := 1` with the Tenet kernel bridge (`lean_add_decl`), then Init-only files
 - [ ] M5: performance tier (IR → CIL for hot functions); M6: Mathlib (lazy `.olean` views, writing `.olean`); M7: real threads
 

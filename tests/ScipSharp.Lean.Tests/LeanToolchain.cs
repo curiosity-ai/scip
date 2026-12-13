@@ -3,6 +3,9 @@ namespace ScipSharp.Lean.Tests;
 /// <summary>The Lean toolchain the tests read compiled IR from: <c>LEAN_SYSROOT</c> (as the Lean indexer tests use). Tests skip without it.</summary>
 internal static class LeanToolchain
 {
+    /// <summary>Interpreters install themselves in the static <c>Host</c>: test classes that run one share this key so they never overlap.</summary>
+    public const string Serial = "lean-interpreter";
+
     public static string? Lib
     {
         get

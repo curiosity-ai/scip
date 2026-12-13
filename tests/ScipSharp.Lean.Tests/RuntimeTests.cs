@@ -11,7 +11,7 @@ namespace ScipSharp.Lean.Tests;
 /// Milestone M2: the wider runtime (Int, fixed-width integers, Float, refs, thunks, tasks and promises, IO) and real
 /// library code on top of it (<c>Std.HashMap</c>, <c>Lean.Json</c>, <c>String.splitOn</c>), run from Lean 4.36's IR.
 /// </summary>
-[NotInParallel(nameof(RuntimeTests))]
+[NotInParallel(Serial)]
 public class RuntimeTests
 {
     private static readonly Lazy<IrLibrary?> s_lib = new(() => Lib is { } lib ? new IrLibrary(lib, "Init", "Std", "Lean") : null);
@@ -187,7 +187,7 @@ public class RuntimeTests
 }
 
 /// <summary>The file system as Lean's own <c>IO.FS</c> code drives it (paths are <c>System.FilePath</c>, an unboxed string).</summary>
-[NotInParallel(nameof(RuntimeTests))]
+[NotInParallel(Serial)]
 public class FileSystemTests
 {
     private static readonly Lazy<IrLibrary?> s_lib = new(() => Lib is { } lib ? new IrLibrary(lib, "Init") : null);
@@ -272,9 +272,9 @@ public class PrimitiveCoverageTests
 
     private static readonly string[] s_laterMilestones =
     [
-        "lean_compacted_region_", "lean_run_init", "lean_run_mod_init_core", "lean_eval_const", "lean_eval_main", // M3: .olean import, initialization, eval
+        "lean_compacted_region_save", "lean_eval_main",                                                            // writing .olean files (M6), running `main`
         "lean_expr_", "lean_level_", "lean_kernel_", "lean_add_decl", "lean_elab_add_decl", "lean_find_expr", "lean_find_ext_expr",
-        "lean_instantiate_", "lean_replace_expr", "lean_mk_cases_on", "lean_internal_",                           // M4: Expr helpers, kernel bridge, shell
+        "lean_instantiate_", "lean_replace_expr", "lean_mk_cases_on",                                              // M4: the remaining Expr helpers, the kernel bridge
         "lean_io_process_", "lean_get_current_time", "lean_windows_", "lean_get_windows_",                         // processes, Std.Time: not yet
     ];
 
@@ -300,7 +300,7 @@ public class PrimitiveCoverageTests
                 }
                 string sym = e.CSymbol ?? e.Name.ToString();
                 symbols.Add(sym);
-                bool covered = all.ContainsKey(sym) || all.ContainsKey(e.Name.ToString()) || (ir.ExportTarget(sym) is { } t && ir.Contains(t));
+                bool covered = all.ContainsKey(sym) || IrInterpreter.HostSymbols.Contains(sym) || all.ContainsKey(e.Name.ToString()) || (ir.ExportTarget(sym) is { } t && ir.Contains(t));
                 if (!covered)
                 {
                     result.Add(sym);

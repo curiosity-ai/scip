@@ -24,6 +24,9 @@ public abstract class Name : IEquatable<Name>, IComparable<Name>
     /// <summary>The final string component, or null when the name is anonymous or ends in a numeric component.</summary>
     public string? LastString => this is StrName s ? s.Value : null;
 
+    /// <summary>The last component when it is a number (<c>Name.num</c>), else null.</summary>
+    public ulong? LastNum => this is NumName n ? n.Value : null;
+
     /// <summary>Append a string component.</summary>
     public Name Str(string s) => new StrName(this, s);
 

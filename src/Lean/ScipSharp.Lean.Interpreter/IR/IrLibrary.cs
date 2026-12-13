@@ -95,42 +95,20 @@ public sealed class IrLibrary : IDisposable
         var map = new Dictionary<string, Name>(StringComparer.Ordinal);
         foreach (string ir in _irPaths)
         {
-            string olean = Path.ChangeExtension(ir, ".olean");
-            if (!File.Exists(olean))
+            foreach (var (decl, symbol) in ModuleFiles.NamePairEntries(Path.ChangeExtension(ir, ".olean"), ExportAttr))
             {
-                continue;
-            }
-            // Each part has its own root module data; a later part can point into the earlier ones.
-            var parts = new List<string> { olean };
-            foreach (string suffix in (string[])[".server", ".private"])
-            {
-                if (File.Exists(olean + suffix))
-                {
-                    parts.Add(olean + suffix);
-                }
-            }
-            for (int n = 1; n <= parts.Count; n++)
-            {
-                using var region = new CompactedRegion(parts.Take(n));
-                var decoder = new IrDecoder(region);
-                ulong entries = region.Field(region.Root, 4);
-                for (long i = 0; i < region.ArraySize(entries); i++)
-                {
-                    ulong pair = region.ArrayElement(entries, i);
-                    if (!decoder.DecodeName(region.Field(pair, 0)).Equals(ExportAttr))
-                    {
-                        continue;
-                    }
-                    ulong exports = region.Field(pair, 1);
-                    for (long k = 0; k < region.ArraySize(exports); k++)
-                    {
-                        ulong e = region.ArrayElement(exports, k);
-                        map.TryAdd(decoder.DecodeName(region.Field(e, 1)).ToString(), decoder.DecodeName(region.Field(e, 0)));
-                    }
-                }
+                map.TryAdd(symbol.ToString(), decl);
             }
         }
         return map;
+    }
+
+    /// <summary>The <c>(Name × Name)</c> entries of <paramref name="extension"/> in <paramref name="module"/>'s <c>.ir</c> file (e.g. IR-only <c>[init]</c> entries).</summary>
+    public List<(Name Key, Name Value)> IrNamePairEntries(Name module, Name extension)
+    {
+        string ir = ModuleFiles.PathOf(LibRoot, module, ".ir");
+        int i = _irPaths.IndexOf(ir);
+        return i < 0 ? [] : ModuleFiles.NamePairEntries(_modules[i].Region, extension);
     }
 
     /// <summary>The declaration named <paramref name="n"/>, decoded on first use; null when no module has it.</summary>

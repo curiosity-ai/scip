@@ -64,6 +64,47 @@ internal static class SystemPrims
     [LeanExtern("lean_io_force_exit")]
     private static Value ForceExit(ReadOnlySpan<Value> a) => throw new LeanExitException((byte)a[0].Bits);
 
+    // ------------------------------------------------------------------ what the C++ shell reports about its build (Lean/Shell.lean)
+
+    [LeanExtern("lean_internal_has_address_sanitizer")]
+    [LeanExtern("lean_internal_is_debug")]
+    [LeanExtern("lean_internal_is_stage0")]
+    [LeanExtern("lean_internal_has_llvm_backend")]
+    private static Value False(ReadOnlySpan<Value> a) => Value.Bool(false);
+
+    /// <summary>Tasks run on the single-threaded scheduler.</summary>
+    [LeanExtern("lean_internal_is_multi_thread")]
+    private static Value IsMultiThread(ReadOnlySpan<Value> a) => Value.Bool(false);
+
+    [LeanExtern("lean_internal_get_build_type")]
+    private static Value BuildType(ReadOnlySpan<Value> a) => Str("Release");
+
+    /// <summary><c>LEAN_DEFAULT_MAX_MEMORY</c>/<c>LEAN_DEFAULT_MAX_HEARTBEAT</c>: 0, no limit.</summary>
+    [LeanExtern("lean_internal_get_default_max_memory")]
+    [LeanExtern("lean_internal_get_default_max_heartbeat")]
+    private static Value NoLimit(ReadOnlySpan<Value> a) => Value.Box(0);
+
+    [LeanExtern("lean_internal_get_default_verbose")]
+    private static Value DefaultVerbose(ReadOnlySpan<Value> a) => Value.Bool(true);
+
+    /// <summary><c>LEAN_BELIEVER_TRUST_LEVEL</c> (lean/config.h).</summary>
+    [LeanExtern("lean_internal_get_believer_trust_level")]
+    private static Value BelieverTrustLevel(ReadOnlySpan<Value> a) => Value.Box(1024);
+
+    /// <summary>The options the toolchain was built with (<c>stdlib_flags.h</c>): none.</summary>
+    [LeanExtern("lean_internal_get_option_overrides")]
+    private static Value OptionOverrides(ReadOnlySpan<Value> a) => Host.CallLean("Lean.Options.empty");
+
+    [LeanExtern("lean_internal_get_hardware_concurrency")]
+    private static Value HardwareConcurrency(ReadOnlySpan<Value> a) => Value.Box((ulong)Environment.ProcessorCount);
+
+    [LeanExtern("lean_internal_set_max_memory")]
+    [LeanExtern("lean_internal_set_max_heartbeat")]
+    [LeanExtern("lean_internal_set_exit_on_panic")]
+    [LeanExtern("lean_internal_set_thread_stack_size")]
+    [LeanExtern("lean_internal_enable_debug")]
+    private static Value IgnoredSetting(ReadOnlySpan<Value> a) => Value.Unit;
+
     // ------------------------------------------------------------------ heartbeats, timing, profiling
 
     [LeanExtern("lean_io_get_num_heartbeats")]

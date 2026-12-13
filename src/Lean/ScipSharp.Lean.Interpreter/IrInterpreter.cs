@@ -25,13 +25,27 @@ public sealed class IrInterpreter
     public IrInterpreter(IrLibrary library)
     {
         this.library = library;
-        Host.Apply = (f, args) => Apply(f, args);
-        Host.Call = (fn, args) => Call(fn, args);
-        Host.State = new();
         if (Version.TryParse(library.LeanVersion.Split('-', '+')[0], out Version? v))
         {
-            Host.LeanVersion = v;
+            _version = v;
         }
+        Activate();
+    }
+
+    private readonly Dictionary<string, object> _state = new();
+    private readonly Version _version = new(4, 0, 0);
+
+    /// <summary>
+    /// Make this interpreter the <see cref="Host"/> that primitives call back into (closures, Lean calls, per-program
+    /// state such as the std streams). The constructor does it; call it again before using this interpreter after
+    /// another one was created.
+    /// </summary>
+    public void Activate()
+    {
+        Host.Apply = (f, args) => Apply(f, args);
+        Host.Call = (fn, args) => Call(fn, args);
+        Host.State = _state;
+        Host.LeanVersion = _version;
     }
 
     private readonly Dictionary<Name, Value> _closedTerms = new();
@@ -102,6 +116,89 @@ public sealed class IrInterpreter
         public Function Target { get; } = target;
     }
 
+    /// <summary>
+    /// Primitives that need the interpreter itself: running a declaration's initializer for <c>importModules</c>
+    /// (<c>lean_run_init</c>), and asking for a module's native initializer, which never exists here (<c>lean_run_mod_init_core</c>).
+    /// </summary>
+    /// <summary>The C symbols this interpreter implements itself (see <see cref="HostPrimitive"/>).</summary>
+    public static IReadOnlyList<string> HostSymbols { get; } = ["lean_run_init", "lean_eval_const", "lean_run_mod_init_core"];
+
+    private Extern? HostPrimitive(string symbol) => symbol switch
+    {
+        "lean_run_init" => a => RunInit(Marshal.ToName(a[^3]), Marshal.ToName(a[^2])),
+        "lean_eval_const" => a => EvalConst(Marshal.ToName(a[^1])),
+        "lean_run_mod_init_core" => a => Value.Of(new CtorObject(0, [Value.Bool(NativeInitSymbols.Contains(a[^2].As<StringObject>().ToString()))])),
+        _ => null,
+    };
+
+    /// <summary>
+    /// <c>Environment.evalConst</c>: the value of a compiled declaration as an <c>Except String α</c> (<c>error</c> is
+    /// constructor 0, <c>ok</c> 1). A nullary declaration evaluates to its (cached) value, a function to a closure over it.
+    /// The declaration must be in this interpreter's IR library.
+    /// </summary>
+    public Value EvalConst(Name name)
+    {
+        if (!_callables.ContainsKey(name) && !library.Contains(name))
+        {
+            return Value.Of(new CtorObject(0, [Marshal.Str($"unknown declaration '{name}' (no IR for it is loaded)")]));
+        }
+        Callable c = Resolve(name);
+        Value v = c.Arity == 0 ? Invoke(c, []) : Value.Of(new ClosureObject(c, c.Arity, []));
+        Rc.Inc(v);
+        return Value.Of(new CtorObject(1, [v]));
+    }
+
+    /// <summary>
+    /// The module initializer symbols (<c>initialize_Init_Prelude</c>, …) of the modules a <see cref="ModuleInitializer"/>
+    /// has run: <c>importModules</c> asks for each imported module's native initializer and, when it "exists", does not
+    /// run the module's <c>[init]</c> declarations again, as with the modules compiled into the Lean executable.
+    /// </summary>
+    public HashSet<string> NativeInitSymbols { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Run <paramref name="initFn"/> (an <c>IO α</c>) and make its result the value of <paramref name="decl"/>, or, when
+    /// <paramref name="initFn"/> is anonymous, run <paramref name="decl"/> itself (an <c>IO Unit</c>). Returns the IO result.
+    /// </summary>
+    public Value RunInit(Name decl, Name initFn)
+    {
+        Value r = initFn.IsAnonymous ? CallIO(decl) : CallIO(initFn);
+        if (r.Obj is CtorObject { Tag: 0 } ok && !initFn.IsAnonymous)
+        {
+            SetConstant(decl, ok.Objs[0]);
+            return Value.Of(new CtorObject(0, [Value.Unit]));
+        }
+        return r;
+    }
+
+    /// <summary>Call an IO action declaration: its parameters are the world token(s), passed as unit.</summary>
+    private Value CallIO(Name fn)
+    {
+        Callable c = Resolve(fn);
+        var args = new Value[c.Arity];
+        Array.Fill(args, Value.Unit);
+        return Invoke(c, args);
+    }
+
+    /// <summary>A declaration whose value an initializer set (<c>builtin_initialize x : T ← act</c>, <c>lean_run_init</c>).</summary>
+    internal sealed class Constant(Name name, Value value) : Callable(name, 0)
+    {
+        public Value Value { get; } = value;
+    }
+
+    /// <summary>
+    /// Give a nullary declaration its value, as a module initializer does for an <c>[init]</c>/<c>[builtin_init]</c>
+    /// declaration: later uses return <paramref name="value"/> (made persistent) instead of evaluating the declaration.
+    /// </summary>
+    public void SetConstant(Name name, Value value)
+    {
+        Rc.MarkPersistent(value);
+        _closedTerms[name] = value;
+        _callables[name] = new Constant(name, value);
+    }
+
+    /// <summary>The value an initializer gave <paramref name="name"/>, if any.</summary>
+    public bool TryGetConstant(Name name, out Value value) => _closedTerms.TryGetValue(name, out value) && _callables.GetValueOrDefault(name) is Constant;
+
     internal sealed class Boxed(Callable inner, Param[] ps) : Callable(inner.Name.Str("_boxed"), inner.Arity)
     {
         public Callable Inner { get; } = inner;
@@ -141,6 +238,10 @@ public sealed class IrInterpreter
                 return new Function(f);
             case ExternDecl e:
                 string? sym = e.CSymbol;
+                if (sym is not null && HostPrimitive(sym) is { } own)
+                {
+                    return new Primitive(e, own);
+                }
                 if ((sym is not null && _primitives.TryGetValue(sym, out Extern? impl)) || _primitives.TryGetValue(e.Name.ToString(), out impl))
                 {
                     return new Primitive(e, impl);
@@ -172,6 +273,8 @@ public sealed class IrInterpreter
             case Primitive p:
                 Calls++;
                 return p.Call(args);
+            case Constant k:
+                return k.Value;
             case Exported x:
                 {
                     Param[] outer = x.Decl.Params, inner = x.Target.Decl.Params;
@@ -270,6 +373,39 @@ public sealed class IrInterpreter
     // ------------------------------------------------------------------ execution
 
     private Value Run(FDecl decl, Value[] args)
+    {
+        try
+        {
+            return RunFrame(decl, args);
+        }
+        catch (Exception e) when (AddFrame(e, decl.Name))
+        {
+            throw; // not reached: the filter only records the frame
+        }
+    }
+
+    /// <summary>
+    /// Records the Lean function a frame was running into the exception passing through it (innermost first), for
+    /// <see cref="LeanStackOf"/>. An exception filter runs before unwinding and costs nothing until something throws.
+    /// A call that replaced its caller's frame (a tail call) shows as the caller.
+    /// </summary>
+    private static bool AddFrame(Exception e, Name fn)
+    {
+        if (e.Data["lean.stack"] is not List<string> frames)
+        {
+            e.Data["lean.stack"] = frames = [];
+        }
+        if (frames.Count < 200)
+        {
+            frames.Add(fn.ToString());
+        }
+        return false;
+    }
+
+    /// <summary>The Lean functions that were running when <paramref name="e"/> was thrown, innermost first (empty if none).</summary>
+    public static IReadOnlyList<string> LeanStackOf(Exception e) => e.Data["lean.stack"] as List<string> ?? [];
+
+    private Value RunFrame(FDecl decl, Value[] args)
     {
     restart:
         Calls++;
@@ -380,7 +516,23 @@ public sealed class IrInterpreter
         return r;
     }
 
-    private Callable ResolveFap(FapExpr f) => (Callable)(f.Target ??= Resolve(f.Fn));
+    /// <summary>
+    /// The callable a call site names, cached on the (shared) IR node. A <see cref="Constant"/> belongs to this interpreter,
+    /// so it is not cached there; a <see cref="Function"/> is safe to share, its closed-term value being looked up per interpreter.
+    /// </summary>
+    private Callable ResolveFap(FapExpr f)
+    {
+        if (f.Target is Callable c)
+        {
+            return c is Function fn && fn.Decl.Params.Length == 0 && _callables.GetValueOrDefault(fn.Name) is Constant k ? k : c;
+        }
+        c = Resolve(f.Fn);
+        if (c is not Constant)
+        {
+            f.Target = c;
+        }
+        return c;
+    }
 
     private Value Eval(VDecl v, Value[] x)
     {

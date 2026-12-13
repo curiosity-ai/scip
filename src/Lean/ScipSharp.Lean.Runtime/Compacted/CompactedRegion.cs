@@ -36,6 +36,9 @@ public sealed unsafe class CompactedRegion : IDisposable
         public required string LeanVersion;
         public required bool Gmp;
 
+        /// <summary>Objects materialized from this part, by address (shared by every region that has this part as a dependency).</summary>
+        public readonly Dictionary<ulong, LeanObject> Objects = new();
+
         public void Dispose()
         {
             View.SafeMemoryMappedViewHandle.ReleasePointer();
@@ -44,8 +47,30 @@ public sealed unsafe class CompactedRegion : IDisposable
     }
 
     private readonly List<Part> _parts = [];
+    private readonly int _owned; // parts from index _owned on are this region's own; earlier ones belong to dependencies
 
     /// <summary>Map <paramref name="paths"/> in order (earlier parts first, as Lean saves them). Missing optional parts are skipped by the caller.</summary>
+    /// <summary>
+    /// One file read as a region whose pointers may also point into <paramref name="dependencies"/> (as
+    /// <c>lean_compacted_region_read</c> does with its <c>depRegions</c>: a module's <c>.olean.server</c> part points into
+    /// its <c>.olean</c>). The dependencies' parts are shared, not owned, so objects already materialized from them are reused.
+    /// </summary>
+    public CompactedRegion(string path, IEnumerable<CompactedRegion> dependencies)
+    {
+        foreach (CompactedRegion d in dependencies)
+        {
+            foreach (Part p in d._parts)
+            {
+                if (!_parts.Contains(p))
+                {
+                    _parts.Add(p);
+                }
+            }
+        }
+        _owned = _parts.Count;
+        _parts.Add(Open(path));
+    }
+
     public CompactedRegion(IEnumerable<string> paths)
     {
         foreach (string p in paths)
@@ -64,6 +89,12 @@ public sealed unsafe class CompactedRegion : IDisposable
     public string LeanVersion => _parts[0].LeanVersion;
 
     public string Path => _parts[^1].Path;
+
+    /// <summary>The file length of the region's own (last) part.</summary>
+    public long Length => _parts[^1].Length;
+
+    /// <summary>The address the region's own part is laid out for (<c>olean_header.base_addr</c>).</summary>
+    public ulong BaseAddress => _parts[^1].BaseAddr;
 
     private static Part Open(string path)
     {
@@ -188,11 +219,148 @@ public sealed unsafe class CompactedRegion : IDisposable
         return size < 0 ? -r : r;
     }
 
+    // ------------------------------------------------------------------ materialization
+
+    private const int TagThunk = 251;
+
+    /// <summary>
+    /// The runtime value of the compacted value <paramref name="v"/>: a boxed scalar, or the object at that address with
+    /// everything reachable from it, as persistent objects (count 0: never updated in place). Objects are created once per
+    /// address and shared, as in the mapped file. Iterative: lists in <c>.olean</c> files are long enough to overflow
+    /// any recursive walk.
+    /// </summary>
+    public Value Materialize(ulong v)
+    {
+        if (IsScalar(v))
+        {
+            return Value.Box(Unbox(v));
+        }
+        if (Cached(v) is { } done)
+        {
+            return Value.Of(done);
+        }
+        var todo = new Stack<ulong>();
+        var shells = new List<(ulong Addr, LeanObject Obj)>();
+        todo.Push(v);
+        while (todo.Count > 0)
+        {
+            ulong a = todo.Pop();
+            if (IsScalar(a) || Cached(a) is not null)
+            {
+                continue;
+            }
+            LeanObject o = Shell(a, todo);
+            o.Rc = 0;
+            PartOf(a).Objects[a] = o;
+            shells.Add((a, o));
+        }
+        foreach (var (a, o) in shells)
+        {
+            switch (o)
+            {
+                case CtorObject c:
+                    for (int i = 0; i < c.Objs.Length; i++)
+                    {
+                        c.Objs[i] = Resolve(Field(a, i));
+                    }
+                    break;
+                case ArrayObject arr:
+                    for (int i = 0; i < arr.Size; i++)
+                    {
+                        arr.Data[i] = Resolve(ArrayElement(a, i));
+                    }
+                    break;
+                case ThunkObject t:
+                    t.Result = Resolve(*(ulong*)At(a + 8)); // m_value (the closure, at 16, is gone once compacted)
+                    break;
+            }
+        }
+        return Value.Of(PartOf(v).Objects[v]);
+    }
+
+    private Value Resolve(ulong v) => IsScalar(v) ? Value.Box(Unbox(v)) : Value.Of(PartOf(v).Objects[v]);
+
+    private LeanObject? Cached(ulong a) => PartOf(a).Objects.GetValueOrDefault(a);
+
+    private Part PartOf(ulong addr)
+    {
+        foreach (Part part in _parts)
+        {
+            if (addr >= part.BaseAddr && addr - part.BaseAddr < (ulong)part.Length)
+            {
+                return part;
+            }
+        }
+        throw new CompactedFormatException(Path, $"pointer 0x{addr:x} is outside every mapped part");
+    }
+
+    /// <summary>An object with its scalar contents, its object fields still to be filled in (their addresses pushed on <paramref name="todo"/>).</summary>
+    private LeanObject Shell(ulong a, Stack<ulong> todo)
+    {
+        byte* h = At(a);
+        int tag = h[7];
+        switch (tag)
+        {
+            case <= TagMaxCtor:
+                {
+                    int n = h[6];
+                    int size = *(ushort*)(h + 4); // m_cs_sz: the object's size in bytes
+                    int scalarBytes = size - 8 - 8 * n;
+                    if (scalarBytes < 0)
+                    {
+                        throw new CompactedFormatException(Path, $"constructor at 0x{a:x}: size {size} is too small for {n} fields");
+                    }
+                    for (int i = 0; i < n; i++)
+                    {
+                        todo.Push(Field(a, i));
+                    }
+                    byte[]? scalars = scalarBytes == 0 ? null : new ReadOnlySpan<byte>(At(a + 8 + 8 * (ulong)n, scalarBytes), scalarBytes).ToArray();
+                    return new CtorObject(tag, new Value[n], scalars);
+                }
+            case TagArray:
+                {
+                    long count = (long)*(ulong*)At(a + 8);
+                    for (long i = 0; i < count; i++)
+                    {
+                        todo.Push(ArrayElement(a, i));
+                    }
+                    return new ArrayObject(new Value[count], (int)count);
+                }
+            case TagScalarArray:
+                {
+                    int elem = h[6];
+                    long count = (long)*(ulong*)At(a + 8);
+                    var bytes = new ReadOnlySpan<byte>(At(a + 24, count * elem), (int)(count * elem));
+                    if (elem == 8)
+                    {
+                        var d = new double[count];
+                        bytes.CopyTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(d.AsSpan()));
+                        return new FloatArrayObject(d, (int)count);
+                    }
+                    return new ByteArrayObject(bytes.ToArray(), (int)count);
+                }
+            case TagString:
+                {
+                    long size = (long)*(ulong*)At(a + 8);
+                    long length = (long)*(ulong*)At(a + 24);
+                    byte[] utf8 = new ReadOnlySpan<byte>(At(a + 32, size), (int)(size - 1)).ToArray();
+                    return new StringObject(utf8, utf8.Length, (int)length);
+                }
+            case TagMpz:
+                return new MpzObject(Nat(a));
+            case TagThunk:
+                todo.Push(*(ulong*)At(a + 8));
+                return new ThunkObject(Value.Box(0));
+            default:
+                throw new CompactedFormatException(Path, $"object at 0x{a:x} has tag {tag}, which compacted regions do not hold");
+        }
+    }
+
     public void Dispose()
     {
-        foreach (Part p in _parts)
+        for (int i = _owned; i < _parts.Count; i++)
         {
-            p.Dispose();
+            _parts[i].Dispose();
         }
     }
 }

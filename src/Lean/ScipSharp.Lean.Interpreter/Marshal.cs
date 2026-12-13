@@ -36,4 +36,31 @@ public static class Marshal
     }
 
     public static Value Name(string dotted) => Names.Parse(dotted);
+
+    /// <summary>A runtime <c>Lean.Name</c> object as a kernel name (<c>str</c> is tag 1, <c>num</c> tag 2, anonymous the scalar 0).</summary>
+    public static ScipSharp.Tenet.Kernel.Name ToName(Value n)
+    {
+        var parts = new Stack<CtorObject>();
+        for (Value v = n; v.Obj is CtorObject c; v = c.Objs[0])
+        {
+            parts.Push(c);
+        }
+        ScipSharp.Tenet.Kernel.Name r = ScipSharp.Tenet.Kernel.Name.Anonymous;
+        foreach (CtorObject c in parts)
+        {
+            r = c.Tag == 1 ? r.Str(c.Objs[1].As<StringObject>().ToString()) : r.Num((ulong)c.Objs[1].AsNat);
+        }
+        return r;
+    }
+
+    /// <summary>A kernel name as a runtime <c>Lean.Name</c> object (with its stored hash).</summary>
+    public static Value FromName(ScipSharp.Tenet.Kernel.Name n)
+    {
+        if (n.IsAnonymous)
+        {
+            return Value.Box(0);
+        }
+        Value pre = FromName(n.Prefix);
+        return n.LastString is { } str ? Names.Str(pre, str) : Names.Num(pre, n.LastNum!.Value);
+    }
 }
