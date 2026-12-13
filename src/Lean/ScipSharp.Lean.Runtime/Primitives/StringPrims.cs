@@ -154,3 +154,123 @@ internal static class StringPrims
     [LeanExtern("lean_string_hash")]
     private static Value Hash(ReadOnlySpan<Value> a) => Value.Box(ScipSharp.Tenet.Export.LeanHash.Murmur64A(S(a[0]).Bytes, 11));
 }
+
+/// <summary>More <c>String</c> primitives: extraction, backwards iteration, predicates.</summary>
+internal static class StringPrims2
+{
+    private static StringObject S(Value v) => v.As<StringObject>();
+
+    private static Value Str(ReadOnlySpan<byte> bytes) =>
+        Value.Of(new StringObject(bytes.ToArray(), bytes.Length, System.Text.Encoding.UTF8.GetString(bytes).EnumerateRunes().Count()));
+
+    /// <summary><c>String.extract s b e</c>: the bytes from <c>b</c> to <c>e</c> when both are valid positions and <c>b &lt; e</c>, else "".</summary>
+    [LeanExtern("lean_string_utf8_extract")]
+    [LeanExtern("lean_string_utf8_extract_fast")]
+    private static Value Extract(ReadOnlySpan<Value> a)
+    {
+        StringObject s = S(a[0]);
+        if (!a[1].IsScalar || !a[2].IsScalar)
+        {
+            return Str([]);
+        }
+        ulong b = a[1].Bits, e = Math.Min(a[2].Bits, (ulong)s.ByteSize);
+        if (b >= e || b > (ulong)s.ByteSize)
+        {
+            return Str([]);
+        }
+        return Str(s.Bytes[(int)b..(int)e]);
+    }
+
+    /// <summary><c>String.prev</c>: the start of the char before <c>i</c> (0 stays 0).</summary>
+    [LeanExtern("lean_string_utf8_prev")]
+    private static Value Prev(ReadOnlySpan<Value> a)
+    {
+        StringObject s = S(a[0]);
+        if (!a[1].IsScalar)
+        {
+            return Value.Nat(a[1].AsNat - 1);
+        }
+        long i = (long)Math.Min(a[1].Bits, (ulong)s.ByteSize);
+        if (i == 0)
+        {
+            return Value.Box(0);
+        }
+        i--;
+        while (i > 0 && (s.Utf8[i] & 0xC0) == 0x80)
+        {
+            i--;
+        }
+        return Value.Box((ulong)i);
+    }
+
+    [LeanExtern("lean_string_utf8_at_end")]
+    private static Value AtEnd(ReadOnlySpan<Value> a) => Value.Bool(!a[1].IsScalar || a[1].Bits >= (ulong)S(a[0]).ByteSize);
+
+    [LeanExtern("lean_string_isempty")]
+    private static Value IsEmpty(ReadOnlySpan<Value> a) => Value.Bool(S(a[0]).ByteSize == 0);
+
+    /// <summary><c>s.get? i</c>: <c>Option Char</c>.</summary>
+    [LeanExtern("lean_string_utf8_get_opt")]
+    private static Value GetOpt(ReadOnlySpan<Value> a)
+    {
+        StringObject s = S(a[0]);
+        if (!a[1].IsScalar || a[1].Bits >= (ulong)s.ByteSize || (s.Utf8[a[1].Bits] & 0xC0) == 0x80)
+        {
+            return Value.Box(0);
+        }
+        System.Text.Rune.DecodeFromUtf8(s.Bytes[(int)a[1].Bits..], out System.Text.Rune r, out _);
+        return Value.Of(new CtorObject(1, [Value.Box((ulong)r.Value)]));
+    }
+
+    [LeanExtern("lean_string_utf8_get_bang")]
+    private static Value GetBang(ReadOnlySpan<Value> a)
+    {
+        StringObject s = S(a[0]);
+        if (!a[1].IsScalar || a[1].Bits >= (ulong)s.ByteSize)
+        {
+            Panics.Report("PANIC at String.get! Init.Data.String.Basic: index out of bounds");
+            return Value.Box('A');
+        }
+        System.Text.Rune.DecodeFromUtf8(s.Bytes[(int)a[1].Bits..], out System.Text.Rune r, out _);
+        return Value.Box((ulong)r.Value);
+    }
+
+    [LeanExtern("lean_string_front")]
+    private static Value Front(ReadOnlySpan<Value> a)
+    {
+        StringObject s = S(a[0]);
+        if (s.ByteSize == 0)
+        {
+            return Value.Box('A');
+        }
+        System.Text.Rune.DecodeFromUtf8(s.Bytes, out System.Text.Rune r, out _);
+        return Value.Box((ulong)r.Value);
+    }
+
+    [LeanExtern("lean_string_isprefixof")]
+    private static Value IsPrefixOf(ReadOnlySpan<Value> a) => Value.Bool(S(a[1]).Bytes.StartsWith(S(a[0]).Bytes));
+
+    [LeanExtern("lean_string_uget_byte_fast")]
+    private static Value UGetByte(ReadOnlySpan<Value> a) => Value.Box(S(a[0]).Utf8[(int)a[1].Bits]);
+
+    /// <summary><c>compare</c> on strings: byte order is code point order for UTF-8. <c>Ordering</c>: lt 0, eq 1, gt 2.</summary>
+    [LeanExtern("lean_string_compare")]
+    private static Value Compare(ReadOnlySpan<Value> a)
+    {
+        int c = S(a[0]).Bytes.SequenceCompareTo(S(a[1]).Bytes);
+        return Value.Box(c < 0 ? 0UL : c == 0 ? 1UL : 2UL);
+    }
+
+    [LeanExtern("lean_string_pushn")]
+    private static Value PushN(ReadOnlySpan<Value> a)
+    {
+        var sb = new System.Text.StringBuilder(S(a[0]).ToString());
+        string c = char.ConvertFromUtf32((int)a[1].Bits);
+        for (ulong i = 0; i < a[2].Bits; i++)
+        {
+            sb.Append(c);
+        }
+        Rc.Dec(a[0]);
+        return Value.Of(StringObject.From(sb.ToString()));
+    }
+}

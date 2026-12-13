@@ -17,8 +17,19 @@ public sealed class MissingFunctionException(string message) : Exception(message
 /// once, marked persistent, cached. Primitives come from <see cref="PrimitiveRegistry"/>, by C symbol or declaration
 /// name; a missing one fails when it is called, naming it.
 /// </summary>
-public sealed class IrInterpreter(IrLibrary library)
+public sealed class IrInterpreter
 {
+    private readonly IrLibrary library;
+
+    /// <summary>An interpreter over <paramref name="library"/>; it becomes the <see cref="Host"/> that primitives call back into.</summary>
+    public IrInterpreter(IrLibrary library)
+    {
+        this.library = library;
+        Host.Apply = (f, args) => Apply(f, args);
+        Host.Call = (fn, args) => Call(fn, args);
+        Host.State = new();
+    }
+
     private readonly Dictionary<Name, Value> _closedTerms = new();
     private readonly IReadOnlyDictionary<string, Extern> _primitives = PrimitiveRegistry.All;
     private readonly Dictionary<Name, Callable> _callables = new();

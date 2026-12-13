@@ -36,6 +36,8 @@ public static class PrimitiveRegistry
                 }
             }
         }
+        FixedWidthPrims.Register(map);
+        FloatPrims.Register(map);
         return map;
     }
 }

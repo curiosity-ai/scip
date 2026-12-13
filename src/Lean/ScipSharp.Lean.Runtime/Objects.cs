@@ -81,6 +81,15 @@ public sealed class ByteArrayObject(byte[] data, int size) : LeanObject
     public override int ObjTag => 248; // LeanScalarArray
 }
 
+/// <summary><c>FloatArray</c>: unboxed doubles (a scalar array with 8-byte elements in the C runtime).</summary>
+public sealed class FloatArrayObject(double[] data, int size) : LeanObject
+{
+    public double[] Data = data;
+    public int Size = size;
+
+    public override int ObjTag => 248; // LeanScalarArray
+}
+
 /// <summary>
 /// <c>String</c>: UTF-8 bytes (no terminator) and the number of code points. Positions (<c>String.Pos</c>) are byte
 /// offsets, as in Lean, so the bytes are kept rather than a .NET string.

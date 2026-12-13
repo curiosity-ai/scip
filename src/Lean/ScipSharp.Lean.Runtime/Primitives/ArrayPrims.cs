@@ -119,4 +119,73 @@ internal static class ArrayPrims
         }
         return Value.Of(r);
     }
+
+    /// <summary><c>Array.uget</c>: like <c>fget</c> with a <c>USize</c> index.</summary>
+    [LeanExtern("lean_array_uget")]
+    private static Value UGet(ReadOnlySpan<Value> a) => FGet(a);
+
+    [LeanExtern("lean_array_uget_borrowed")]
+    private static Value UGetBorrowed(ReadOnlySpan<Value> a) => FGetBorrowed(a);
+
+    [LeanExtern("lean_array_uset")]
+    private static Value USet(ReadOnlySpan<Value> a) => FSet(a);
+
+    /// <summary><c>Array.replicate n v</c>: <paramref name="a"/> is <c>[n, v]</c>, both owned.</summary>
+    [LeanExtern("lean_mk_array")]
+    private static Value MkArray(ReadOnlySpan<Value> a)
+    {
+        int n = checked((int)a[^2].AsNat);
+        Value v = a[^1];
+        var data = new Value[Math.Max(n, 1)];
+        for (int i = 0; i < n; i++)
+        {
+            data[i] = v;
+        }
+        if (n == 0)
+        {
+            Rc.Dec(v);
+        }
+        else
+        {
+            for (int i = 1; i < n; i++)
+            {
+                Rc.Inc(v);
+            }
+        }
+        return Value.Of(new ArrayObject(data, n));
+    }
+
+    /// <summary><c>Array.swap a i j</c> (in bounds by proof).</summary>
+    [LeanExtern("lean_array_fswap")]
+    private static Value FSwap(ReadOnlySpan<Value> a)
+    {
+        ArrayObject r = Writable(a[^3]);
+        int i = (int)a[^2].Bits, j = (int)a[^1].Bits;
+        (r.Data[i], r.Data[j]) = (r.Data[j], r.Data[i]);
+        return Value.Of(r);
+    }
+
+    /// <summary><c>Array.swapIfInBounds a i j</c>: unchanged when either index is out of bounds.</summary>
+    [LeanExtern("lean_array_swap")]
+    private static Value Swap(ReadOnlySpan<Value> a)
+    {
+        ArrayObject arr = A(a[^3]);
+        bool ok = a[^2].IsScalar && a[^2].Bits < (ulong)arr.Size && a[^1].IsScalar && a[^1].Bits < (ulong)arr.Size;
+        return ok ? FSwap(a) : a[^3];
+    }
+
+    /// <summary><c>Array.toList</c>: the array is consumed.</summary>
+    [LeanExtern("lean_array_to_list")]
+    private static Value ToList(ReadOnlySpan<Value> a)
+    {
+        ArrayObject arr = A(a[^1]);
+        Value list = Value.Box(0); // List.nil
+        for (int i = arr.Size - 1; i >= 0; i--)
+        {
+            Rc.Inc(arr.Data[i]);
+            list = Value.Of(new CtorObject(1, [arr.Data[i], list]));
+        }
+        Rc.Dec(a[^1]);
+        return list;
+    }
 }

@@ -3,6 +3,17 @@ namespace ScipSharp.Lean.Runtime.Primitives;
 /// <summary>Fixed-width integers, hashing, names, platform queries and panics.</summary>
 internal static class MiscPrims
 {
+    /// <summary>
+    /// Compacted-region hints (<c>markLinear</c>, <c>propagateMark</c>): no-ops here, the (last, owned) argument is returned.
+    /// </summary>
+    [LeanExtern("lean_array_mark_linear")]
+    [LeanExtern("lean_sarray_mark_linear")]
+    [LeanExtern("lean_string_mark_linear")]
+    [LeanExtern("lean_array_propagate_mark")]
+    [LeanExtern("lean_sarray_propagate_mark")]
+    [LeanExtern("lean_string_propagate_mark")]
+    private static Value MarkHint(ReadOnlySpan<Value> a) => a[^1];
+
     [LeanExtern("lean_uint8_dec_eq")]
     [LeanExtern("lean_uint16_dec_eq")]
     [LeanExtern("lean_uint32_dec_eq")]

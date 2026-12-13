@@ -128,7 +128,8 @@ public class InterpreterTests
     public async Task AMissingPrimitiveIsNamedWhenCalled()
     {
         IrInterpreter i = New();
-        var e = Assert.Throws<MissingFunctionException>(() => i.Call("IO.getStdout", Value.Box(0)));
-        await Assert.That(e.Message).Contains("IO.getStdout");
+        // allocprof wraps the C++ runtime's allocation profiler, which has no C# counterpart.
+        var e = Assert.Throws<MissingFunctionException>(() => i.Call("allocprof", Value.Box(0), Value.Box(0), Value.Box(0), Value.Box(0)));
+        await Assert.That(e.Message).Contains("lean_io_allocprof");
     }
 }
