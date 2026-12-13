@@ -59,31 +59,52 @@ internal static class IoPrims
     internal static HandleData H(Value v) => (HandleData)v.As<ExternalObject>().Payload;
 
     /// <summary>
-    /// The current <c>IO.FS.Stream</c> for a std handle: a structure of closures, made (as the C runtime does with
+    /// The process <c>IO.FS.Stream</c> for a std handle: a structure of closures, made (as the C runtime does with
     /// <c>lean_stream_of_handle</c>) by the Lean function <c>IO.FS.Stream.ofHandle</c>, once per program, persistent.
     /// </summary>
-    private static Value Stream(string key, Lazy<Value> handle)
+    private static Value ProcessStream(string key, Lazy<Value> handle)
     {
-        if (!Host.State.TryGetValue(key, out object? s))
+        lock (Host.State)
         {
-            Value v = Host.CallLean("IO.FS.Stream.ofHandle", handle.Value);
-            Rc.MarkPersistent(v);
-            Host.State[key] = s = v;
+            if (!Host.State.TryGetValue(key, out object? s))
+            {
+                Value v = Host.CallLean("IO.FS.Stream.ofHandle", handle.Value);
+                Rc.MarkPersistent(v);
+                Host.State[key] = s = v;
+            }
+            return (Value)s;
         }
-        return (Value)s;
+    }
+
+    /// <summary>
+    /// Streams installed by <c>IO.setStdout</c> and friends. As in the C runtime (<c>MK_THREAD_LOCAL_GET</c> in io.cpp) they
+    /// are per thread: each starts at the process stream, so tasks that swap their output (<c>withIsolatedStreams</c>) do not
+    /// interfere.
+    /// </summary>
+    [ThreadStatic] private static Dictionary<string, Value>? t_streams;
+
+    private static Value Stream(string key, Lazy<Value> handle) =>
+        t_streams is { } d && d.TryGetValue(key, out Value v) ? v : ProcessStream(key, handle);
+
+    /// <summary><c>lean_get_stdout</c> and friends: the current stream, owned.</summary>
+    private static Value GetStream(string key, Lazy<Value> handle)
+    {
+        Value v = Stream(key, handle);
+        Rc.Inc(v);
+        return v;
     }
 
     /// <summary><c>IO.setStdout</c> and friends: install a new stream (owned) and return the old one (owned).</summary>
     private static Value SetStream(string key, Lazy<Value> handle, Value stream)
     {
         Value old = Stream(key, handle);
-        Host.State[key] = stream;
+        (t_streams ??= [])[key] = stream;
         return old;
     }
 
-    [LeanExtern("lean_get_stdout")] private static Value Stdout(ReadOnlySpan<Value> a) => Stream("stdout", s_stdout);
-    [LeanExtern("lean_get_stderr")] private static Value Stderr(ReadOnlySpan<Value> a) => Stream("stderr", s_stderr);
-    [LeanExtern("lean_get_stdin")] private static Value Stdin(ReadOnlySpan<Value> a) => Stream("stdin", s_stdin);
+    [LeanExtern("lean_get_stdout")] private static Value Stdout(ReadOnlySpan<Value> a) => GetStream("stdout", s_stdout);
+    [LeanExtern("lean_get_stderr")] private static Value Stderr(ReadOnlySpan<Value> a) => GetStream("stderr", s_stderr);
+    [LeanExtern("lean_get_stdin")] private static Value Stdin(ReadOnlySpan<Value> a) => GetStream("stdin", s_stdin);
     [LeanExtern("lean_get_set_stdout")] private static Value SetStdout(ReadOnlySpan<Value> a) => SetStream("stdout", s_stdout, a[0]);
     [LeanExtern("lean_get_set_stderr")] private static Value SetStderr(ReadOnlySpan<Value> a) => SetStream("stderr", s_stderr, a[0]);
     [LeanExtern("lean_get_set_stdin")] private static Value SetStdin(ReadOnlySpan<Value> a) => SetStream("stdin", s_stdin, a[0]);
