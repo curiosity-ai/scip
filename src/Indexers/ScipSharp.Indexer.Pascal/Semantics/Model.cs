@@ -92,6 +92,9 @@ internal sealed class Sym(string name, SymKind kind, Sym? owner)
 
     public List<Relationship> Relationships { get; } = [];
 
+    /// <summary>For parameters: <c>var</c>, <c>out</c>, <c>const</c>, <c>constref</c> or empty (by value); null when not known.</summary>
+    public string? ParamModifier { get; set; }
+
     /// <summary>Type parameter index (for <see cref="SymKind.TypeParam"/>).</summary>
     public int Index { get; set; }
 

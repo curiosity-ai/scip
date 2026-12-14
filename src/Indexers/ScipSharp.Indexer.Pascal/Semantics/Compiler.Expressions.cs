@@ -4,8 +4,13 @@ using ScipKind = ScipSharp.SymbolInformation.Types.Kind;
 
 namespace ScipSharp.Indexer.Pascal.Semantics;
 
-/// <summary>What an expression denotes: a symbol (if a designator), its value type, and whether it names a type.</summary>
-internal readonly record struct ExprInfo(Sym? Sym, PType? Type, bool IsType);
+/// <summary>
+/// What an expression denotes: a symbol (if a designator), its value type, and whether it names a type. A designator also carries
+/// the occurrence of its last name (<paramref name="Occ"/>), the qualifiers that share its access (<paramref name="Shared"/>), whether
+/// it names a routine without an argument list that is not marked as called yet (<paramref name="Bare"/>), and the occurrence of the
+/// class a constructor named so creates (<paramref name="Created"/>).
+/// </summary>
+internal readonly record struct ExprInfo(Sym? Sym, PType? Type, bool IsType, Occurrence? Occ = null, List<Occurrence>? Shared = null, bool Bare = false, Occurrence? Created = null);
 
 internal enum InferHint
 {
@@ -23,6 +28,8 @@ internal sealed partial class Compiler
         {
             var op = Next();
             var r = SimpleExpr();
+            Called(l);
+            Called(r);
             l = op.IsKeyword("as")
                 ? new ExprInfo(null, r.IsType ? r.Type : null, false)
                 : OverloadedOperator(op, l, r) ?? new ExprInfo(null, Types.BooleanType, false);
@@ -33,16 +40,25 @@ internal sealed partial class Compiler
 
     private ExprInfo SimpleExpr()
     {
+        var signed = false;
         if (IsSym("+") || IsSym("-"))
         {
             Next();
+            signed = true;
         }
 
         var l = Term();
+        if (signed)
+        {
+            Called(l);
+        }
+
         while (IsSym("+") || IsSym("-") || IsKw("or") || IsKw("xor"))
         {
             var op = Next();
             var r = Term();
+            Called(l);
+            Called(r);
             var t = l.Type?.Kind == TypeKind.String || r.Type?.Kind == TypeKind.String ? Types.StringType : l.Type;
             l = OverloadedOperator(op, l, r) ?? new ExprInfo(null, t, false);
         }
@@ -57,6 +73,8 @@ internal sealed partial class Compiler
         {
             var op = Next();
             var r = Factor();
+            Called(l);
+            Called(r);
             l = OverloadedOperator(op, l, r) ?? new ExprInfo(null, op.IsSymbol("/") ? Types.RealType : l.Type, false);
         }
 
@@ -105,7 +123,9 @@ internal sealed partial class Compiler
             {
                 case "not":
                     Next();
-                    return Factor() is var f && f.Type == Types.BooleanType ? f : new ExprInfo(null, Types.BooleanType, false);
+                    var operand = Factor();
+                    Called(operand);
+                    return operand.Type == Types.BooleanType ? operand with { Occ = null, Shared = null, Bare = false, Created = null } : new ExprInfo(null, Types.BooleanType, false);
                 case "nil":
                     Next();
                     return default;
@@ -132,6 +152,7 @@ internal sealed partial class Compiler
                 case "@" or "@@":
                     Next();
                     var target = Factor();
+                    Access(target, 0); // the address is taken: neither read nor written
                     return new ExprInfo(target.Sym, new PType(TypeKind.Pointer) { Elem = target.Type }, false);
                 case "^":
                     // Control character literal (^M); pointer types are handled by TypeSpec.
@@ -258,7 +279,7 @@ internal sealed partial class Compiler
                 Next();
                 var memberTok = Next();
                 var cands = UnitMember(unit, memberTok);
-                return Postfix(cands is null ? default : Apply(memberTok, cands, null, false));
+                return Postfix(cands is null ? default : Apply(memberTok, cands, null, false, null));
             }
         }
 
@@ -284,7 +305,7 @@ internal sealed partial class Compiler
             }
         }
 
-        return Postfix(Apply(nameTok, found, null, false));
+        return Postfix(Apply(nameTok, found, null, false, null));
     }
 
     private List<Sym>? UnitMember(CompileUnit unit, Token memberTok)
@@ -309,28 +330,58 @@ internal sealed partial class Compiler
     }
 
     /// <summary>Binds <paramref name="nameTok"/> to one of <paramref name="cands"/> (overloads: by argument count) and emits the reference.</summary>
-    private ExprInfo Apply(Token nameTok, List<Sym> cands, PType? receiver, bool receiverIsType)
+    /// <remarks><paramref name="receiverOcc"/>: the occurrence of the type a member is named through (<c>TFoo</c> of <c>TFoo.Create</c>).</remarks>
+    private ExprInfo Apply(Token nameTok, List<Sym> cands, PType? receiver, bool receiverIsType, Occurrence? receiverOcc)
     {
         var first = cands[0];
         if (first.Kind == SymKind.Routine)
         {
             List<PType?> argTypes = [];
-            if (IsSym("("))
+            List<ExprInfo>? args = null;
+            var called = IsSym("(");
+            if (called)
             {
-                argTypes = first.External && first.Owner?.Name == "System" && first.Name.ToLowerInvariant() is "new" or "dispose"
-                    ? NewDisposeArgs()
-                    : Args(")");
+                if (first.External && first.Owner?.Name == "System" && first.Name.ToLowerInvariant() is "new" or "dispose")
+                {
+                    argTypes = NewDisposeArgs();
+                }
+                else
+                {
+                    args = [];
+                    argTypes = Args(")", args);
+                }
             }
 
             var chosen = cands.Count == 1 ? first : Choose(cands, argTypes);
-            _lastOcc = Emit.Reference(nameTok, chosen);
-            var t = chosen.Routine?.Kind == RoutineKind.Constructor && receiverIsType && receiver is not null
+            var occ = Emit.Reference(nameTok, chosen);
+            _lastOcc = occ;
+            var isConstructor = chosen.Routine?.Kind == RoutineKind.Constructor && receiverIsType && receiver is not null;
+            var t = isConstructor
                 ? receiver
                 : TypeSystem.Substitute(chosen.Routine?.Result, receiver);
-            return new ExprInfo(chosen, t, false);
+            var created = isConstructor && TypeSystem.Structural(receiver!).Kind == TypeKind.Class ? receiverOcc : null;
+            for (var a = 0; args is not null && a < args.Count; a++)
+            {
+                Argument(chosen, a, args[a]);
+            }
+
+            var e = new ExprInfo(chosen, t, false, occ, Bare: true, Created: created);
+            if (called || created is not null)
+            {
+                // TFoo.Create without arguments: a constructor named through a class cannot be a routine value
+                Called(e);
+                e = e with { Bare = false };
+            }
+
+            return e;
         }
 
-        _lastOcc = Emit.Reference(nameTok, first);
+        var dataOcc = Emit.Reference(nameTok, first);
+        _lastOcc = dataOcc;
+        if (IsData(first) && !_typeContext && dataOcc is not null)
+        {
+            dataOcc.SymbolRoles |= Read;
+        }
         if (first.Kind is SymKind.Type or SymKind.TypeParam)
         {
             var type = first.Type;
@@ -339,7 +390,7 @@ internal sealed partial class Compiler
                 type = new PType(TypeKind.Specialization) { Generic = first.Type, Args = TypeArgs() };
             }
 
-            return new ExprInfo(first, type, true);
+            return new ExprInfo(first, type, true, dataOcc);
         }
 
         if (first.Kind is SymKind.Unit or SymKind.Program)
@@ -347,7 +398,7 @@ internal sealed partial class Compiler
             return new ExprInfo(first, null, false);
         }
 
-        return new ExprInfo(first, TypeSystem.Substitute(first.Type, receiver), false);
+        return new ExprInfo(first, TypeSystem.Substitute(first.Type, receiver), false, dataOcc);
     }
 
     /// <summary>Picks an overload: the argument count must fit; then the best match of argument and parameter types.</summary>
@@ -417,6 +468,7 @@ internal sealed partial class Compiler
         var saved = _lastOcc;
         var result = new List<PType?>();
         var first = Expr();
+        Access(first, 0); // New writes the pointer, Dispose reads it: not told apart
         result.Add(first.Type);
         if (Accept(","))
         {
@@ -505,7 +557,7 @@ internal sealed partial class Compiler
     private Ctx ScratchCtx() => new() { Owner = _unit.Sym!, Scope = new Scope(null), LocalData = true };
 
     /// <summary>Parses an argument list; returns the argument types. Handles <c>Write(x:10:2)</c> format specifiers.</summary>
-    private List<PType?> Args(string close)
+    private List<PType?> Args(string close, List<ExprInfo>? infos = null)
     {
         Next(); // ( or [
         var saved = _lastOcc;
@@ -517,6 +569,7 @@ internal sealed partial class Compiler
             var before = _i;
             var e = Expr();
             types.Add(e.IsType ? null : e.Type);
+            infos?.Add(e);
             while (Accept(":"))
             {
                 Expr();
@@ -550,13 +603,22 @@ internal sealed partial class Compiler
             {
                 Next();
                 var nameTok = Next();
+                var shared = Through(cur);
                 var (cands, receiver, receiverIsType) = Member(cur, nameTok);
-                cur = cands is null ? default : Apply(nameTok, cands, receiver, receiverIsType);
+                cur = cands is null ? default : Apply(nameTok, cands, receiver, receiverIsType, cur.IsType ? cur.Occ : null);
+                if (cands is null || cur.Sym?.Kind == SymKind.Routine)
+                {
+                    // an unknown member, or a method of a record (which may change it): the qualifiers' access is not known
+                    Access(new ExprInfo(null, null, false, Shared: shared), 0);
+                    shared = null;
+                }
+
                 if (cands is null && IsSym("("))
                 {
                     Args(")");
                 }
 
+                cur = cur with { Shared = shared };
                 continue;
             }
 
@@ -564,20 +626,23 @@ internal sealed partial class Compiler
             {
                 var type = cur.Type;
                 var isType = cur.IsType;
+                var shared = isType ? null : Through(cur, index: true);
                 Args("]");
-                cur = isType ? cur : new ExprInfo(null, Types.IndexResult(type), false);
+                cur = isType ? cur : new ExprInfo(null, Types.IndexResult(type), false, Shared: shared);
                 continue;
             }
 
             if (IsSym("^") && !(Peek().Text.Length == 1 && Peek().Kind == TokenKind.Identifier && cur.Sym is null && cur.Type?.Kind == TypeKind.String))
             {
                 Next();
+                Through(cur, deref: true);
                 cur = new ExprInfo(null, TypeSystem.Deref(cur.Type), false);
                 continue;
             }
 
             if (IsSym("("))
             {
+                Called(cur);
                 var castType = cur.IsType ? cur.Type : null;
                 var procResult = cur.Type is { Kind: TypeKind.Proc } pt ? pt.Result : null;
                 Args(")");
@@ -667,7 +732,7 @@ internal sealed partial class Compiler
                 return Postfix(default);
             }
 
-            return Postfix(Apply(nameTok, cands, cls, false));
+            return Postfix(Apply(nameTok, cands, cls, false, null));
         }
 
         if (method is not null && cls is not null)
@@ -676,7 +741,7 @@ internal sealed partial class Compiler
             {
                 if (a.Members?.Find(method.Name)?.FirstOrDefault(static s => s.Kind == SymKind.Routine) is { } target)
                 {
-                    Emit.Reference(kw, target);
+                    Emit.Reference(kw, target)?.Add(OccurrenceRole.Call); // inherited; calls the inherited method
                     break;
                 }
             }

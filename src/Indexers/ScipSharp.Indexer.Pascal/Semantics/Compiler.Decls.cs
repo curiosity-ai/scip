@@ -671,11 +671,13 @@ internal sealed partial class Compiler
     }
 
     /// <summary>A named type (possibly unit-qualified or generic) or a subrange <c>lo..hi</c>.</summary>
-    private PType TypeRefOrSubrange()
+    private PType TypeRefOrSubrange() => TypeRefOrSubrange(out _);
+
+    /// <summary>A type name or a subrange; <paramref name="e"/> is what the (first) expression denotes.</summary>
+    private PType TypeRefOrSubrange(out ExprInfo e)
     {
         var saved = _typeContext;
         _typeContext = true;
-        ExprInfo e;
         try
         {
             e = SimpleExpr();
@@ -1237,7 +1239,7 @@ internal sealed partial class Compiler
             else if (IsWord("read") || IsWord("write") || IsWord("add") || IsWord("remove"))
             {
                 Next();
-                Expr();
+                Access(Expr(), 0); // names the accessor, does not access it
             }
             else if (IsWord("default"))
             {

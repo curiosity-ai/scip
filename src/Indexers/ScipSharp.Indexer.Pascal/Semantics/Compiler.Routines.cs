@@ -671,6 +671,7 @@ internal sealed partial class Compiler
                         Type = p.Type,
                         HomeSource = p.Name.Source,
                         Signature = p.Signature,
+                        ParamModifier = p.Modifier,
                     };
                 }
 

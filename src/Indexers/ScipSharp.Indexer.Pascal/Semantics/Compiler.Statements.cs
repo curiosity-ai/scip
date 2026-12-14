@@ -72,7 +72,7 @@ internal sealed partial class Compiler
                     return;
                 case "if":
                     Next();
-                    Expr();
+                    Called(Expr());
                     if (IsKw("then"))
                     {
                         Next();
@@ -95,7 +95,7 @@ internal sealed partial class Compiler
                     return;
                 case "while":
                     Next();
-                    Expr();
+                    Called(Expr());
                     if (IsKw("do"))
                     {
                         Next();
@@ -109,7 +109,7 @@ internal sealed partial class Compiler
                     if (IsKw("until"))
                     {
                         Next();
-                        Expr();
+                        Called(Expr());
                     }
 
                     return;
@@ -138,13 +138,16 @@ internal sealed partial class Compiler
                     Next();
                     if (!IsSym(";") && !IsKw("end") && !IsKw("else") && !IsKw("except") && !IsKw("finally"))
                     {
-                        Expr();
+                        // raise EFoo.Create(...): the class is raised (and created); raise E raises an object, no class
+                        var raised = Expr();
+                        Called(raised);
+                        raised.Created?.Add(OccurrenceRole.Raise);
                         if (AcceptWord("at"))
                         {
-                            Expr();
+                            Called(Expr());
                             if (Accept(","))
                             {
-                                Expr();
+                                Called(Expr());
                             }
                         }
                     }
@@ -171,25 +174,24 @@ internal sealed partial class Compiler
 
     private void SimpleStatement()
     {
-        _lastOcc = null;
         var lhs = Expr();
-        var target = _lastOcc;
         if (IsSym(":=") || IsSym("+=") || IsSym("-=") || IsSym("*=") || IsSym("/="))
         {
-            if (target is not null && lhs.Sym is not null && target.Symbol.Length > 0)
-            {
-                target.SymbolRoles |= (int)SymbolRole.WriteAccess;
-            }
-
+            // the target is written (a compound assignment reads it too); a function's own name is its result, not a call
+            Access(lhs, IsSym(":=") ? Write : Read | Write);
             Next();
-            Expr();
+            AssignedFrom(lhs, Expr());
+        }
+        else
+        {
+            Called(lhs); // a procedure statement
         }
     }
 
     private void CaseStatement()
     {
         Next(); // case
-        Expr();
+        Called(Expr());
         if (IsKw("of"))
         {
             Next();
@@ -249,32 +251,24 @@ internal sealed partial class Compiler
     {
         Next(); // for
         AcceptWord("var");
-        var savedLast = _lastOcc;
-        _lastOcc = null;
         if (IsNameLike)
         {
-            Designator();
+            Access(Designator(), Write);
         }
 
-        if (_lastOcc is { } control)
-        {
-            control.SymbolRoles |= (int)SymbolRole.WriteAccess;
-        }
-
-        _lastOcc = savedLast;
         if (Accept(":="))
         {
-            Expr();
+            Called(Expr());
             if (IsKw("to") || IsKw("downto"))
             {
                 Next();
-                Expr();
+                Called(Expr());
             }
         }
         else if (IsKw("in"))
         {
             Next();
-            Expr();
+            Called(Expr());
         }
 
         if (IsKw("do"))
@@ -292,6 +286,8 @@ internal sealed partial class Compiler
         while (!AtEof)
         {
             var e = Expr();
+            Called(e);
+            Through(e); // the subject itself is not accessed, only its members are (a reference is read)
             var t = e.Type;
             if (t is not null)
             {
@@ -374,7 +370,12 @@ internal sealed partial class Compiler
         }
 
         var typeStart = Cur;
-        var type = TypeRefOrSubrange();
+        var type = TypeRefOrSubrange(out var caught);
+        if (caught.IsType)
+        {
+            caught.Occ?.Add(OccurrenceRole.Catch);
+        }
+
         if (varTok is not null)
         {
             var scope = new Scope(null);
