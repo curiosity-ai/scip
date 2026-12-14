@@ -59,6 +59,25 @@ Symbol symbol = SymbolParser.Parse("lsif-java maven package 1.0.0 java/io/File#E
 string text = SymbolFormatter.Verbose.Format(symbol);
 ```
 
+## Occurrence roles beyond upstream SCIP
+
+`ScipSharp.OccurrenceRoles` is a ScipSharp extension of the `SymbolRole` bit set that tells what a reference does. Its bits sit
+above the ones upstream defines (`0x1`…`0x40`) in the same `Occurrence.symbol_roles` int, so `scip.proto` is unchanged and a
+consumer that does not know them (upstream `scip`, Sourcegraph, …) ignores them; an occurrence with one is still a reference or a
+definition as upstream defines it, and `ReadAccess` / `WriteAccess` keep their meaning.
+
+| Name | Value | Set on the occurrence of … |
+|---|---|---|
+| `Call` | `1 << 16` | the callee at a call site: a method, function module, form or macro (never its declaration or implementation) |
+| `Instantiation` | `1 << 17` | the class an object is created of (`NEW zcl( )`, `CREATE OBJECT … TYPE zcl`) |
+| `Raise` | `1 << 18` | the exception class raised (`RAISE EXCEPTION TYPE zcx`, `RAISE EXCEPTION NEW zcx( )`); not a `RAISING` clause |
+| `Catch` | `1 << 19` | an exception class caught (`CATCH zcx_a zcx_b`) |
+| `Submit` | `1 << 20` | the program started (`SUBMIT prog`) |
+| `Include` | `1 << 21` | the include inserted (`INCLUDE zinc`) |
+
+`OccurrenceRoles.Mask` holds all six; `OccurrenceRoles.Has(roles, OccurrenceRoles.Call)` (or `occurrence.Has(…)`) tests one.
+Today only the ABAP indexer sets them, see [its README](src/Indexers/ScipSharp.Indexer.Abap/README.md#occurrence-roles).
+
 ## Upstream
 
 The original Go implementation, schema and docs live in [`.reference/scip`](.reference/scip); the original README is
