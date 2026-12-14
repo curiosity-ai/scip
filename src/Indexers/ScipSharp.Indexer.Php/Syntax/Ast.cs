@@ -155,6 +155,9 @@ internal sealed class FuncCall : Expr
     public Node Callee = null!;
     public List<Arg> Args = [];
 
+    /// <summary>A first-class callable (<c>f(...)</c>): creates a closure, calls nothing.</summary>
+    public bool FirstClassCallable;
+
     public override void Children(List<Node> into)
     {
         Add(into, Callee);
@@ -167,6 +170,9 @@ internal sealed class MethodCall : Expr
     public Expr Var = null!;
     public Node NameNode = null!;
     public List<Arg> Args = [];
+
+    /// <summary>A first-class callable (<c>f(...)</c>): creates a closure, calls nothing.</summary>
+    public bool FirstClassCallable;
     public bool Nullsafe;
 
     public override void Children(List<Node> into)
@@ -182,6 +188,9 @@ internal sealed class StaticCall : Expr
     public Node Class = null!;
     public Node NameNode = null!;
     public List<Arg> Args = [];
+
+    /// <summary>A first-class callable (<c>f(...)</c>): creates a closure, calls nothing.</summary>
+    public bool FirstClassCallable;
 
     public override void Children(List<Node> into)
     {

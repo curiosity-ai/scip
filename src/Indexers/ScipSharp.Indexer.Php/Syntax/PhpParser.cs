@@ -1866,8 +1866,8 @@ internal sealed class PhpParser
 
                 if (IsOp("("))
                 {
-                    var args = ParseArgs(out _);
-                    e = Fin(new MethodCall { Var = e, NameNode = nameNode, Args = args, Nullsafe = nullsafe }, start);
+                    var args = ParseArgs(out var firstClass);
+                    e = Fin(new MethodCall { Var = e, NameNode = nameNode, Args = args, Nullsafe = nullsafe, FirstClassCallable = firstClass }, start);
                 }
                 else
                 {
@@ -1886,8 +1886,8 @@ internal sealed class PhpParser
 
             if (t.IsOp("("))
             {
-                var args = ParseArgs(out _);
-                e = Fin(new FuncCall { Callee = e, Args = args }, start);
+                var args = ParseArgs(out var firstClass);
+                e = Fin(new FuncCall { Callee = e, Args = args, FirstClassCallable = firstClass }, start);
                 continue;
             }
 
@@ -1927,8 +1927,8 @@ internal sealed class PhpParser
             var ident = MakeIdent(nt);
             if (IsOp("("))
             {
-                var args = ParseArgs(out _);
-                return Fin(new StaticCall { Class = cls, NameNode = ident, Args = args }, start);
+                var args = ParseArgs(out var firstClass);
+                return Fin(new StaticCall { Class = cls, NameNode = ident, Args = args, FirstClassCallable = firstClass }, start);
             }
 
             return Fin(new ClassConstFetch { Class = cls, NameNode = ident }, start);
@@ -2325,8 +2325,8 @@ internal sealed class PhpParser
         if (next.IsOp("("))
         {
             var fn = MakeName(t, 2);
-            var args = ParseArgs(out _);
-            return Fin(new FuncCall { Callee = fn, Args = args }, t);
+            var args = ParseArgs(out var firstClass);
+            return Fin(new FuncCall { Callee = fn, Args = args, FirstClassCallable = firstClass }, t);
         }
 
         var cn = MakeName(t, 3);
