@@ -126,8 +126,21 @@ them (`ProjectFilesElaborateAsLeanDoes`, opt-in with `LEAN_PROJECT_DIFF_DIR` and
 | `Mathlib.Data.Real.Basic` + `Linarith`, `Ring`, `NormNum`, `Positivity` | each tactic once | 4.5 s | 16.7 s | 2.4 GB |
 
 (Run one after another in one session, after a 3.7 s start.) The one difference between 4.35 and 4.36 the kernel bridge
-met so far is a signature (`updateBaseAfterKernelAdd` takes the declaration in 4.35); `import Mathlib` as a whole (8,643
-modules, 6 GB of `.olean`) does not fit this machine's 15 GB yet.
+met so far is a signature (`updateBaseAfterKernelAdd` takes the declaration in 4.35).
+
+`import Mathlib` as a whole (8,643 modules) works too, and so do files of the Riemann-hypothesis proof
+(`lsernau/grh-lean`, built with `tools/tenet/grh/build-subset.sh`; the lakefile's options prepended as `set_option`s),
+each printing what `lean` 4.35 prints, with Tenet as the kernel for every declaration:
+
+| File | `lean` 4.35 | `RunFrontend` | heap after |
+|---|---|---|---|
+| `import Mathlib` + `linarith` (first file, cold page cache) | 63 s | 88 s | 6.5 GB |
+| GRH `Statements.lean` (the theorems stated in Mathlib's terms) | 11 s | 42 s | 6.5 GB |
+| GRH `Lib/General/Algebra/FaithfulChar.lean` (Witt vectors, Teichmüller lift) | 12 s | 51 s | 7.8 GB |
+| GRH `Lib/General/Algebra/DisjointUnions.lean` (Ext groups, category theory) | 8.5 s | 36 s | 9.0 GB |
+
+Importing Mathlib materializes 14M objects (13.5 s with the files in the page cache); `DOTNET_GCHeapHardLimit` caps the
+heap (12 GB here).
 
 Bugs the differential run found, each with a regression test (`ReferenceCountTests`, `ElaborationTests`):
 - `ptrAddrUnsafe` answered hash codes, which collide; `Expr.update*` then kept stale subterms. Objects now have unique

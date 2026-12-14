@@ -101,7 +101,8 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [x] M5 tier 1: hot functions compiled IR → CIL (`DynamicMethod`, typed entries, intrinsics for hot primitives); `tests/elab` batches 990 s → 364 s and 2,684 s → 785 s, all 585 outputs identical
 - [ ] M5 follow-ups: constructor fields inline in `CtorObject` (58% of allocation is `Value[]`); compile session code (`#eval`) and closed terms; pooled interpreter frames; import speed (`import Lean` ~10 s after a ~4.5 s session start; reading files ~1 µs per object: a cache-friendlier address map, or reading fields straight from the mapping); persisted compiled code
 - [x] M6 first steps: files importing parts of Mathlib (Lean 4.35 toolchain, Mathlib's cache on the search path) print what `lean` prints, incl. `linarith`/`ring`/`norm_num`/`positivity` over ℝ
-- [ ] M6: `import Mathlib` as a whole within memory (more laziness: read fields straight from the mapping); GRH files; writing `.olean`; M7: real threads
+- [x] M6: `import Mathlib` as a whole (88 s, 6.5 GB) and GRH proof files (`Statements`, `FaithfulChar`, `DisjointUnions`) print what `lean` 4.35 prints
+- [ ] M6 follow-ups: Mathlib-scale import cost (14M objects, 13.5–40 s: read fields straight from the mapping); 3.5–4× native on GRH files; writing `.olean`; M7: real threads
 
 ## 5. Quality
 - [x] Large-project fix pass (Ruby, TypeScript, Dart, PHP, Java, .NET) — see docs/VALIDATION.md
