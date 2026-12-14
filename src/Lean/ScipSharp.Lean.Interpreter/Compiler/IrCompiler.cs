@@ -138,7 +138,8 @@ public static class IrCompiler
             _il.Emit(OpCodes.Ldfld, FConsts);
             _il.Emit(OpCodes.Ldc_I4, k);
             _il.Emit(OpCodes.Ldelem_Ref);
-            _il.Emit(OpCodes.Castclass, t);
+            // no castclass: the constant is of type t by construction, and .NET does not verify dynamic methods' IL
+            _ = t;
         }
 
         private void LoadValueConst(Value v)
@@ -303,8 +304,7 @@ public static class IrCompiler
                 case FuncStub stub when stub.Arity == f.Args.Length:
                     LoadConst(stub, typeof(FuncStub));
                     _il.Emit(OpCodes.Ldfld, FDirect);
-                    Type dt = Arity.Delegates[stub.Arity];
-                    _il.Emit(OpCodes.Castclass, dt);
+                    Type dt = Arity.Delegates[stub.Arity]; // Direct always holds a LeanFn<arity> (no castclass needed)
                     foreach (int a in f.Args)
                     {
                         LoadVar(a);

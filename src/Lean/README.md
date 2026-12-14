@@ -119,11 +119,11 @@ With Lean 4.35.0 (the toolchain Mathlib's prebuilt cache is built with) and Math
 path (`LeanSession.Start(sysroot, searchPath)`), files importing parts of Mathlib elaborate exactly as `lean` prints
 them (`ProjectFilesElaborateAsLeanDoes`, opt-in with `LEAN_PROJECT_DIFF_DIR` and `LEAN_PROJECT_PATH`):
 
-| File imports | Uses | `lean` 4.35 | `RunFrontend` | heap |
-|---|---|---|---|---|
-| `Mathlib.Logic.Function.Basic` | `#check`, a term proof, `simp`, `#print axioms` | 5.2 s | 8.1 s | 1.5 GB |
-| `Mathlib.Data.Nat.Basic` | `simp`, `omega` | 1.0 s | 3.2 s | 1.8 GB |
-| `Mathlib.Data.Real.Basic` + `Linarith`, `Ring`, `NormNum`, `Positivity` | each tactic once | 4.5 s | 16.7 s | 2.4 GB |
+| File imports | Uses | `lean` 4.35 | `RunFrontend` (first version) | `RunFrontend` now | heap |
+|---|---|---|---|---|---|
+| `Mathlib.Logic.Function.Basic` | `#check`, a term proof, `simp`, `#print axioms` | 5.2 s | 8.1 s | 5.9 s | 1.3 GB |
+| `Mathlib.Data.Nat.Basic` | `simp`, `omega` | 1.0 s | 3.2 s | 2.8 s | 1.3 GB |
+| `Mathlib.Data.Real.Basic` + `Linarith`, `Ring`, `NormNum`, `Positivity` | each tactic once | 4.5 s | 16.7 s | 6.8 s | 2.5 GB |
 
 (Run one after another in one session, after a 3.7 s start.) The one difference between 4.35 and 4.36 the kernel bridge
 met so far is a signature (`updateBaseAfterKernelAdd` takes the declaration in 4.35).
@@ -132,15 +132,33 @@ met so far is a signature (`updateBaseAfterKernelAdd` takes the declaration in 4
 (`lsernau/grh-lean`, built with `tools/tenet/grh/build-subset.sh`; the lakefile's options prepended as `set_option`s),
 each printing what `lean` 4.35 prints, with Tenet as the kernel for every declaration:
 
-| File | `lean` 4.35 | `RunFrontend` | heap after |
-|---|---|---|---|
-| `import Mathlib` + `linarith` (first file, cold page cache) | 63 s | 88 s | 6.5 GB |
-| GRH `Statements.lean` (the theorems stated in Mathlib's terms) | 11 s | 42 s | 6.5 GB |
-| GRH `Lib/General/Algebra/FaithfulChar.lean` (Witt vectors, Teichmüller lift) | 12 s | 51 s | 7.8 GB |
-| GRH `Lib/General/Algebra/DisjointUnions.lean` (Ext groups, category theory) | 8.5 s | 36 s | 9.0 GB |
+| File | `lean` 4.35 (files cached) | `RunFrontend` (first version) | `RunFrontend` now | heap after |
+|---|---|---|---|---|
+| `import Mathlib` + `linarith` (first file) | 4.4–6 s (63 s cold) | 88 s | 23 s | 4.8 GB |
+| GRH `Statements.lean` (the theorems stated in Mathlib's terms) | 11 s | 42 s | 27 s | 4.8 GB |
+| GRH `Lib/General/Algebra/DisjointUnions.lean` (Ext groups, category theory), after the above | 7.2 s | 36 s | 27 s (10 s warm) | 6.2 GB |
+| GRH `Lib/General/Algebra/FaithfulChar.lean` (Witt vectors, Teichmüller lift), after the above | 12 s | 51 s | 38 s | 7.4 GB |
 
-Importing Mathlib materializes 14M objects (13.5 s with the files in the page cache); `DOTNET_GCHeapHardLimit` caps the
-heap (12 GB here).
+`DOTNET_GCHeapHardLimit` caps the heap (12 GB here). Importing Mathlib materializes 14M objects; most of what remains of
+its cost is garbage collection of that long-lived graph (marking and promoting it), see "Performance work" below.
+
+### Performance work
+
+What made the difference, measured with `perf` (`DOTNET_PerfMapEnabled=1`, `DOTNET_EnableWriteXorExecute=0`, and
+`libcoreclr` symbols from `dotnet-symbol`) and Memory.Introspect's allocation reports:
+- imports: names interned across modules, constant types and two-field extension entries deferred, the reader's
+  tables freed after use, imported modules read ahead on the other cores (`ImportPrefetch`), `Init` read while a session
+  starts, no exception per missing path in the module search;
+- one .NET object per constructor (`CtorObject` keeps up to 3 fields and 16 scalar bytes inline; `Objs`/`Scalars` are
+  spans), built by fixed-arity helpers from compiled code; small field copies done one by one (the runtime's GC-safe
+  memmove helper was 8% of a proof's elaboration);
+- `Value.As<T>` inlined (the generic cast helper was 5%), constants cached on their function, `instantiate`'s cache
+  keyed by the expression's own hash and pooled per thread, intrinsics for array get/push/set, scalar fields read by
+  width;
+- a reference-count bug fixed on the way: C# expression builders reused subterms without counting the new reference.
+
+The `tests/elab` batches went from 990 s and 2,684 s interpreted, to 364 s and 785 s with the first compiler, to about
+315–340 s and 700 s now (`lean`: 82 s and 151 s).
 
 Bugs the differential run found, each with a regression test (`ReferenceCountTests`, `ElaborationTests`):
 - `ptrAddrUnsafe` answered hash codes, which collide; `Expr.update*` then kept stale subterms. Objects now have unique
