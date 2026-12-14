@@ -68,6 +68,30 @@ generate (`x:Name` fields, `InitializeComponent`) are added to the compilation a
 document when missing, so code-behind binds to `Ns/MainWindow#okButton.`, which the XAML document defines. Resource keys
 are per-file symbols resolved via merged dictionaries and `App.xaml`.
 
+**Occurrence roles.** Besides `Definition`, C# references carry the ScipSharp
+[`OccurrenceRole`](../src/ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the
+[root README](../README.md#occurrence-roles-beyond-upstream-scip)) and the upstream `ReadAccess` / `WriteAccess`, from the
+semantic model and the `IOperation` tree (`CSharpOccurrenceRoles.cs`). They are added to the occurrences the walker records at
+an identifier; no occurrence is added for them. When a file is compiled by several projects or frameworks, the roles of its
+merged occurrences are OR-ed.
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the method of `M()`, `x.M()`, `x?.M()`, `T.M()`, also an extension method called on an instance | the invocation, when it binds to that method |
+| `Instantiation` | the class or struct of `new X(...)`, `new A.X(...)`, `new X { ... }` (the occurrence of the type, or of the constructor when the name binds to it) | the object creation |
+| `Raise` | the class of `throw new X(...)` and of the throw expression `?? throw new X(...)` (also `Instantiation`) | the throw |
+| `Catch` | the class of `catch (X)` / `catch (X e)` | the catch declaration |
+| `ReadAccess` | a field, property, local or parameter used as a value; also an `in` argument and the reference-type receiver of a member access | the operation |
+| `WriteAccess` | the target of `=`, of a deconstruction `(a, b) = …`, of an object-initializer member `new X { P = 1 }` and an `out` argument; with `ReadAccess` the target of `+=`-style and `??=` assignments, `++`/`--` and a `ref` argument | the operation |
+
+Not marked: declarations; a method used as a value (`Action a = x.M;`, `nameof(M)`), an event subscription (`E += h`), a
+delegate invoked (`handler()` is a read of `handler`); the type a static member is called on, a base type, `typeof(X)`;
+`throw e;` (an object raised again: `e` is a read); `Submit` and `Include` (C# has neither). No access on: `nameof(x)`, a named
+argument's parameter, `ref x` outside an argument and `&x` (aliases, not accesses), an event, an indexer, and a struct receiver
+that may change (`s.X = 1` and `s.Mutate()` leave `s` unmarked; `s.X` read or a `readonly` method keeps `ReadAccess`). Nothing
+inside an attribute is marked. Generic names (`M<T>()`, `new List<int>()`) and `new()` have no occurrence to mark. Visual Basic
+references are not marked yet.
+
 ### F# (`ScipSharp.Indexer.FSharp`)
 
 No upstream. Built on FSharp.Compiler.Service, the F# compiler as a library, used in process the way the .NET indexer uses

@@ -36,7 +36,9 @@ internal sealed class ScipCSharpSyntaxWalker : CSharpSyntaxVisitor
     {
         if (!node.IsVar)
         {
-            _scipDocumentIndexer.VisitOccurrence(_semanticModel.GetSymbolInfo(node).Symbol, node.GetLocation(), false);
+            var symbol = _semanticModel.GetSymbolInfo(node).Symbol;
+            var (access, roles) = symbol is null ? (0, OccurrenceRole.UnspecifiedOccurrenceRole) : CSharpOccurrenceRoles.Of(_semanticModel, node, symbol);
+            _scipDocumentIndexer.VisitOccurrence(symbol, node.GetLocation(), false, access, roles);
         }
 
         base.VisitIdentifierName(node);

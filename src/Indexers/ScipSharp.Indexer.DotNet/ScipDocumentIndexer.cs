@@ -293,24 +293,29 @@ internal sealed class ScipDocumentIndexer
         _doc.Symbols.Add(info);
     }
 
-    public void VisitOccurrence(ISymbol? symbol, Location location, bool isDefinition)
+    /// <summary>
+    /// Records an occurrence of <paramref name="symbol"/> at <paramref name="location"/>, with the upstream access bits
+    /// <paramref name="access"/> and the <see cref="OccurrenceRole"/>s <paramref name="roles"/> of a reference.
+    /// </summary>
+    public void VisitOccurrence(ISymbol? symbol, Location location, bool isDefinition, int access = 0, OccurrenceRole roles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         var span = location.GetMappedLineSpan();
-        VisitOccurrence(symbol, span.StartLinePosition, span.EndLinePosition, isDefinition);
+        VisitOccurrence(symbol, span.StartLinePosition, span.EndLinePosition, isDefinition, access, roles);
     }
 
     /// <summary>Records an occurrence of <paramref name="symbol"/> at a range of this document; returns its SCIP symbol, or null.</summary>
-    public string? VisitOccurrence(ISymbol? symbol, LinePosition start, LinePosition end, bool isDefinition)
+    public string? VisitOccurrence(ISymbol? symbol, LinePosition start, LinePosition end, bool isDefinition, int access = 0, OccurrenceRole roles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (symbol == null)
         {
             return null;
         }
 
-        var symbolRole = 0;
+        var symbolRole = access;
         if (isDefinition)
         {
-            symbolRole |= (int)SymbolRole.Definition;
+            symbolRole = (int)SymbolRole.Definition;
+            roles = OccurrenceRole.UnspecifiedOccurrenceRole;
         }
 
         var scip = CreateScipSymbol(symbol);
@@ -324,7 +329,8 @@ internal sealed class ScipDocumentIndexer
         var occurrence = new Occurrence
         {
             Symbol = scipSymbol,
-            SymbolRoles = symbolRole
+            SymbolRoles = symbolRole,
+            OccurrenceRoles = (int)roles,
         };
         _doc.Occurrences.Add(occurrence);
         SetRange(occurrence, start, end);
