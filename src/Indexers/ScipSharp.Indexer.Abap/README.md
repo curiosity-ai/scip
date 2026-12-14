@@ -322,6 +322,13 @@ Not marked: declarations and implementations (`METHODS`, `METHOD`, `REDEFINITION
 and `NEW #( )`, `THROW zcx( )` (the syntax check records nothing for it), and `NEW zcx( )` of a class whose super class is outside
 the sources (the syntax check does not find such a class, see below). Macros are not linked, so their calls are not marked either.
 
+Database tables also carry the upstream access roles (a change from earlier versions, where every table occurrence had role 0):
+the table, view or CDS entity an Open SQL statement names gets `ReadAccess` in `SELECT`, `SELECT … ENDSELECT`, `OPEN CURSOR` and
+`WITH`, and `WriteAccess` in `INSERT`, `UPDATE`, `MODIFY` and `DELETE` on a database table: on the table the statement changes
+(the first it names), while the tables of a subquery there are read. Static and statically known dynamic names (`FROM ('ZTAB')`)
+are both marked. A type use (`DATA ls TYPE ztab`, `TABLE OF ztab`) and the internal-table forms (`MODIFY itab`, `DELETE itab`,
+`INSERT … INTO TABLE itab`) have no access role on a table.
+
 ## Known gaps
 
 - Components: not linked are those of built-in structures (`sy-subrc`, `screen-name`), of dynamic accesses whose name is not

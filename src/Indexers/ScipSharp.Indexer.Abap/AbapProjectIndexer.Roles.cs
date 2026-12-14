@@ -64,6 +64,46 @@ internal sealed partial class AbapProjectIndexer
         }
     }
 
+    /// <summary>
+    /// The access of the <paramref name="index"/>th database table (in source order) of an Open SQL statement: the tables of
+    /// <c>SELECT</c>, <c>SELECT … ENDSELECT</c>, <c>OPEN CURSOR</c> and <c>WITH</c> are read; <c>INSERT</c>, <c>UPDATE</c>,
+    /// <c>MODIFY</c> and <c>DELETE</c> on a database table write the first one, the table they name, and read the others (those of a
+    /// subquery). Any other statement (a <c>TYPE ztable</c>, <c>MODIFY itab</c>) is no access.
+    /// </summary>
+    private static SymbolRole TableAccess(StatementNode s, int index) => s.Get() switch
+    {
+        St.Select or St.SelectLoop or St.OpenCursor or St.With or St.WithLoop => SymbolRole.ReadAccess,
+        St.InsertDatabase or St.UpdateDatabase or St.ModifyDatabase or St.DeleteDatabase => index == 0 ? SymbolRole.WriteAccess : SymbolRole.ReadAccess,
+        _ => SymbolRole.UnspecifiedSymbolRole,
+    };
+
+    /// <summary>
+    /// Adds the access of each database table an Open SQL statement names (<see cref="TableAccess"/>) to the occurrence of the table,
+    /// view or CDS entity (a type, <c>…#</c>) recorded at its name. A dynamic name (<c>FROM ('ZTAB')</c>) gets it where it is linked.
+    /// </summary>
+    private static void TableAccessOccurrences(FileState f, StatementNode s)
+    {
+        if (TableAccess(s, 0) == SymbolRole.UnspecifiedSymbolRole)
+        {
+            return;
+        }
+
+        var tables = s.FindAllExpressionsRecursive<Ex.DatabaseTable>();
+        for (var i = 0; i < tables.Count; i++)
+        {
+            if (tables[i].GetChildren() is [ExpressionNode { } d] && d.Get() is Ex.Dynamic)
+            {
+                continue;
+            }
+
+            var token = tables[i].GetFirstToken();
+            if (token.GetStart() is not VirtualPosition)
+            {
+                f.Mark(FileState.RangeOf(token), symbol => symbol.EndsWith('#'), (int)TableAccess(s, i));
+            }
+        }
+    }
+
     /// <summary>The class token of <c>RAISE [RESUMABLE] EXCEPTION NEW zcx( )</c> or <c>RAISE SHORTDUMP NEW zcx( )</c>.</summary>
     private static AbstractToken? RaisedNew(StatementNode s)
     {

@@ -528,15 +528,16 @@ internal sealed partial class AbapProjectIndexer
         }
 
         string? only = null;
-        foreach (var table in tables)
+        for (var i = 0; i < tables.Count; i++)
         {
+            var table = tables[i];
             if (table.GetChildren() is [ExpressionNode { } d] && d.Get() is Ex.Dynamic)
             {
                 foreach (var name in Names(f, d))
                 {
                     if (IsName(name.Text) && (!name.IsCandidate || IsProjectEntity(name.Text)))
                     {
-                        Emit(f, name, true, [new Hit(0, name.Text.Length, EntitySymbol(name.Text), Kind.Struct)]);
+                        Emit(f, name, true, [new Hit(0, name.Text.Length, EntitySymbol(name.Text), Kind.Struct)], TableAccess(s, i));
                         only = name.IsCandidate ? null : name.Text;
                     }
                 }

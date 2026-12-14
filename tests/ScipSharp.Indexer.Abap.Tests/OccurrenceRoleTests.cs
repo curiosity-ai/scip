@@ -124,11 +124,72 @@ public class OccurrenceRoleTests
         ENDFORM.
         """;
 
+    private const string TablXml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <abapGit version="v1.0.0" serializer="LCL_OBJECT_TABL" serializer_version="v1.0.0">
+         <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+          <asx:values>
+           <DD02V>
+            <TABNAME>$NAME</TABNAME>
+            <DDLANGUAGE>E</DDLANGUAGE>
+            <TABCLASS>TRANSP</TABCLASS>
+            <DDTEXT>test</DDTEXT>
+            <CONTFLAG>A</CONTFLAG>
+            <EXCLASS>1</EXCLASS>
+           </DD02V>
+           <DD03P_TABLE>
+            <DD03P>
+             <FIELDNAME>F1</FIELDNAME>
+             <KEYFLAG>X</KEYFLAG>
+             <ADMINFIELD>0</ADMINFIELD>
+             <INTTYPE>C</INTTYPE>
+             <INTLEN>000020</INTLEN>
+             <DATATYPE>CHAR</DATATYPE>
+             <LENG>000010</LENG>
+             <MASK>  CHAR</MASK>
+            </DD03P>
+            <DD03P>
+             <FIELDNAME>F2</FIELDNAME>
+             <ADMINFIELD>0</ADMINFIELD>
+             <INTTYPE>C</INTTYPE>
+             <INTLEN>000020</INTLEN>
+             <DATATYPE>CHAR</DATATYPE>
+             <LENG>000010</LENG>
+             <MASK>  CHAR</MASK>
+            </DD03P>
+           </DD03P_TABLE>
+          </asx:values>
+         </asx:abap>
+        </abapGit>
+        """;
+
+    private const string Database = """
+        REPORT zdb.
+        DATA ls TYPE ztab.
+        DATA lt TYPE STANDARD TABLE OF ztab WITH EMPTY KEY.
+        START-OF-SELECTION.
+          SELECT SINGLE * FROM ztab INTO @ls.
+          SELECT * FROM ztab INTO @ls.
+          ENDSELECT.
+          OPEN CURSOR WITH HOLD @DATA(lc) FOR SELECT * FROM ztab.
+          SELECT * FROM ('ZTAB') INTO TABLE @lt.
+          INSERT ztab FROM @ls.
+          UPDATE ztab SET f2 = 'x' WHERE f1 = 'a'.
+          MODIFY ztab FROM @ls.
+          DELETE FROM ztab WHERE f1 IN ( SELECT f1 FROM zsrc ).
+          DELETE ('ZTAB') FROM @ls.
+          MODIFY lt FROM ls INDEX 1.
+          DELETE lt INDEX 1.
+          INSERT ls INTO TABLE lt.
+        """;
+
     private sealed record Indexed(Index Index, Dictionary<string, string> Sources);
 
     private static readonly Lazy<Indexed> Built = new(() => Run(
         ("zif_i.intf.abap", Interface), ("zcx_base.clas.abap", BaseError), ("zcx_err.clas.abap", Error), ("zcx_other.clas.abap", Other), ("zcl_svc.clas.abap", Service),
-        ("zp.prog.abap", Main), ("zinc_top.prog.abap", "DATA gv_top TYPE i.\n"), ("zother.prog.abap", "REPORT zother.\n")));
+        ("zp.prog.abap", Main), ("zinc_top.prog.abap", "DATA gv_top TYPE i.\n"), ("zother.prog.abap", "REPORT zother.\n"),
+        ("zdb.prog.abap", Database), ("ztab.tabl.xml", TablXml.Replace("$NAME", "ZTAB", StringComparison.Ordinal)),
+        ("zsrc.tabl.xml", TablXml.Replace("$NAME", "ZSRC", StringComparison.Ordinal))));
 
     private static Indexed Run(params (string Name, string Text)[] files)
     {
@@ -330,5 +391,49 @@ public class OccurrenceRoleTests
         var definitions = Built.Value.Index.Documents.SelectMany(d => d.Occurrences).Where(o => SymbolRole.Definition.Matches(o)).ToList();
         await Assert.That(definitions).IsNotEmpty();
         await Assert.That(definitions.Where(o => (o.SymbolRoles & OccurrenceRoles.Mask) != 0).Select(o => o.Symbol)).IsEmpty();
+    }
+
+    private const int Read = (int)SymbolRole.ReadAccess;
+    private const int Write = (int)SymbolRole.WriteAccess;
+
+    private static async Task AssertAccess(string line, string text, int expected)
+    {
+        var roles = await RolesOf("zdb.prog.abap", line, text, "ZTAB#");
+        await Assert.That(roles & (Read | Write)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task TablesReadInOpenSqlAreRead()
+    {
+        await AssertAccess("SELECT SINGLE * FROM ztab", "ztab", Read);
+        await AssertAccess("SELECT * FROM ztab INTO @ls.", "ztab", Read);
+        await AssertAccess("OPEN CURSOR WITH HOLD", "ztab", Read);
+        await AssertAccess("SELECT * FROM ('ZTAB')", "ZTAB", Read);
+    }
+
+    [Test]
+    public async Task TablesChangedInOpenSqlAreWritten()
+    {
+        await AssertAccess("INSERT ztab FROM @ls.", "ztab", Write);
+        await AssertAccess("UPDATE ztab SET", "ztab", Write);
+        await AssertAccess("MODIFY ztab FROM @ls.", "ztab", Write);
+        await AssertAccess("DELETE FROM ztab WHERE", "ztab", Write);
+        await AssertAccess("DELETE ('ZTAB') FROM @ls.", "ZTAB", Write);
+        // the table of a subquery is read, not written
+        var roles = await RolesOf("zdb.prog.abap", "DELETE FROM ztab WHERE", "zsrc", "ZSRC#");
+        await Assert.That(roles & (Read | Write)).IsEqualTo(Read);
+    }
+
+    [Test]
+    public async Task TypesAndInternalTablesAreNoTableAccess()
+    {
+        await AssertAccess("DATA ls TYPE ztab.", "ztab", 0);
+        await AssertAccess("DATA lt TYPE STANDARD TABLE OF ztab", "ztab", 0);
+        foreach (var line in new[] { "MODIFY lt FROM ls INDEX 1.", "DELETE lt INDEX 1.", "INSERT ls INTO TABLE lt." })
+        {
+            var found = OnLine("zdb.prog.abap", line);
+            await Assert.That(found).IsNotEmpty();
+            await Assert.That(found.Where(o => o.Symbol.EndsWith('#') && (o.SymbolRoles & (Read | Write)) != 0).Select(o => o.Symbol)).IsEmpty();
+        }
     }
 }
