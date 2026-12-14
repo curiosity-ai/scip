@@ -15,8 +15,11 @@ namespaces, primary constructors, collection expressions, `Span`-based parsing w
 | `src/ScipSharp` | Core library: protobuf types (generated), `SymbolParser`, `SymbolFormatter`, `IndexWriter`. Port of `bindings/go/scip`. |
 | `src/ScipSharp.Indexing` | `IIndexer` abstraction + shared helpers used by every language indexer. |
 | `src/Indexers/ScipSharp.Indexer.*` | One project per language indexer (Java, TypeScript, Go, Rust, Clang, Ruby, Python, DotNet, Dart, Php, Abap; native, no upstream: Cobol, Vb6, Pli, Fortran, Delphi, Pascal, Sql, Cap, Ui5; on FSharp.Compiler.Service: FSharp). |
+| `src/Lean/Kernel` | **`ScipSharp.Lean.Kernel`** (vendored from `curiosity-ai/tenet` and renamed, ours to change): a library only (Lean 4 kernel, `.olean` reader, export reader; no CLI). Keeps its own license (MIT OR Apache-2.0), `.editorconfig` and pinned `AnalysisLevel`; record departures from upstream in `src/Lean/Kernel/UPSTREAM.md`. |
+| `src/Lean` | Lean frontend port in progress (`docs/LEAN-ELABORATOR-PLAN.md`): `ScipSharp.Lean.Runtime` (Lean runtime objects, RC, primitives, compacted-region reader) and `ScipSharp.Lean.Interpreter` (`.ir` decoder, IR interpreter). Not packable yet. Tests: `tests/ScipSharp.Lean.Tests` (skip without `LEAN_SYSROOT`). |
 | `src/ScipSharp.Cli` | The `scip` dotnet tool (port of `cmd/scip`) + `scip index <lang>` entry points. |
-| `tests/ScipSharp.Tests` | TUnit tests (Microsoft.Testing.Platform). |
+| `tests/ScipSharp.Tests` | TUnit tests (Microsoft.Testing.Platform). `tests/ScipSharp.Lean.Kernel.Tests` stays on xUnit v3 (also MTP) to remain close to upstream Tenet. |
+| `tools/lean-kernel` | Lean helper projects for the kernel tests (`edgecases`, `grh` subset of the Riemann hypothesis proof). |
 | `tools/sync-proto.sh` | Regenerates `src/ScipSharp/Protos/scip.proto` from `.reference/scip/scip.proto`. |
 | `.azure-devops/` | Build/test/pack/publish pipeline (NuGet packages + the `scip` tool). |
 | `.reference/` | **Read-only** upstream sources (Go SCIP + the per-language indexers). See below. |
@@ -52,6 +55,7 @@ Build output goes to `artifacts/` (via `ArtifactsPath`), not next to the project
 - UTF-16 strings are fine for SCIP symbol parsing: every delimiter is ASCII. SCIP *positions*, however, are defined
   in terms of the document's `position_encoding` — never assume UTF-16 offsets are the wire encoding.
 - Indexer projects reference only `ScipSharp.Indexing` (and via it `ScipSharp`); the CLI is the only project that references them all.
+  Exception: the Lean indexer also references `ScipSharp.Lean.Kernel` (its managed `.olean` reader resolves names from built dependencies).
 - Not-yet-ported indexers derive from `NotImplementedIndexer` and exit with code 2. Replace the base class when
   you implement one, and update `TODO.md`.
 - **Pure native port.** Indexers must not depend at runtime on external compilers/toolchains (node/tsc, javac, clang,

@@ -1,0 +1,7 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- The Lean frontend port (docs/LEAN-ELABORATOR-PLAN.md): not packed until it can elaborate (M4). -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

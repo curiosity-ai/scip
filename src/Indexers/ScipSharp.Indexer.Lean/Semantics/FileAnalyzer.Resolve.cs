@@ -83,6 +83,24 @@ internal sealed partial class FileAnalyzer
     private Decl? Alias(string name) =>
         _ws.Aliases.TryGetValue(name, out var target) ? _ws.Find(target, _file.Module) : null;
 
+    /// <summary>A dependency's declaration (from its <c>.olean</c>) named <paramref name="name"/>, if it may be named so.</summary>
+    private string? EnvExists(string name, bool atomic, bool checkProtected) =>
+        _ws.Env.Exists(name, atomic, checkProtected) ? name : null;
+
+    /// <summary>The dependency declaration an alias names: a project <c>export</c> of it, or one of the dependencies' own.</summary>
+    private string? EnvAlias(string name)
+    {
+        if (_ws.Aliases.TryGetValue(name, out var target) && _ws.Env.Find(target) is not null)
+        {
+            return target;
+        }
+
+        return _ws.Env.Alias(name);
+    }
+
+    /// <summary>A namespace of the project or of a dependency (a type is a namespace too).</summary>
+    private bool IsKnownNamespace(string name) => _ws.Namespaces.Contains(name) || _ws.Env.IsNamespace(name) || _ws.Env.IsType(name);
+
     /// <summary>Resolves <paramref name="parts"/>[0..n] as a global name, trying the longest prefix first; the rest are projections.</summary>
     private Resolution ResolveGlobal(List<string> parts)
     {
@@ -96,6 +114,11 @@ internal sealed partial class FileAnalyzer
                 if (Exists(id, false, false) is { } exact)
                 {
                     return new Resolution(exact, null, n);
+                }
+
+                if (EnvExists(id, false, false) is { } envExact)
+                {
+                    return new Resolution(null, envExact, n);
                 }
 
                 continue;
@@ -114,11 +137,26 @@ internal sealed partial class FileAnalyzer
                 {
                     return new Resolution(a, null, n);
                 }
+
+                if (EnvExists(candidate, atomic, checkProtected: true) is { } e)
+                {
+                    return new Resolution(null, e, n);
+                }
+
+                if (EnvAlias(candidate) is { } ea)
+                {
+                    return new Resolution(null, ea, n);
+                }
             }
 
             if (Exists(id, atomic, checkProtected: false) is { } plain)
             {
                 return new Resolution(plain, null, n);
+            }
+
+            if (EnvExists(id, atomic, checkProtected: false) is { } envPlain)
+            {
+                return new Resolution(null, envPlain, n);
             }
 
             foreach (var open in Opens())
@@ -130,10 +168,18 @@ internal sealed partial class FileAnalyzer
                         return _ws.Find(open.Target!, _file.Module) is { } t ? new Resolution(t, null, n) : new Resolution(null, open.Target, n);
                     }
 
-                    if (id.StartsWith(open.OpenedId + ".", StringComparison.Ordinal)
-                        && _ws.Find(open.Target + id[open.OpenedId!.Length..], _file.Module) is { } t2)
+                    if (id.StartsWith(open.OpenedId + ".", StringComparison.Ordinal))
                     {
-                        return new Resolution(t2, null, n);
+                        var longer = open.Target + id[open.OpenedId!.Length..];
+                        if (_ws.Find(longer, _file.Module) is { } t2)
+                        {
+                            return new Resolution(t2, null, n);
+                        }
+
+                        if (EnvExists(longer, false, false) is { } e2)
+                        {
+                            return new Resolution(null, e2, n);
+                        }
                     }
 
                     continue;
@@ -148,36 +194,46 @@ internal sealed partial class FileAnalyzer
                 {
                     return new Resolution(od, null, n);
                 }
+
+                if (EnvExists(Join(open.Namespace, id), atomic, checkProtected: true) is { } oe)
+                {
+                    return new Resolution(null, oe, n);
+                }
             }
 
             if (Alias(id) is { } alias && !(atomic && alias.Protected))
             {
                 return new Resolution(alias, null, n);
             }
+
+            if (EnvAlias(id) is { } envAlias)
+            {
+                return new Resolution(null, envAlias, n);
+            }
         }
 
         return default;
     }
 
-    /// <summary>Resolves a namespace name as <c>open</c>/<c>export</c> do; null when it is not a project namespace.</summary>
+    /// <summary>Resolves a namespace name as <c>open</c>/<c>export</c> do; null when it is neither a project namespace nor a dependency's.</summary>
     private string? ResolveNamespace(string id)
     {
         foreach (var ns in NamespacePrefixes(CurrentNamespace))
         {
-            if (_ws.Namespaces.Contains(Join(ns, id)))
+            if (IsKnownNamespace(Join(ns, id)))
             {
                 return Join(ns, id);
             }
         }
 
-        if (_ws.Namespaces.Contains(id))
+        if (IsKnownNamespace(id))
         {
             return id;
         }
 
         foreach (var open in Opens())
         {
-            if (!open.IsExplicit && _ws.Namespaces.Contains(Join(open.Namespace, id)))
+            if (!open.IsExplicit && IsKnownNamespace(Join(open.Namespace, id)))
             {
                 return Join(open.Namespace, id);
             }

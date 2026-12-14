@@ -36,6 +36,9 @@ internal sealed class Workspace
 
     public List<Decl> All { get; } = [];
 
+    /// <summary>Declarations of the dependencies, from their <c>.olean</c> files (empty when none were found or loading is off).</summary>
+    public LeanEnvironment Env { get; set; } = LeanEnvironment.Empty;
+
     public void Add(Decl d)
     {
         All.Add(d);
@@ -208,6 +211,25 @@ internal sealed class Workspace
         return Format(package, descriptors);
     }
 
+    /// <summary>
+    /// The symbol of a name that is not the project's: a dependency's declaration or namespace found in <see cref="Env"/>
+    /// (full name, its package, type prefixes as <c>#</c>), else the name as written with an empty package.
+    /// </summary>
+    public string ExternalSymbolOf(string name, bool isNamespace = false)
+    {
+        if (Env.Find(name) is { } c)
+        {
+            return Env.Symbol(name, isNamespace: false, c.Module.Package);
+        }
+
+        if (isNamespace && Env.IsNamespace(name))
+        {
+            return Env.Symbol(name, isNamespace: true, Env.NamespacePackage(name));
+        }
+
+        return ExternalSymbol(name, isNamespace);
+    }
+
     public static string ExternalSymbol(string name, bool isNamespace = false)
     {
         var parts = SplitName(name);
@@ -229,13 +251,13 @@ internal sealed class Workspace
         for (var i = 0; i < count; i++)
         {
             var prefix = JoinName(parts.Take(i + 1));
-            descriptors.Add(Desc(parts[i], IsType(prefix) ? Suffix.Type : Suffix.Namespace));
+            descriptors.Add(Desc(parts[i], IsType(prefix) || Env.IsType(prefix) ? Suffix.Type : Suffix.Namespace));
         }
     }
 
     private static SymbolDescriptor Desc(string name, Suffix suffix) => new() { Name = name, Suffix = suffix };
 
-    private static string Format(LeanPackage? package, List<SymbolDescriptor> descriptors)
+    internal static string Format(LeanPackage? package, List<SymbolDescriptor> descriptors)
     {
         var symbol = new Symbol
         {

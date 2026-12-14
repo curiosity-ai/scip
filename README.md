@@ -16,6 +16,7 @@ src/ScipSharp              core library (protobuf types, symbols, index writer)
 src/ScipSharp.Indexing     indexer abstractions
 src/Indexers/*        one project per language indexer
 src/ScipSharp.Cli          the `scip` dotnet tool
+src/Lean/Kernel            ScipSharp.Lean.Kernel: an independent Lean 4 kernel and .olean reader (from Tenet; see src/Lean/Kernel/UPSTREAM.md)
 tests/ScipSharp.Tests      TUnit tests
 .reference/           upstream Go SCIP and the language indexers being ported (read-only)
 ```
@@ -25,7 +26,7 @@ tests/ScipSharp.Tests      TUnit tests
 ```bash
 dotnet tool install -g ScipSharp.Cli  # the `scip` command
 scip index python --project-root .   # also: dotnet, java, typescript, go, rust, clang, ruby, dart, php, abap,
-                                     #       cobol, vb6, pli, fortran, delphi, pascal, sql, cap, ui5, fsharp
+                                     #       cobol, vb6, pli, fortran, delphi, pascal, sql, cap, ui5, fsharp, lean
 scip print index.scip
 ```
 
@@ -38,6 +39,7 @@ NuGet packages (all published from `main` by `.azure-devops/build-nuget.yml`):
 | `ScipSharp.Indexing` | indexer abstractions (`IIndexer`) |
 | `ScipSharp.Indexer.DotNet` / `.Java` / `.TypeScript` / `.Go` / `.Python` / `.Ruby` / `.Rust` / `.Clang` / `.Dart` / `.Php` / `.Abap` | one package per language indexer |
 | `ScipSharp.Indexer.Cobol` / `.Vb6` / `.Pli` / `.Fortran` / `.Delphi` / `.Pascal` / `.Sql` / `.Cap` / `.Ui5` / `.FSharp` / `.Lean` | one package per native language indexer |
+| `ScipSharp.Lean.Kernel` | [Lean kernel](src/Lean/Kernel/README.md) (derived from Tenet), as a library: an independent Lean 4 kernel, `.olean` reader and lean4export reader (MIT OR Apache-2.0) |
 
 ## Build & test
 

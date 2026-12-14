@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Lean 4 kernel (vendored and renamed from Tenet): Kernel, Olean and Export in one package, namespaces
+       ScipSharp.Lean.Kernel, .Olean and .Export. -->
+  <PropertyGroup>
+    <RootNamespace>ScipSharp.Lean.Kernel</RootNamespace>
+    <Description>An independent implementation of the Lean 4 kernel (expressions, universes, environments, type checking, definitional equality, inductive types, quotients), with readers for Lean .olean files and lean4export exports. Derived from Tenet.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>

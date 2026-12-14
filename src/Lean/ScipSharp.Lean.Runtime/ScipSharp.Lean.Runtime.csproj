@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ScipSharp.Lean.Runtime</RootNamespace>
+    <Description>The Lean 4 runtime in C#: object model, reference counts, primitives (lean_* functions) and the compacted-region reader for .olean/.ir files.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScipSharp.Lean.Interpreter" />
+    <InternalsVisibleTo Include="ScipSharp.Lean.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Kernel\ScipSharp.Lean.Kernel\ScipSharp.Lean.Kernel.csproj" />
+  </ItemGroup>
+</Project>

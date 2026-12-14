@@ -41,7 +41,10 @@ internal static class TestSupport
 
     public const string Ext = "scip-lean . . . ";
 
-    public static Index IndexDirectory(string dir, LeanOptions? options = null) => new LeanProjectIndexer(dir, options).Build();
+    /// <summary>Indexes a checked-in directory. Without explicit options the dependencies' .olean files are not read, so the
+    /// output does not depend on which Lean toolchain the machine has installed.</summary>
+    public static Index IndexDirectory(string dir, LeanOptions? options = null) =>
+        new LeanProjectIndexer(dir, options ?? new LeanOptions { Oleans = false }).Build();
 
     public static SymbolInformation Info(Index index, string symbol) =>
         index.Documents.SelectMany(static d => d.Symbols).Concat(index.ExternalSymbols).First(s => s.Symbol == symbol);

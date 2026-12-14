@@ -23,6 +23,13 @@ public sealed class LeanIndexer : IIndexer
              --package-manager=<m>     package manager in symbols (default: 'lake' when a lakefile exists, else '.')
              --auto-implicit=<bool>    override the lakefile's autoImplicit option
              --exclude=<path>          directory name or project-relative path to skip (repeatable)
+             --olean-path=<dir>        extra .olean search root, searched first (repeatable)
+             --no-oleans               do not read the dependencies' .olean files
+             --no-toolchain            do not look for the elan toolchain named by lean-toolchain
+
+        Names from dependencies are resolved against their compiled .olean files when they exist:
+        --olean-path, then .lake/build/lib/lean and .lake/packages/*/.lake/build/lib/lean, then the
+        elan toolchain of lean-toolchain. Run `lake build` (or `lake exe cache get` for Mathlib) first.
         """;
 
     public string Name => "lean";
@@ -36,6 +43,8 @@ public sealed class LeanIndexer : IIndexer
     {
         help = false;
         var exclude = new List<string>();
+        var oleanPaths = new List<string>();
+        bool oleans = true, toolchain = true;
         string? name = null, version = null, manager = null;
         bool? autoImplicit = null;
         for (var i = 0; i < args.Count; i++)
@@ -87,6 +96,21 @@ public sealed class LeanIndexer : IIndexer
                     exclude.Add(v);
                 }
             }
+            else if (arg.StartsWith("--olean-path", StringComparison.Ordinal))
+            {
+                if (Value("--olean-path") is { } v)
+                {
+                    oleanPaths.Add(v);
+                }
+            }
+            else if (arg == "--no-oleans")
+            {
+                oleans = false;
+            }
+            else if (arg == "--no-toolchain")
+            {
+                toolchain = false;
+            }
             else
             {
                 error.WriteLine($"unknown option '{arg}' (see --help)");
@@ -101,6 +125,9 @@ public sealed class LeanIndexer : IIndexer
             PackageManager = manager,
             AutoImplicit = autoImplicit,
             Exclude = exclude,
+            Oleans = oleans,
+            OleanPaths = oleanPaths,
+            Toolchain = toolchain,
         };
     }
 

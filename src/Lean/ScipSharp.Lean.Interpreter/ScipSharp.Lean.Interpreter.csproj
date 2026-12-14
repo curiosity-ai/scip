@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ScipSharp.Lean.Interpreter</RootNamespace>
+    <Description>Executes Lean 4's compiled IR (the .ir files Lean writes next to each .olean) on the C# Lean runtime.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScipSharp.Lean.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ScipSharp.Lean.Runtime\ScipSharp.Lean.Runtime.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ScipSharp.Lean.Tests</RootNamespace>
+    <NoWarn>$(NoWarn);CA1822;CA1859;CA1305;CA1307;CA1310;CA1861;CA1707;CA2007;CA1515</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <ProjectReference Include="..\..\src\Lean\ScipSharp.Lean.Interpreter\ScipSharp.Lean.Interpreter.csproj" />
+  </ItemGroup>
+</Project>

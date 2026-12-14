@@ -11,7 +11,7 @@ namespace ScipSharp.Indexer.Lean;
 /// names are resolved and one document per file is streamed out. Pure managed code: no <c>lean</c>, <c>lake</c> or
 /// language server.
 /// </summary>
-public sealed class LeanProjectIndexer(string projectRoot, LeanOptions? options = null, IReadOnlyList<string>? arguments = null, IIndexingProgress? progress = null)
+public sealed partial class LeanProjectIndexer(string projectRoot, LeanOptions? options = null, IReadOnlyList<string>? arguments = null, IIndexingProgress? progress = null)
 {
     public const string ToolName = "scip-lean";
 
@@ -70,6 +70,12 @@ public sealed class LeanProjectIndexer(string projectRoot, LeanOptions? options 
                 f.Tokens = Lexer.Lex(f.Text, extra);
                 f.Commands = CommandSplitter.Split(f.Tokens);
             }
+        }
+
+        // the dependencies' declarations, from their .olean files
+        if (_options.Oleans)
+        {
+            ws.Env = LoadEnvironment(files, ws);
         }
 
         // pass 1: declarations

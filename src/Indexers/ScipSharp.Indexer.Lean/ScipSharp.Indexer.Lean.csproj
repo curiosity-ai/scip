@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>ScipSharp.Indexer.Lean</RootNamespace>
-    <Description>Native C# SCIP indexer for Lean 4 (latest stable release, v4.36.0): Lake projects, declarations, namespaces, open/export scoping and references.</Description>
+    <Description>Native C# SCIP indexer for Lean 4 (latest stable release, v4.36.0): Lake projects, declarations, namespaces, open/export scoping and references; dependencies resolved from their .olean files (Tenet reader).</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ScipSharp.Indexer.Lean.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\ScipSharp.Indexing\ScipSharp.Indexing.csproj" />
+    <!-- ScipSharp.Lean.Kernel's .olean reader: the dependencies' declarations, read in managed code (no Lean toolchain is run). -->
+    <ProjectReference Include="..\..\Lean\Kernel\ScipSharp.Lean.Kernel\ScipSharp.Lean.Kernel.csproj" />
   </ItemGroup>
 </Project>
