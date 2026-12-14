@@ -7,7 +7,7 @@ namespace ScipSharp.Lean.Kernel;
 ///
 /// Kernel recursion follows the structure of the term being checked, and reduction can grow a term without bound:
 /// a definition that unfolds into itself, a mutated recursor, anything ill-typed enough to reduce forever. The
-/// unfolding limit (<see cref="TypeChecker.MaxUnfolds"/>) bounds how many unfoldings that takes, but not how deep
+/// unfolding limit (<see cref="KernelOptions.MaxUnfolds"/>) bounds how many unfoldings that takes, but not how deep
 /// the resulting term is, and a term can reach the bottom of a 512 MB stack long before it spends a hundred
 /// million unfoldings.
 ///

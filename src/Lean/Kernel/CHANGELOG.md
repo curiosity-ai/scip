@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (ScipSharp.Lean.Kernel)
+- **Configuration is `KernelOptions`, not environment variables.** The `LEAN_KERNEL_MAX_UNFOLDS`,
+  `LEAN_KERNEL_NO_FAILURE_CACHE`, `LEAN_KERNEL_NO_PRIMITIVE_CHECK`, `LEAN_KERNEL_COMPLETE_LEVELS` and
+  `LEAN_KERNEL_DEBUG_THROW` variables (and the process-wide statics they filled) are gone: set `MaxUnfolds`,
+  `CacheFailures`, `ValidatePrimitives`, `CompleteLevelEquality` and `CaptureErrorStacks` on a `KernelOptions` passed
+  as `Environment.Options`, `OleanCheckOptions.Kernel` or `CheckOptions.Kernel`. `LeanSearchPath.Sysroot` replaces
+  the implicit `LEAN_SYSROOT` read. Entries below that mention the variables describe the versions that had them.
+
+### Fixed (ScipSharp.Lean.Kernel)
+- **Lazy delta's argument-mismatch set no longer doubles as the not-defeq cache**, which made `IsDefEq` reject pairs
+  just proved equal by unfolding and sent two GRH theorems past 100M unfoldings (now 3.0 s and 7.9 s, Lean's counts).
+
 ### Added
 - **Traces record checking-mode inference as `Check`** and infer-only inference as `Infer`, so a replayer knows whether
   the checks checking mode adds (argument types against domains, domains are types, universe levels) are among a

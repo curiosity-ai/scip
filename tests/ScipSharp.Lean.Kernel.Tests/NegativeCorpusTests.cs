@@ -56,8 +56,8 @@ public class NegativeCorpusTests
         return cases;
     }
 
-    private static CheckResult Check(string path) =>
-        ExportChecker.Check(NdjsonReader.ReadFile(path));
+    private static CheckResult Check(string path, KernelOptions? kernel = null) =>
+        ExportChecker.Check(NdjsonReader.ReadFile(path), new CheckOptions { Kernel = kernel ?? KernelOptions.Default });
 
     [Fact]
     public void EveryFileInTheCorpusIsRejected()
@@ -105,22 +105,12 @@ public class NegativeCorpusTests
         foreach (Case c in LoadManifest(dir!).Where(x => x.DefenseOff is not null))
         {
             string path = Path.Combine(dir!, c.File);
-            bool savedValidate = Primitives.Validate;
-            try
-            {
-                // The switches are read from the environment at startup, so the test sets the flag they set
-                // rather than the variable itself.
-                Assert.Equal("LEAN_KERNEL_NO_PRIMITIVE_CHECK", c.DefenseOff);
-                Primitives.Validate = false;
-                CheckResult r = Check(path);
-                Assert.True(r.Success,
-                    $"{c.File} is still rejected with {c.DefenseOff} set, so it is not demonstrating that "
-                    + $"defense. It has to be a file the checker would otherwise accept ({c.Why})");
-            }
-            finally
-            {
-                Primitives.Validate = savedValidate;
-            }
+            // `defenseOff` names the KernelOptions switch; only one defense has one so far.
+            Assert.Equal("ValidatePrimitives", c.DefenseOff);
+            CheckResult r = Check(path, new KernelOptions { ValidatePrimitives = false });
+            Assert.True(r.Success,
+                $"{c.File} is still rejected with {c.DefenseOff} off, so it is not demonstrating that "
+                + $"defense. It has to be a file the checker would otherwise accept ({c.Why})");
         }
     }
 

@@ -26,6 +26,9 @@ public sealed class OleanCheckOptions
     /// <summary>Check only these constants (their units); everything else in the module is installed unchecked.</summary>
     public HashSet<Name>? Only { get; init; }
 
+    /// <summary>How the kernel checks (limits, caching, divergences from Lean); see <see cref="KernelOptions"/>.</summary>
+    public KernelOptions Kernel { get; init; } = KernelOptions.Default;
+
     /// <summary>
     /// Upper bound, in bytes, for the managed heap while checking; null (the default) means no bound. Past
     /// <see cref="MemoryBudgetTrimAt"/> of it the checker drops everything it can recompute (resolved constants,
@@ -397,7 +400,7 @@ public sealed class OleanChecker : IDisposable
         var result = new OleanCheckResult { ModulesLoaded = _modules.Count };
         long kernelTicks = 0, decodeTicks = 0;
         var total = Stopwatch.StartNew();
-        var env = new Environment();
+        var env = new Environment(options.Kernel);
         env.SetResolver(Resolve);
         // Quotient reduction is enabled for any environment that contains the quotient constants.
         if (Resolve(Quot.QuotName) is QuotInfo && Resolve(Quot.QuotLift) is QuotInfo)

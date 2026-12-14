@@ -81,6 +81,15 @@ kernel's own docs and changelog keep the name Tenet where they describe its hist
   `Primitives.Validate` switch. The Lean frontend's kernel bridge (`src/Lean`) sets it: the sampled checks of the
   well-founded bitwise operations could fail there and `Nat.land`/`Nat.shiftRight` were unfolded, so `decide` proofs Lean
   accepts were rejected.
+- **Options instead of environment variables.** Upstream reads `TENET_MAX_UNFOLDS`, `TENET_NO_FAILURE_CACHE`,
+  `TENET_NO_PRIMITIVE_CHECK`, `TENET_COMPLETE_LEVELS` and `TENET_DEBUG_THROW` into process-wide statics
+  (`TypeChecker.MaxUnfolds`, `TypeChecker.CacheFailures`, `Primitives.Validate`, `Level.CompleteEquality`,
+  `KernelException.CaptureStacks`). Here they are `KernelOptions` (`MaxUnfolds`, `CacheFailures`,
+  `ValidatePrimitives`, `CompleteLevelEquality`, `CaptureErrorStacks`), carried per environment
+  (`Environment.Options`, inherited by children; `OleanCheckOptions.Kernel`, `CheckOptions.Kernel`), and nothing is read
+  from the process environment. `Level.IsEquiv` takes the complete flag as a parameter; `TrustPrimitiveNames` is
+  `!Options.ValidatePrimitives`. `LeanSearchPath.AddToolchainFor` no longer reads `LEAN_SYSROOT`: set
+  `LeanSearchPath.Sysroot`. (`LeanSearchPath.AddFromEnvironment` still reads `LEAN_PATH`, but only when called.)
 - **Failure cache split.** `TypeChecker` kept Lean's `m_failure` (lazy delta: the arguments of `f a⃗ =?= f b⃗` did not
   match) and Tenet's own not-definitionally-equal cache (`CacheFailures`) in one set, so `IsDefEq` answered "not equal"
   for pairs lazy delta had just proved equal by unfolding. Never unsound (it only rejects more, and a rejection is

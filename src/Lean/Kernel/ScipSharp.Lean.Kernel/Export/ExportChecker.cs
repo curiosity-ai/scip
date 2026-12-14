@@ -20,6 +20,9 @@ public sealed class CheckOptions
     /// <summary>Only check these declarations (dependencies are added unchecked). Null checks everything.</summary>
     public HashSet<Name>? Only { get; init; }
 
+    /// <summary>How the kernel checks (limits, caching, divergences from Lean); see <see cref="KernelOptions"/>.</summary>
+    public KernelOptions Kernel { get; init; } = KernelOptions.Default;
+
     /// <summary>Keep going after a failure, adding the failed declaration unchecked so later ones can be checked.</summary>
     public bool ContinueOnError { get; init; } = true;
 
@@ -86,7 +89,7 @@ public static class ExportChecker
             return CheckParallel(file, options);
         }
         var result = new CheckResult();
-        var env = new Environment();
+        var env = new Environment(options.Kernel);
         env.UseRulesOf(file.Meta?.LeanVersion);
         result.Environment = env;
         var total = Stopwatch.StartNew();
@@ -456,7 +459,7 @@ public static class ExportChecker
 
     private static CheckResult CheckParallel(ExportFile file, CheckOptions options)
     {
-        var env = new Environment();
+        var env = new Environment(options.Kernel);
         env.UseRulesOf(file.Meta?.LeanVersion);
         using var tally = new Tally();
 
@@ -725,7 +728,7 @@ public static class ExportChecker
     {
         options ??= new CheckOptions();
         int jobs = Math.Max(1, options.Jobs);
-        var env = new Environment();
+        var env = new Environment(options.Kernel);
         using var tally = new Tally();
         var position = new System.Collections.Concurrent.ConcurrentDictionary<Name, int>();
         var file = new ExportFile();

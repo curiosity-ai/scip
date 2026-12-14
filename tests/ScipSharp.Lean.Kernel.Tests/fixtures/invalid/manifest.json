@@ -4,7 +4,7 @@
     "check returns true gets 0 failures faster. This corpus is the other half of that claim, and the number",
     "worth quoting next to the acceptance count.",
     "",
-    "`defenseOff` names the switch that turns off the defense a case targets. With it set, the file must be",
+    "`defenseOff` names the KernelOptions switch that turns off the defense a case targets. With it off, the file must be",
     "ACCEPTED IN FULL. Cases rejected by a core typing rule have no such switch, since there is nothing",
     "optional to turn off; for those, the harness still requires that the file parses to the end and that",
     "exactly one declaration fails, so a case cannot pass by being broken somewhere else."
@@ -14,7 +14,7 @@
       "file": "literal-type.ndjson",
       "why": "Declares its own Nat as a def of type Prop whose value is False, then boom : False := 3. The literal's type was asserted rather than derived, so 3 became a proof of False in a file with no axioms and no sorry.",
       "rejects": "boom",
-      "defenseOff": "LEAN_KERNEL_NO_PRIMITIVE_CHECK",
+      "defenseOff": "ValidatePrimitives",
       "found": "Real bug, fixed in 0.9.0. Found by reading lean4lean's divergences file; not reachable by mutation.",
       "outcome": "rejected"
     },
@@ -22,7 +22,7 @@
       "file": "primitive-body.ndjson",
       "why": "Declares Nat.add at the right type with a body returning its first argument, then bad : P 4 := h where h : P (Nat.add 2 2). Taking the arithmetic shortcut on the name makes Nat.add 2 2 reduce to 4, which the body it was given does not.",
       "rejects": "bad",
-      "defenseOff": "LEAN_KERNEL_NO_PRIMITIVE_CHECK",
+      "defenseOff": "ValidatePrimitives",
       "found": "Real bug, fixed in 0.9.0. Found by reading lean4lean's divergences file; not reachable by mutation.",
       "outcome": "rejected"
     },

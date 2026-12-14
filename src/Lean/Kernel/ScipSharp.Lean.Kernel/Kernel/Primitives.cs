@@ -37,10 +37,6 @@ public enum Primitive
 /// <summary>Whether a primitive may be short-circuited in this environment, decided once and remembered.</summary>
 public static class Primitives
 {
-    /// <summary>Turn the check off and take every shortcut on the name alone, as Lean's kernel does.</summary>
-    public static bool Validate { get; set; } =
-        System.Environment.GetEnvironmentVariable("LEAN_KERNEL_NO_PRIMITIVE_CHECK") is null;
-
     private static readonly Name Nat = Name.Of("Nat");
     private static readonly Name Bool = Name.Of("Bool");
 

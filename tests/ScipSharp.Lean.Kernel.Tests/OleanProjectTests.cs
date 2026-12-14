@@ -25,7 +25,7 @@ public class OleanProjectTests(ITestOutputHelper output)
         long budget = long.TryParse(System.Environment.GetEnvironmentVariable("LEAN_KERNEL_PROJECT_BUDGET_MB"), out long mb) ? mb << 20 : 2048L << 20;
         bool all = System.Environment.GetEnvironmentVariable("LEAN_KERNEL_PROJECT_ALL") == "1";
 
-        var search = new LeanSearchPath();
+        var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
         search.AddFromEnvironment();
         foreach (string f in files)
         {

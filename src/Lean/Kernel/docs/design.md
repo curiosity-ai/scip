@@ -50,7 +50,7 @@ keep verdicts identical to the reference, `Environment.Add` and `Validate` run a
 rejected declaration a second time with the failure cache off (`TypeChecker.FaithfulScope`)
 and report only that result. Accepted declarations are never re-run; a rejection costs
 about twice the time, except a rejection by the unfolding limit (`DeterministicTimeoutException`),
-which is final: the faithful mode could only repeat the work. `LEAN_KERNEL_NO_FAILURE_CACHE=1` disables the fast mode entirely; the
+which is final: the faithful mode could only repeat the work. `KernelOptions.CacheFailures = false` disables the fast mode entirely; the
 differential tests (docs/testing.md) are run both ways.
 
 The re-check is not theoretical: of the 765,497 declarations in Mathlib and its
@@ -305,7 +305,7 @@ Two hypotheses, measured on all of Mathlib, four jobs, quiet machine:
 | | CPU | wall | peak RSS |
 | --- | --- | --- | --- |
 | baseline | 1815.7s | 574.7s | 8.88 GB |
-| `LEAN_KERNEL_NO_FAILURE_CACHE=1` | 1760.2s | 564.1s | 8.48 GB |
+| `CacheFailures = false` | 1760.2s | 564.1s | 8.48 GB |
 | `--no-compare` | **1505.5s** | 475.1s | 7.55 GB |
 
 **The failure cache is not it.** Disabling it entirely, along with the 924 faithful retries it causes, moves

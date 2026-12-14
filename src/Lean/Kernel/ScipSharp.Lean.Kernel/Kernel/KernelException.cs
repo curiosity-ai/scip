@@ -3,14 +3,14 @@ namespace ScipSharp.Lean.Kernel;
 /// <summary>Raised when a declaration or expression fails to check. The message is meant to be read by a person.</summary>
 public class KernelException : Exception
 {
-    /// <summary>When true, every kernel error records the managed stack at the point it was raised (for debugging the checker itself).</summary>
-    public static bool CaptureStacks { get; set; } = System.Environment.GetEnvironmentVariable("LEAN_KERNEL_DEBUG_THROW") is not null;
+    /// <summary>Set while an environment whose <see cref="KernelOptions.CaptureErrorStacks"/> is on adds a declaration.</summary>
+    [ThreadStatic] internal static bool t_captureStacks;
 
     public string? RaisedAt { get; }
 
     public KernelException(string message) : base(message)
     {
-        if (CaptureStacks)
+        if (t_captureStacks)
         {
             RaisedAt = System.Environment.StackTrace;
         }
@@ -61,14 +61,14 @@ public sealed class RecursionLimitException : KernelException
 }
 
 /// <summary>
-/// The per-declaration unfolding limit (<see cref="TypeChecker.MaxUnfolds"/>) was exceeded. Reported like any other
+/// The per-declaration unfolding limit (<see cref="KernelOptions.MaxUnfolds"/>) was exceeded. Reported like any other
 /// rejection, but never re-checked in the faithful mode: the reference algorithm without failure caching would only
 /// repeat the work.
 /// </summary>
 public sealed class DeterministicTimeoutException : KernelException
 {
     public DeterministicTimeoutException(long limit)
-        : base($"deterministic timeout: more than {limit} definition unfoldings while checking one declaration (TypeChecker.MaxUnfolds)")
+        : base($"deterministic timeout: more than {limit} definition unfoldings while checking one declaration (KernelOptions.MaxUnfolds)")
     {
     }
 }

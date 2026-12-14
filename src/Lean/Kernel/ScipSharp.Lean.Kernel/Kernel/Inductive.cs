@@ -456,7 +456,7 @@ public static class Inductive
                     _resultLevel = lvl;
                     _isNotZero = lvl.IsNotZero();
                 }
-                else if (!Level.IsEquiv(lvl, _resultLevel))
+                else if (!Level.IsEquiv(lvl, _resultLevel, _env.Options.CompleteLevelEquality))
                 {
                     throw new KernelException("mutually inductive types must live in the same universe");
                 }

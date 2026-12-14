@@ -246,7 +246,7 @@ public class OleanCheckerTests
         {
             return;
         }
-        var search = new LeanSearchPath();
+        var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
         search.Add(lib);
         using var checker = new OleanChecker(search);
         Name prelude = Name.Of("Init", "Prelude");
@@ -265,7 +265,7 @@ public class OleanCheckerTests
         {
             return;
         }
-        var search = new LeanSearchPath();
+        var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
         search.Add(lib);
         using var checker = new OleanChecker(search);
         Name core = Name.Of("Init", "Core");
@@ -319,7 +319,7 @@ public class OleanCheckerTests
             return; // the corpus is built by `lake build` in tools/lean-kernel/edgecases; skip where it has not been
         }
 
-        var search = new LeanSearchPath();
+        var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
         search.AddFromEnvironment();
         search.AddAroundOleanFile(module);
         using var checker = new OleanChecker(search);
@@ -366,7 +366,7 @@ public class OleanCheckerTests
 
         (int Checked, int Failed, string Failures) Run(int jobs)
         {
-            var search = new LeanSearchPath();
+            var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
             search.AddFromEnvironment();
             search.AddAroundOleanFile(path);
             using var checker = new OleanChecker(search);

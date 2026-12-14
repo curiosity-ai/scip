@@ -43,7 +43,7 @@ demand), Release build, 4 workers, an 8 GB hard budget:
 | 51,767 | 2 | 3,270 s (kernel 4,877 s summed) | 6,554 MB | 6,260 MB | 48 / 27 / 0 |
 
 Both failures are the kernel's own per-declaration limit (`TypeChecker.MaxUnfolds`, 100,000,000 definition unfoldings,
-`LEAN_KERNEL_MAX_UNFOLDS` to raise it), not rejections: `TorsionCoeff.mulClass_naturality` (887 s before the limit hit) and
+`KernelOptions.MaxUnfolds` to raise it), not rejections: `TorsionCoeff.mulClass_naturality` (887 s before the limit hit) and
 `hasLineFormula_tiltTheory` (721 s), both in `Lib.Cohomology.ProjectiveLine`. The next slowest took 75 s.
 
 **Fixed since.** The cause was a cache bug, not the algorithm: the type checker kept Lean's lazy-delta record "the

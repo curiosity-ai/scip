@@ -25,7 +25,7 @@ public class OleanScopeTests
     private static OleanChecker Load()
     {
         string dir = Path.GetDirectoryName(Fixture("A.olean"))!;
-        var search = new LeanSearchPath();
+        var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
         search.Add(dir);
         var checker = new OleanChecker(search);
         checker.Load(new[]

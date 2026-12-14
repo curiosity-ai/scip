@@ -85,13 +85,21 @@ public sealed class LeanSearchPath
         }
     }
 
-    /// <summary>The elan toolchain whose Lean version string matches, if installed under <c>~/.elan/toolchains</c>.</summary>
+    /// <summary>
+    /// A Lean installation (the directory holding <c>bin/</c> and <c>lib/lean</c>) whose library
+    /// <see cref="AddToolchainFor"/> adds first. Never read from <c>LEAN_SYSROOT</c>: set it explicitly.
+    /// </summary>
+    public string? Sysroot { get; set; }
+
+    /// <summary>
+    /// The core library for <paramref name="leanVersion"/>: <see cref="Sysroot"/>'s if set, then the elan toolchain whose
+    /// version string matches, if installed under <c>~/.elan/toolchains</c>.
+    /// </summary>
     public void AddToolchainFor(string leanVersion)
     {
-        string? sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT");
-        if (!string.IsNullOrEmpty(sysroot))
+        if (!string.IsNullOrEmpty(Sysroot))
         {
-            Add(Path.Combine(sysroot, "lib", "lean"));
+            Add(Path.Combine(Sysroot, "lib", "lean"));
         }
         string home = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
         string toolchains = Path.Combine(home, ".elan", "toolchains");

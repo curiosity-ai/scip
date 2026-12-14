@@ -17,7 +17,7 @@ public class MemoryBudgetTests
     private static OleanCheckResult CheckCollide(OleanCheckOptions options)
     {
         string dir = Fixture("olean", "collide");
-        var search = new LeanSearchPath();
+        var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
         search.Add(dir);
         using var checker = new OleanChecker(search);
         checker.Load([(Name.Parse("A"), Path.Combine(dir, "A.olean")), (Name.Parse("B"), Path.Combine(dir, "B.olean"))]);
@@ -103,7 +103,7 @@ public class MemoryBudgetTests
 
         OleanCheckResult Run(long? budget)
         {
-            var search = new LeanSearchPath();
+            var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
             search.Add(lib);
             using var checker = new OleanChecker(search);
             Name prelude = Name.Parse("Init.Prelude");

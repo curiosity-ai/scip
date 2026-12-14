@@ -108,20 +108,14 @@ public class AttackTests
         Assert.False(env.PrimitiveOk(Primitive.NatPow));
         Assert.Equal(huge, new TypeChecker(env).Whnf(huge));
 
-        bool saved = Primitives.Validate;
-        try
+        env.Options = env.Options with { ValidatePrimitives = false };
         {
-            Primitives.Validate = false;
             var tc = new TypeChecker(env);
             var ex = Assert.Throws<KernelException>(() => tc.Whnf(huge));
             Assert.Contains("refused", ex.Message, StringComparison.Ordinal);
             // and a merely large one computes
             Expr ok = Expr.MkApp(Expr.Const(Name.Of("Nat", "pow"), []), Expr.NatLit(2), Expr.NatLit(100));
             Assert.Equal(Expr.NatLit(BigInteger.Pow(2, 100)), tc.Whnf(ok));
-        }
-        finally
-        {
-            Primitives.Validate = saved;
         }
     }
 

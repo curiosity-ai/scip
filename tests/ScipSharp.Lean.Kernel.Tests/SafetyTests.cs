@@ -366,7 +366,7 @@ public class SafetyTests
 
         foreach (string init in libs)
         {
-            var search = new ScipSharp.Lean.Kernel.Olean.LeanSearchPath();
+            var search = new ScipSharp.Lean.Kernel.Olean.LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
             search.AddFromEnvironment();
             search.AddAroundOleanFile(init);
             using var checker = new ScipSharp.Lean.Kernel.Olean.OleanChecker(search);
@@ -499,15 +499,37 @@ public class SafetyTests
         Assert.IsType<RecursionLimitException>(e);
     }
 
+    /// <summary>
+    /// Kernel options belong to an environment (and the children made from it), not to the process: a tight unfolding
+    /// limit on one environment leaves another checking with the default.
+    /// </summary>
+    [Fact]
+    public void KernelOptionsArePerEnvironmentAndInherited()
+    {
+        Environment tight = LoadFixture();
+        tight.Add(new DefinitionDecl(Name.Of("loop"), [], NatE, Expr.Const(Name.Of("loop"), []), ReducibilityHints.Regular(1), DefinitionSafety.Unsafe));
+        tight.Options = new KernelOptions { MaxUnfolds = 1_000, CacheFailures = false };
+        Environment child = tight.CreateChild();
+        Assert.Same(tight.Options, child.Options);
+        Assert.Throws<DeterministicTimeoutException>(() =>
+            new TypeChecker(child, safety: DefinitionSafety.Unsafe).Whnf(Expr.Const(Name.Of("loop"), [])));
+
+        Environment other = LoadFixture();
+        Assert.Same(KernelOptions.Default, other.Options);
+        Assert.Equal(100_000_000, other.Options.MaxUnfolds);
+        Assert.True(other.Options.ValidatePrimitives);
+        other.TrustPrimitiveNames = true;
+        Assert.False(other.Options.ValidatePrimitives);
+        Assert.True(KernelOptions.Default.ValidatePrimitives);
+    }
+
     [Fact]
     public void NonTerminatingUnsafeDefinitionHitsTheUnfoldLimit()
     {
         Environment env = LoadFixture();
         // unsafe def loop : Nat := loop
         env.Add(new DefinitionDecl(Name.Of("loop"), [], NatE, Expr.Const(Name.Of("loop"), []), ReducibilityHints.Regular(1), DefinitionSafety.Unsafe));
-        long saved = TypeChecker.MaxUnfolds;
-        TypeChecker.MaxUnfolds = 10_000;
-        try
+        env.Options = env.Options with { MaxUnfolds = 10_000 };
         {
             var tc = new TypeChecker(env, safety: DefinitionSafety.Unsafe);
             var ex = Assert.Throws<DeterministicTimeoutException>(() => tc.Whnf(Expr.Const(Name.Of("loop"), [])));
@@ -521,10 +543,6 @@ public class SafetyTests
             Expr refl = Expr.MkApp(Expr.Const(Name.Of("Eq", "refl"), [Level.One]), NatE, Expr.NatLit(3));
             Assert.Throws<DeterministicTimeoutException>(() => env.Add(new DefinitionDecl(Name.Of("loop2"), [], eq, refl, ReducibilityHints.Regular(1), DefinitionSafety.Unsafe)));
             Assert.Null(env.Find(Name.Of("loop2")));
-        }
-        finally
-        {
-            TypeChecker.MaxUnfolds = saved;
         }
     }
 

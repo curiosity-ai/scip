@@ -25,7 +25,8 @@ public sealed class TypeChecker
     /// Upper bound on definition unfoldings per checker. Lean bounds kernel work with a heartbeat limit; without a
     /// bound, an unsafe definition such as <c>unsafe def f : Nat := f</c> would make normalization spin forever.
     /// </summary>
-    public static long MaxUnfolds { get; set; } = System.Environment.GetEnvironmentVariable("LEAN_KERNEL_MAX_UNFOLDS") is string mu && long.TryParse(mu, out long muv) && muv > 0 ? muv : 100_000_000;
+    private readonly long _maxUnfolds;
+    private readonly bool _completeLevels;
 
     private long _unfolds;
 
@@ -160,7 +161,7 @@ public sealed class TypeChecker
     /// Lean's 656K).
     /// </summary>
     private HashSet<(Expr, Expr)> _failure = new();
-    /// <summary>Pairs <see cref="IsDefEq"/> found not definitionally equal (outside eager-reduce mode); see <see cref="CacheFailures"/>.</summary>
+    /// <summary>Pairs <see cref="IsDefEq"/> found not definitionally equal (outside eager-reduce mode); see <see cref="KernelOptions.CacheFailures"/>.</summary>
     private HashSet<(Expr, Expr)> _notDefEq = new();
     private int _epoch = MemoryPressure.Epoch;
 
@@ -213,7 +214,10 @@ public sealed class TypeChecker
         Env = env;
         Lctx = lctx ?? new LocalContext();
         _safety = safety;
-        _cacheFailures = CacheFailures && !t_faithful;
+        KernelOptions options = env.Options;
+        _cacheFailures = options.CacheFailures && !t_faithful;
+        _maxUnfolds = options.MaxUnfolds;
+        _completeLevels = options.CompleteLevelEquality;
         _trace = KernelTrace.Current;
     }
 
@@ -1180,9 +1184,9 @@ public sealed class TypeChecker
                     Stats.CountUnfold(((ConstExpr)t1.GetAppFn()).Name);
                     Stats.UnfoldWhnf();
                 }
-                if (++_unfolds > MaxUnfolds)
+                if (++_unfolds > _maxUnfolds)
                 {
-                    throw new DeterministicTimeoutException(MaxUnfolds);
+                    throw new DeterministicTimeoutException(_maxUnfolds);
                 }
                 t = next;
             }
@@ -1232,7 +1236,7 @@ public sealed class TypeChecker
         return IsDefEq(ExprOps.InstantiateRev(tt, subst), ExprOps.InstantiateRev(ss, subst));
     }
 
-    private static bool IsDefEqLevels(Level[] a, Level[] b)
+    private bool IsDefEqLevels(Level[] a, Level[] b)
     {
         if (a.Length != b.Length)
         {
@@ -1240,7 +1244,7 @@ public sealed class TypeChecker
         }
         for (int i = 0; i < a.Length; i++)
         {
-            if (!Level.IsEquiv(a[i], b[i]))
+            if (!Level.IsEquiv(a[i], b[i], _completeLevels))
             {
                 return false;
             }
@@ -1279,7 +1283,7 @@ public sealed class TypeChecker
                 case SortExpr ts:
                     {
                         Rules.Hit(Rule.DefEqSort);
-                        bool ok = Level.IsEquiv(ts.Level, ((SortExpr)s).Level);
+                        bool ok = Level.IsEquiv(ts.Level, ((SortExpr)s).Level, _completeLevels);
                         if (ok) { _trace?.Step(Rule.DefEqSort, t, s); }
                         return ToLBool(ok);
                     }
@@ -1459,9 +1463,9 @@ public sealed class TypeChecker
     {
         Stats.UnfoldLazy();
         Rules.Hit(Rule.DeltaLazy);
-        if (++_unfolds > MaxUnfolds)
+        if (++_unfolds > _maxUnfolds)
         {
-            throw new DeterministicTimeoutException(MaxUnfolds);
+            throw new DeterministicTimeoutException(_maxUnfolds);
         }
         ConstantInfo? dt = IsDelta(tn);
         ConstantInfo? ds = IsDelta(sn);
@@ -1869,14 +1873,6 @@ public sealed class TypeChecker
         return false;
     }
 
-    /// <summary>
-    /// When true, failed definitional-equality checks are cached too. The reference kernel caches only successes
-    /// (definitional equality is not transitive, so reusing a failure can make the check stricter), which on some
-    /// Mathlib declarations repeats the same failing comparison hundreds of times. A cached failure can never turn a
-    /// rejection into an acceptance, so this mode accepts a subset of what the faithful mode accepts; callers re-check
-    /// a rejected declaration with <see cref="FaithfulScope"/> before reporting it. Default: on.
-    /// </summary>
-    public static bool CacheFailures { get; set; } = System.Environment.GetEnvironmentVariable("LEAN_KERNEL_NO_FAILURE_CACHE") is null;
 
     [ThreadStatic] private static bool t_faithful;
     private readonly bool _cacheFailures;

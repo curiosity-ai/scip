@@ -10,7 +10,7 @@ namespace ScipSharp.Lean.Kernel.Tests;
 /// turns on that. Lean's kernel does not, and neither did Tenet. con-leche does, and showed it: on a mutated
 /// `Init.Core` it accepts `PULift.noConfusion` where Lean rejects it and Tenet rejected it too.
 ///
-/// `Level.CompleteEquality` decides those pairs by case analysis on which parameters can be zero. It is off by
+/// `KernelOptions.CompleteLevelEquality` decides those pairs by case analysis on which parameters can be zero. It is off by
 /// default, because deciding more than Lean is a divergence rather than an improvement unless it is asked for.
 /// </summary>
 public class LevelCompletenessTests
@@ -20,17 +20,22 @@ public class LevelCompletenessTests
     private static readonly Level U = Level.Param(Name.Of("u"));
     private static readonly Level One = Level.Succ(Level.Zero);
 
+    private static bool s_complete;
+
+    /// <summary><see cref="Level.IsEquiv"/> with <see cref="KernelOptions.CompleteLevelEquality"/> as <see cref="With"/> set it.</summary>
+    private static bool Eq(Level a, Level b) => Level.IsEquiv(a, b, s_complete);
+
     private static T With<T>(bool complete, Func<T> f)
     {
-        bool saved = Level.CompleteEquality;
+        bool saved = s_complete;
         try
         {
-            Level.CompleteEquality = complete;
+            s_complete = complete;
             return f();
         }
         finally
         {
-            Level.CompleteEquality = saved;
+            s_complete = saved;
         }
     }
 
@@ -43,8 +48,8 @@ public class LevelCompletenessTests
         Level b = Level.IMaxRaw(Level.MaxRaw(Level.MaxRaw(One, R), S), U);
 
         // `max r 1` is at least 1 for every assignment, so the inner imax is a max and the two are one universe.
-        Assert.False(With(false, () => Level.IsEquiv(a, b)));
-        Assert.True(With(true, () => Level.IsEquiv(a, b)));
+        Assert.False(With(false, () => Eq(a, b)));
+        Assert.True(With(true, () => Eq(a, b)));
     }
 
     [Fact]
@@ -52,14 +57,14 @@ public class LevelCompletenessTests
     {
         With(true, () =>
         {
-            Assert.False(Level.IsEquiv(Level.Succ(U), U));
-            Assert.False(Level.IsEquiv(Level.MaxRaw(U, S), Level.MaxRaw(U, R)));
-            Assert.False(Level.IsEquiv(Level.IMaxRaw(U, S), Level.IMaxRaw(U, R)));
+            Assert.False(Eq(Level.Succ(U), U));
+            Assert.False(Eq(Level.MaxRaw(U, S), Level.MaxRaw(U, R)));
+            Assert.False(Eq(Level.IMaxRaw(U, S), Level.IMaxRaw(U, R)));
             // imax u s and max u s part company exactly when s is zero, and the case analysis finds that.
-            Assert.False(Level.IsEquiv(Level.IMaxRaw(U, S), Level.MaxRaw(U, S)));
+            Assert.False(Eq(Level.IMaxRaw(U, S), Level.MaxRaw(U, S)));
             // ...while agreeing when the right-hand side cannot be zero.
-            Assert.True(Level.IsEquiv(Level.IMaxRaw(U, Level.Succ(S)), Level.MaxRaw(U, Level.Succ(S))));
-            Assert.False(Level.IsEquiv(Level.Zero, One));
+            Assert.True(Eq(Level.IMaxRaw(U, Level.Succ(S)), Level.MaxRaw(U, Level.Succ(S))));
+            Assert.False(Eq(Level.Zero, One));
             return 0;
         });
     }
@@ -79,9 +84,9 @@ public class LevelCompletenessTests
         {
             foreach (Level y in levels)
             {
-                if (With(false, () => Level.IsEquiv(x, y)))
+                if (With(false, () => Eq(x, y)))
                 {
-                    Assert.True(With(true, () => Level.IsEquiv(x, y)), $"{x} vs {y}");
+                    Assert.True(With(true, () => Eq(x, y)), $"{x} vs {y}");
                 }
             }
         }

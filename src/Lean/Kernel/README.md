@@ -416,7 +416,7 @@ that precede it in the export, exactly as when Lean checked it.
 
 Tenet caches failed definitional-equality checks, which the reference kernel does not, and
 re-checks a rejected declaration without the cache so verdicts match Lean's exactly; set
-`LEAN_KERNEL_NO_FAILURE_CACHE=1` to run the reference algorithm alone (docs/design.md).
+`KernelOptions.CacheFailures = false` to run the reference algorithm alone (docs/design.md).
 
 ## Use it in a Lean project's CI
 

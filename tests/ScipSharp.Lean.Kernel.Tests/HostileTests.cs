@@ -37,19 +37,11 @@ public class HostileTests
              new Constructor(Name.Of("Nat", "succ"), Expr.Arrow(nat, nat))])], false));
     }
 
-    /// <summary>Run an attack with the primitive defenses down, to show the defense is what refuses it.</summary>
-    private static T WithoutDefenses<T>(Func<T> f)
+    /// <summary>The environment with the primitive defenses down, to show the defense is what refuses an attack.</summary>
+    private static Environment WithoutDefenses(Environment env)
     {
-        bool saved = Primitives.Validate;
-        try
-        {
-            Primitives.Validate = false;
-            return f();
-        }
-        finally
-        {
-            Primitives.Validate = saved;
-        }
+        env.Options = env.Options with { ValidatePrimitives = false };
+        return env;
     }
 
     // ---------------------------------------------------------------- the type a literal denotes
@@ -77,7 +69,8 @@ public class HostileTests
         Assert.Throws<KernelException>(() => guarded.Add(Boom()));
         Assert.Null(guarded.Find(Name.Of("boom")));
 
-        Environment open = WithoutDefenses(() => { var e = Build(); e.Add(Boom()); return e; });
+        Environment open = WithoutDefenses(Build());
+        open.Add(Boom());
         Assert.NotNull(open.Find(Name.Of("boom")));
         Assert.Empty(Replay.AxiomsOf(open.Find, Name.Of("boom")).Axioms);
     }
@@ -108,13 +101,9 @@ public class HostileTests
         Assert.False(new TypeChecker(guarded).IsDefEq(add22, Expr.NatLit(4)));
         Assert.True(new TypeChecker(guarded).IsDefEq(add22, Expr.NatLit(2)));   // what the file actually says
 
-        WithoutDefenses(() =>
-        {
-            Environment open = Build();
-            Assert.True(new TypeChecker(open).IsDefEq(add22, Expr.NatLit(4)));
-            Assert.False(new TypeChecker(open).IsDefEq(add22, Expr.NatLit(2)));
-            return 0;
-        });
+        Environment open = WithoutDefenses(Build());
+        Assert.True(new TypeChecker(open).IsDefEq(add22, Expr.NatLit(4)));
+        Assert.False(new TypeChecker(open).IsDefEq(add22, Expr.NatLit(2)));
     }
 
     // ---------------------------------------------------------------- what a string literal expands through
@@ -313,12 +302,8 @@ public class HostileTests
         Assert.True(new TypeChecker(env).IsDefEq(beq01, Expr.Const(Name.Of("Bool", "true"), [])));
         Assert.False(new TypeChecker(env).IsDefEq(beq01, Expr.Const(Name.Of("Bool", "false"), [])));
 
-        WithoutDefenses(() =>
-        {
-            // With the check off the shortcut fires on the name and contradicts the body it was given.
-            Assert.True(new TypeChecker(env).IsDefEq(beq01, Expr.Const(Name.Of("Bool", "false"), [])));
-            return 0;
-        });
+        // With the check off the shortcut fires on the name and contradicts the body it was given.
+        Assert.True(new TypeChecker(WithoutDefenses(env)).IsDefEq(beq01, Expr.Const(Name.Of("Bool", "false"), [])));
     }
 
     // ---------------------------------------------------------------- an annotation that switches the checker's mode

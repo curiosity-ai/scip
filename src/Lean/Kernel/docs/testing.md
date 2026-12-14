@@ -703,7 +703,7 @@ and no disagreements.
 
 Since Tenet caches failed definitional-equality checks and re-checks a rejected
 declaration with the cache off (docs/design.md, "The failure cache"), run a campaign
-both ways: once as above, and once with `LEAN_KERNEL_NO_FAILURE_CACHE=1` in the environment
+both ways: once as above, and once with `KernelOptions.CacheFailures = false`
 so the faithful algorithm alone is compared against Lean.
 Both campaigns (40 variants of Init.Prelude, seed 7) gave 12,145 agreed rejections and no
 disagreements.
@@ -765,7 +765,7 @@ the reference rather than defects in Tenet. Known classes:
 - **Neither kernel finishes.** A mutation can make definitional unfolding run away: on one
   Mathlib-slice variant, both kernels ground on the same mutated
   `Std.Time.PlainTime.format._sparseCasesOn_1` for more than ten minutes. Tenet's unfolding
-  limit ends it with a deterministic timeout (100 million by default; `LEAN_KERNEL_MAX_UNFOLDS`
+  limit ends it with a deterministic timeout (100 million by default; `KernelOptions.MaxUnfolds`
   lowers it for campaigns); Lean's kernel has no such limit, so the harness kills a run
   after `--timeout` seconds and counts it as incomplete. When only one kernel finishes, check
   it is the one with the limit before reading anything into the difference.

@@ -16,6 +16,12 @@ public sealed class Environment
 
     public Environment() { }
 
+    /// <summary>An environment checked with <paramref name="options"/>.</summary>
+    public Environment(KernelOptions options) => Options = options;
+
+    /// <summary>How declarations are checked here (inherited by child environments); see <see cref="KernelOptions"/>.</summary>
+    public KernelOptions Options { get; set; } = KernelOptions.Default;
+
     /// <summary>
     /// The Lean that wrote this environment's declarations has no in-kernel native reduction (see <see cref="LeanVersion"/>),
     /// so <c>Lean.reduceBool</c> and <c>Lean.reduceNat</c> are ordinary constants here and are not declined.
@@ -43,7 +49,7 @@ public sealed class Environment
         _hidden = hidden;
         NativeReductionRemoved = parent.NativeReductionRemoved;
         Eta437 = parent.Eta437;
-        TrustPrimitiveNames = parent.TrustPrimitiveNames;
+        Options = parent.Options;
         _quotInitialized = parent._quotInitialized && (hidden is null || !hidden.Contains(Quot.QuotName));
     }
 
@@ -129,9 +135,13 @@ public sealed class Environment
     /// <summary>
     /// Take every primitive shortcut on the name alone, as Lean's kernel does (inherited by child environments). For a
     /// kernel standing in for Lean's while Lean elaborates, where the constants come from Lean's own library and its
-    /// verdicts have to be Lean's; the per-environment form of <see cref="Primitives.Validate"/>.
+    /// verdicts have to be Lean's. The same switch as <see cref="KernelOptions.ValidatePrimitives"/>, inverted.
     /// </summary>
-    public bool TrustPrimitiveNames { get; set; }
+    public bool TrustPrimitiveNames
+    {
+        get => !Options.ValidatePrimitives;
+        set => Options = Options with { ValidatePrimitives = !value };
+    }
 
     // 0 not yet decided, 1 may be shortcut, 2 must be unfolded. Decided once per environment and remembered,
     // because the check runs the kernel and the answer cannot change: constants are never redefined.
@@ -143,7 +153,7 @@ public sealed class Environment
     /// </summary>
     public bool PrimitiveOk(Primitive p)
     {
-        if (!Primitives.Validate || TrustPrimitiveNames)
+        if (!Options.ValidatePrimitives)
         {
             return true;
         }
@@ -241,8 +251,10 @@ public sealed class Environment
     /// </summary>
     private void RunFastThenFaithful(Action action)
     {
-        bool fast = TypeChecker.CacheFailures && !TypeChecker.InFaithfulScope;
+        bool fast = Options.CacheFailures && !TypeChecker.InFaithfulScope;
         int traceMark = KernelTrace.Current?.Mark() ?? 0;
+        bool savedCapture = KernelException.t_captureStacks;
+        KernelException.t_captureStacks = Options.CaptureErrorStacks;
         try
         {
             RunWithRollback(action);
@@ -254,6 +266,10 @@ public sealed class Environment
             TypeChecker.Stats.CountFaithfulRetry();
             using var _ = new TypeChecker.FaithfulScope();
             RunWithRollback(action);
+        }
+        finally
+        {
+            KernelException.t_captureStacks = savedCapture;
         }
     }
 

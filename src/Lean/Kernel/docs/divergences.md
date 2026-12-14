@@ -82,7 +82,7 @@ soundness disagreement is worth more scrutiny than attributing a strictness one,
 printed and the counts kept separate. The first version of this attributed only the strictness direction, and the
 other one failed CI three commits later.
 
-**Turning it off:** `LEAN_KERNEL_NO_PRIMITIVE_CHECK=1` restores Lean's behavior of dispatching on the name.
+**Turning it off:** `KernelOptions.ValidatePrimitives = false` restores Lean's behavior of dispatching on the name.
 
 ## A literal's type is checked against the environment
 
@@ -141,7 +141,7 @@ comparison hundreds of times. A cached failure can only make the checker reject 
 declaration rejected in this mode is re-checked with the cache off (`Environment.RunFastThenFaithful`) and the
 verdict reported is the reference algorithm's.
 
-**Turning it off:** `LEAN_KERNEL_NO_FAILURE_CACHE=1`.
+**Turning it off:** `KernelOptions.CacheFailures = false`.
 
 ## Bounds the reference does not have
 
@@ -158,7 +158,7 @@ above 128 MB, and rejects a term deeper than the stack rather than letting the p
 one that answers wrongly. A .NET stack overflow in particular cannot be caught, so without the guard one
 pathological declaration takes down every other declaration being checked alongside it.
 
-**Turning them off:** `LEAN_KERNEL_MAX_UNFOLDS` sets the unfolding bound; `--stack-mb` sets the stack.
+**Turning them off:** `KernelOptions.MaxUnfolds` sets the unfolding bound; `--stack-mb` sets the stack.
 
 ## Complete level equality, available and off
 
@@ -172,7 +172,7 @@ otherwise, so a pair whose meaning turns on that is not settled, and Lean answer
 **What it can do instead:** decide by case analysis on which parameters can be zero. Splitting each into `0` and
 `succ p` resolves every `imax`, and what is left is `max` and `succ` over parameters, which the ordinary
 comparison settles symbolically for all values. Every branch must agree before it answers yes, so it can only
-accept more, never less. `LEAN_KERNEL_COMPLETE_LEVELS=1` turns it on.
+accept more, never less. `KernelOptions.CompleteLevelEquality = true` turns it on.
 
 **Why it exists:** this was the one place two other checkers were measurably ahead. con-leche showed it rather
 than claimed it: on a mutated `Init.Core` it accepts `PULift.noConfusion`, where the level in dispute is

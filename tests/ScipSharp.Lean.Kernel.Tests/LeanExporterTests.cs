@@ -53,7 +53,7 @@ public class LeanExporterTests
 
     private static string ExportCollide()
     {
-        var search = new LeanSearchPath();
+        var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
         search.Add(Fixture("olean", "collide"));
         var w = new StringWriter { NewLine = "\n" };
         LeanExporter.ExportModules(search, [Name.Parse("A")], w);
@@ -107,7 +107,7 @@ public class LeanExporterTests
         p.WaitForExit();
         Assert.Equal(0, p.ExitCode);
 
-        var search = new LeanSearchPath();
+        var search = new LeanSearchPath { Sysroot = System.Environment.GetEnvironmentVariable("LEAN_SYSROOT") };
         search.Add(lib);
         var w = new StringWriter { NewLine = "\n" };
         LeanExporter.ExportModules(search, [Name.Parse("Init")], w, constants.Select(Name.Parse).ToList());

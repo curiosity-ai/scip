@@ -236,9 +236,9 @@ public abstract class Level : IEquatable<Level>
     // ---- normalization and ordering ----
 
     /// <summary>Structural equality up to normalization: the kernel's notion of level equality.</summary>
-    public static bool IsEquiv(Level a, Level b) =>
+    public static bool IsEquiv(Level a, Level b, bool complete = false) =>
         a.Equals(b) || a.Normalize().Equals(b.Normalize())
-        || (CompleteEquality && IsEquivByCases(a, b));
+        || (complete && IsEquivByCases(a, b));
 
     /// <summary>
     /// Decide level equality by case analysis on which parameters can be zero, rather than by normalizing once.
@@ -255,8 +255,7 @@ public abstract class Level : IEquatable<Level>
     /// <c>Init.Core</c>, con-leche accepts <c>PULift.noConfusion</c> where Tenet and Lean both reject it, and the
     /// level in dispute is <c>imax (imax s (max r 1)) u</c> against <c>imax (max (max 1 r) s) u</c>.
     /// </summary>
-    public static bool CompleteEquality { get; set; } =
-        System.Environment.GetEnvironmentVariable("LEAN_KERNEL_COMPLETE_LEVELS") is not null;
+    /// Requested with <see cref="KernelOptions.CompleteLevelEquality"/>.
 
     /// <summary>How many parameters the case analysis will split on before giving up; 2^n branches.</summary>
     private const int MaxSplitParams = 8;
