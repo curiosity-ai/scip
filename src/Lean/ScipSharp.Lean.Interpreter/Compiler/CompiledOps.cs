@@ -105,6 +105,29 @@ public static class CompiledOps
         BinaryPrimitives.WriteUInt64LittleEndian(o.Scalars.Slice(8 * (i - o.Objs.Length)), y.Bits);
     }
 
+    // scalar fields by width, chosen when compiling (no switch on the type at run time)
+    private static Span<byte> ScalarAt(Value x, int n, int offset)
+    {
+        var o = x.As<CtorObject>();
+        return o.Scalars.Slice(8 * (n - o.NumObjs) + offset);
+    }
+
+    public static Value SProj8(Value x, int n, int offset) => Value.Box(ScalarAt(x, n, offset)[0]);
+
+    public static Value SProj16(Value x, int n, int offset) => Value.Box(BinaryPrimitives.ReadUInt16LittleEndian(ScalarAt(x, n, offset)));
+
+    public static Value SProj32(Value x, int n, int offset) => Value.Box(BinaryPrimitives.ReadUInt32LittleEndian(ScalarAt(x, n, offset)));
+
+    public static Value SProj64(Value x, int n, int offset) => Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(ScalarAt(x, n, offset)));
+
+    public static void SSet8(Value x, int i, int offset, Value y) => ScalarAt(x, i, offset)[0] = (byte)y.Bits;
+
+    public static void SSet16(Value x, int i, int offset, Value y) => BinaryPrimitives.WriteUInt16LittleEndian(ScalarAt(x, i, offset), (ushort)y.Bits);
+
+    public static void SSet32(Value x, int i, int offset, Value y) => BinaryPrimitives.WriteUInt32LittleEndian(ScalarAt(x, i, offset), (uint)y.Bits);
+
+    public static void SSet64(Value x, int i, int offset, Value y) => BinaryPrimitives.WriteUInt64LittleEndian(ScalarAt(x, i, offset), y.Bits);
+
     public static void SSet(Value x, int i, int offset, int ty, Value y)
     {
         var o = x.As<CtorObject>();

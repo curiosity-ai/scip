@@ -68,6 +68,15 @@ public static class IrCompiler
     private static readonly FieldInfo FDirect = typeof(FuncStub).GetField(nameof(FuncStub.Direct))!;
     private static readonly MethodInfo[] MCallPrim = [.. Enumerable.Range(0, Arity.MaxPrimitive + 1).Select(k => typeof(Arity).GetMethod("Call" + k)!)];
 
+    /// <summary>The width in bits of a scalar field of IR type <paramref name="ty"/> (the specialized SProj/SSet to call).</summary>
+    private static int ScalarWidth(IrType ty) => ty switch
+    {
+        IrType.UInt8 => 8,
+        IrType.UInt16 => 16,
+        IrType.UInt32 or IrType.Float32 => 32,
+        _ => 64,
+    };
+
     private static MethodInfo Op(string name) => typeof(CompiledOps).GetMethod(name) ?? throw new MissingMethodException(name);
 
     private sealed class Emitter(IrInterpreter interp, FDecl decl, bool allowSelfLoop, bool typed)
@@ -266,9 +275,8 @@ public static class IrCompiler
                         LoadVar(ss.X);
                         _il.Emit(OpCodes.Ldc_I4, ss.I);
                         _il.Emit(OpCodes.Ldc_I4, ss.Offset);
-                        _il.Emit(OpCodes.Ldc_I4, (int)ss.Ty);
                         LoadVar(ss.Y);
-                        _il.Emit(OpCodes.Call, Op(nameof(CompiledOps.SSet)));
+                        _il.Emit(OpCodes.Call, Op("SSet" + ScalarWidth(ss.Ty)));
                         b = ss.B;
                         break;
                     case UnreachableBody:
@@ -423,8 +431,7 @@ public static class IrCompiler
                     LoadVar(sp.X);
                     _il.Emit(OpCodes.Ldc_I4, sp.N);
                     _il.Emit(OpCodes.Ldc_I4, sp.Offset);
-                    _il.Emit(OpCodes.Ldc_I4, (int)v.Ty);
-                    _il.Emit(OpCodes.Call, Op(nameof(CompiledOps.SProj)));
+                    _il.Emit(OpCodes.Call, Op("SProj" + ScalarWidth(v.Ty)));
                     break;
                 case PapExpr p:
                     LoadInterp();

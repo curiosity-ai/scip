@@ -97,14 +97,34 @@ public sealed class CtorObject : LeanObject
 
     public CtorObject(int tag, ReadOnlySpan<Value> objs, ReadOnlySpan<byte> scalars = default) : this(tag, objs.Length, scalars.Length)
     {
-        objs.CopyTo(Objs);
+        CopyFields(objs, Objs);
         scalars.CopyTo(Scalars);
+    }
+
+    /// <summary>
+    /// A few fields copied one by one: a span copy of values holding references goes through the runtime's GC-safe memmove
+    /// helper, which costs more than the copy itself at this size (it was 6% of elaborating a proof).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void CopyFields(ReadOnlySpan<Value> from, Span<Value> to)
+    {
+        if (from.Length <= 8)
+        {
+            for (int i = 0; i < from.Length; i++)
+            {
+                to[i] = from[i];
+            }
+        }
+        else
+        {
+            from.CopyTo(to);
+        }
     }
 
     /// <summary>A constructor with these fields and <paramref name="numScalarBytes"/> zeroed scalar bytes.</summary>
     public CtorObject(int tag, ReadOnlySpan<Value> objs, int numScalarBytes) : this(tag, objs.Length, numScalarBytes)
     {
-        objs.CopyTo(Objs);
+        CopyFields(objs, Objs);
     }
 
     private CtorObject(int tag, Value[] adopted, int numScalarBytes)

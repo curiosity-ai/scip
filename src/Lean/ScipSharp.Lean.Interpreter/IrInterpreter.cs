@@ -571,8 +571,8 @@ public sealed class IrInterpreter
                 // a compiled target: its typed entry, the arguments gathered on the stack instead of in an array
                 Compiler.Buffer16 buf = default;
                 Span<Value> all = buf[..c.Arity];
-                c.Fixed.CopyTo(all);
-                args[..need].CopyTo(all[have..]);
+                CtorObject.CopyFields(c.Fixed, all);
+                CtorObject.CopyFields(args[..need], all[have..]);
                 if (!exclusive)
                 {
                     foreach (Value v in c.Fixed)
