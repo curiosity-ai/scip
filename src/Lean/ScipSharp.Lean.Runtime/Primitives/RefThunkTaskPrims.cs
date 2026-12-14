@@ -455,8 +455,13 @@ public static class TaskScheduler
     }
 
     /// <summary>Collect garbage and drop the promises found unreachable; whether there were any.</summary>
+    public static int Collections;
+    public static System.Diagnostics.Stopwatch CollectionTime = new();
+
     private static bool DropUnreachablePromises()
     {
+        Collections++;
+        CollectionTime.Start();
         GC.Collect();
         GC.WaitForPendingFinalizers();
         bool any = false;
@@ -469,6 +474,7 @@ public static class TaskScheduler
                 any = true;
             }
         }
+        CollectionTime.Stop();
         return any;
     }
 

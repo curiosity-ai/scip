@@ -464,6 +464,10 @@ public sealed class IrInterpreter
 
     private Value Run(FDecl decl, Value[] args)
     {
+        if (s_profile)
+        {
+            return Profiled(decl, args);
+        }
         if (s_traceFrames)
         {
             (t_frames ??= []).Add(decl.Name);
@@ -485,6 +489,53 @@ public sealed class IrInterpreter
             throw; // not reached: the filter only records the frame
         }
     }
+
+    private static readonly bool s_profile = System.Environment.GetEnvironmentVariable("SCIP_PROFILE") is not null;
+
+    /// <summary>Per Lean function (the frame's entry function; tail calls stay with it): calls, inclusive and exclusive ticks.</summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<Name, long[]> Profile = new();
+
+    [ThreadStatic] private static long t_childTicks;
+    [ThreadStatic] private static int t_depth;
+
+    private Value Profiled(FDecl decl, Value[] args)
+    {
+        long saved = t_childTicks;
+        t_childTicks = 0;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool outer = !_profileActive.Contains(decl.Name);
+        if (outer)
+        {
+            _profileActive.Add(decl.Name);
+        }
+        t_depth++;
+        try
+        {
+            return RunFrame(decl, args);
+        }
+        catch (Exception e) when (AddFrame(e, decl.Name))
+        {
+            throw;
+        }
+        finally
+        {
+            t_depth--;
+            long elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+            long[] row = Profile.GetOrAdd(decl.Name, _ => new long[3]);
+            row[0]++;
+            if (outer)
+            {
+                row[1] += elapsed; // inclusive, counted once per recursion
+                _profileActive.Remove(decl.Name);
+            }
+            row[2] += elapsed - t_childTicks;
+            t_childTicks = saved + elapsed;
+        }
+    }
+
+    [ThreadStatic] private static HashSet<Name>? t_profileActive;
+
+    private static HashSet<Name> _profileActive => t_profileActive ??= [];
 
     /// <summary>
     /// Records the Lean function a frame was running into the exception passing through it (innermost first), for

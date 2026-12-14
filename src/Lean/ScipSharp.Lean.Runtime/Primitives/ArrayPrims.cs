@@ -1,9 +1,14 @@
 namespace ScipSharp.Lean.Runtime.Primitives;
 
 /// <summary><c>Array</c> primitives. <c>push</c>/<c>fset</c> update in place when the array is exclusive, as Lean's do.</summary>
-internal static class ArrayPrims
+public static class ArrayPrims
 {
     private static ArrayObject A(Value v) => v.As<ArrayObject>();
+
+    /// <summary>Copies made because an array was shared (diagnostics).</summary>
+    public static long Copies, CopiedElements;
+
+    private static readonly bool s_traceCopies = System.Environment.GetEnvironmentVariable("SCIP_DEBUG_COPIES") is not null;
 
     /// <summary>An exclusive array: <paramref name="a"/> when it has one owner, else a copy whose elements gain a reference.</summary>
     internal static ArrayObject Writable(Value a, int extra = 0)
@@ -16,6 +21,12 @@ internal static class ArrayPrims
                 Array.Resize(ref o.Data, Math.Max(o.Size + extra, Math.Max(4, o.Data.Length * 2)));
             }
             return o;
+        }
+        Copies++;
+        CopiedElements += o.Size;
+        if (o.Size >= 64 && s_traceCopies)
+        {
+            Console.Error.WriteLine($"[copy] {o.Size} rc={o.Rc} " + Host.DescribeStack());
         }
         var copy = new Value[Math.Max(o.Size + extra, 4)];
         o.Items.CopyTo(copy);

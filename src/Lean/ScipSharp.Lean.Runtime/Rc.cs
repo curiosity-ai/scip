@@ -12,18 +12,66 @@ public static class Rc
     }
 
     /// <summary>
-    /// Drops one reference. Reaching zero frees nothing (the GC does) except an external object's resource (a file
-    /// handle is closed then, as <c>lean_dec_ref</c> runs its finalizer); counts never under-approximate, so the object is dead.
+    /// Drops one reference. An object reaching zero is dead: as <c>lean_dec_ref</c> → <c>lean_del_core</c> does, each
+    /// object it owns (constructor fields, closure arguments, array elements, a ref's or thunk's value) loses a reference
+    /// in turn, so a field taken out of a dying structure becomes exclusive again and can be updated in place. Memory is
+    /// left to the GC; an external object's resource (a file handle) is released at zero, as its finalizer would be.
+    /// Counts never under-approximate, so a zero object is unreachable from Lean code.
     /// </summary>
     public static void Dec(Value v)
     {
-        if (v.Obj is { } o && o.Rc > 0)
+        if (v.Obj is { } o && o.Rc > 0 && --o.Rc == 0)
         {
-            o.Rc--;
-            if (o.Rc == 0 && o is ExternalObject { Payload: IDisposable d })
+            Free(o);
+        }
+    }
+
+    [ThreadStatic] private static Stack<LeanObject>? t_dead;
+
+    private static void Free(LeanObject first)
+    {
+        Stack<LeanObject> dead = t_dead ??= new Stack<LeanObject>();
+        int bottom = dead.Count; // Free can be re-entered from an external object's Dispose
+        dead.Push(first);
+        while (dead.Count > bottom)
+        {
+            switch (dead.Pop())
             {
-                d.Dispose();
+                case CtorObject c:
+                    DecAll(c.Objs, c.Objs.Length, dead);
+                    break;
+                case ClosureObject cl:
+                    DecAll(cl.Fixed, cl.Fixed.Length, dead);
+                    break;
+                case ArrayObject a:
+                    DecAll(a.Data, a.Size, dead);
+                    break;
+                case RefObject r:
+                    DecOne(r.Value, dead);
+                    break;
+                case ThunkObject t:
+                    DecOne(t.Result ?? t.Closure, dead);
+                    break;
+                case ExternalObject { Payload: IDisposable d }:
+                    d.Dispose();
+                    break;
             }
+        }
+    }
+
+    private static void DecAll(Value[] items, int count, Stack<LeanObject> dead)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            DecOne(items[i], dead);
+        }
+    }
+
+    private static void DecOne(Value v, Stack<LeanObject> dead)
+    {
+        if (v.Obj is { } o && o.Rc > 0 && --o.Rc == 0)
+        {
+            dead.Push(o);
         }
     }
 

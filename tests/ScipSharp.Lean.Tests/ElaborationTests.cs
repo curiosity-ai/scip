@@ -1,0 +1,353 @@
+using ScipSharp.Lean.Interpreter;
+using ScipSharp.Lean.Runtime;
+using ScipSharp.Lean.Runtime.Compacted;
+using ScipSharp.Lean.Runtime.Primitives;
+using static ScipSharp.Lean.Tests.LeanToolchain;
+
+namespace ScipSharp.Lean.Tests;
+
+/// <summary>
+/// Milestone M4: the C++ term helpers ported to C#, Tenet as the kernel, and Lean files elaborated by Lean's own frontend
+/// on the interpreter, compared with what <c>lean</c> 4.36 prints.
+/// </summary>
+[NotInParallel(Serial)]
+public class ElaborationTests
+{
+    private static (LeanSession Session, Value Init, TimeSpan ImportTime) Session() => FrontendTests.Session();
+
+    private static IEnumerable<Value> CoreExpressions(string lib, params string[] modules)
+    {
+        foreach (string rel in modules)
+        {
+            var r = new CompactedRegion(Path.Combine(lib, rel + ".olean"), []);
+            var md = r.Materialize(r.Root).As<CtorObject>(); // ModuleData: [imports, constNames, constants, …]
+            foreach (Value ci in md.Objs[2].As<ArrayObject>().Items.ToArray())
+            {
+                var info = ci.As<CtorObject>();
+                var val = info.Objs[0].As<CtorObject>();
+                yield return val.Objs[0].As<CtorObject>().Objs[2]; // type
+                if (info.Tag is 1 or 2 or 3)
+                {
+                    yield return val.Objs[1]; // value of definitions, theorems, opaques
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<Value> Nodes(IEnumerable<Value> roots)
+    {
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var todo = new Stack<Value>(roots);
+        while (todo.Count > 0)
+        {
+            Value v = todo.Pop();
+            if (v.Obj is not CtorObject c || !seen.Add(c))
+            {
+                continue;
+            }
+            yield return v;
+            foreach (Value k in Exprs.Children(v))
+            {
+                todo.Push(k);
+            }
+        }
+    }
+
+    private static Value Rebuild(Value v)
+    {
+        var c = v.As<CtorObject>();
+        return c.Tag switch
+        {
+            ExprPrims.BVar => Exprs.BVar(c.Objs[0]),
+            ExprPrims.Sort => Exprs.Sort(c.Objs[0]),
+            ExprPrims.Const => Exprs.Const(c.Objs[0], c.Objs[1]),
+            ExprPrims.App => Exprs.App(c.Objs[0], c.Objs[1]),
+            ExprPrims.Lam => Exprs.Lam(c.Objs[0], c.Objs[1], c.Objs[2], c.Scalars![8]),
+            ExprPrims.ForallE => Exprs.ForallE(c.Objs[0], c.Objs[1], c.Objs[2], c.Scalars![8]),
+            ExprPrims.LetE => Exprs.LetE(c.Objs[0], c.Objs[1], c.Objs[2], c.Objs[3], c.Scalars![8] != 0),
+            ExprPrims.Lit => Exprs.Lit(c.Objs[0]),
+            ExprPrims.MData => Exprs.MData(c.Objs[0], c.Objs[1]),
+            ExprPrims.Proj => Exprs.Proj(c.Objs[0], c.Objs[1], c.Objs[2]),
+            _ => throw new InvalidOperationException("unexpected node " + c.Tag),
+        };
+    }
+
+    /// <summary>Every expression node stored in these core modules has exactly the data <see cref="Exprs"/> computes for it.</summary>
+    [Test]
+    public async Task TheExprFactoryReproducesStoredData()
+    {
+        string lib = RequireLib("4.36.0");
+        var (nodes, mismatched) = OnBigStack(() =>
+        {
+            int n = 0, bad = 0;
+            foreach (Value v in Nodes(CoreExpressions(lib, "Init/Prelude", "Init/Core", "Lean/Expr")))
+            {
+                n++;
+                bad += Exprs.Data(Rebuild(v)) == Exprs.Data(v) ? 0 : 1;
+            }
+            return (n, bad);
+        });
+        await Assert.That(nodes).IsGreaterThan(50_000);
+        await Assert.That(mismatched).IsEqualTo(0);
+    }
+
+    /// <summary>Free variables, metavariables and level metavariables (absent from .olean files) against Lean's own constructors.</summary>
+    [Test]
+    public async Task TheExprFactoryMatchesLeansConstructors()
+    {
+        var (s, _, _) = Session();
+        var pairs = OnBigStack(() =>
+        {
+            Value id = Marshal.Name("_uniq.42");
+            var i = s.Interpreter;
+            i.Activate();
+            return new (ulong Ours, ulong Leans)[]
+            {
+                (Exprs.Data(Exprs.FVar(id)), Exprs.Data(i.Call("Lean.mkFVar", id))),
+                (Exprs.Data(Exprs.MVar(id)), Exprs.Data(i.Call("Lean.mkMVar", id))),
+                (Exprs.Data(Exprs.LevelMVar(id)), Exprs.Data(i.Call("Lean.mkLevelMVar", id))),
+                (Exprs.Data(Exprs.App(Exprs.MVar(id), Exprs.BVar(3))), Exprs.Data(i.Call("Lean.mkApp", i.Call("Lean.mkMVar", id), i.Call("Lean.mkBVar", Value.Box(3))))),
+            };
+        });
+        string[] kinds = ["fvar", "mvar", "level mvar", "app"];
+        var wrong = pairs.Select((p, k) => p.Ours == p.Leans ? null : $"{kinds[k]}: {p.Ours:X} vs Lean's {p.Leans:X}").OfType<string>().ToList();
+        await Assert.That(wrong).IsEmpty();
+    }
+
+    /// <summary>
+    /// Opening every binder body of Init.Prelude whose only loose variable is the binder's own with a free variable, and
+    /// abstracting it again, gives the body back (same term, same cached data).
+    /// </summary>
+    [Test]
+    public async Task InstantiateThenAbstractIsTheIdentity()
+    {
+        string lib = RequireLib("4.36.0");
+        var (checkedBodies, broken) = OnBigStack(() =>
+        {
+            Value x = Exprs.FVar(Marshal.Name("_test.x"));
+            int n = 0, bad = 0;
+            foreach (Value v in Nodes(CoreExpressions(lib, "Init/Prelude")))
+            {
+                if (Exprs.Kind(v) is not (ExprPrims.Lam or ExprPrims.ForallE))
+                {
+                    continue;
+                }
+                Value body = Exprs.Field(v, 2);
+                if (Exprs.LooseBVarRange(body) > 1)
+                {
+                    continue; // instantiate lowers the outer binders' variables and abstract does not lift them back
+                }
+                Value opened = ExprHelpers.Instantiate(body, 1, _ => x);
+                Value closed = ExprHelpers.Abstract(opened, 1, [x]);
+                n++;
+                bad += ExprPrims.ExprEqv(closed, body) && Exprs.Data(closed) == Exprs.Data(body) ? 0 : 1;
+            }
+            return (n, bad);
+        });
+        await Assert.That(checkedBodies).IsGreaterThan(4_000);
+        await Assert.That(broken).IsEqualTo(0);
+    }
+
+    private static Value ConstantVal(string name, Value type) => Value.Of(new CtorObject(0, [Marshal.Name(name), Value.Box(0), type]));
+
+    private static Value Theorem(string name, Value type, Value proof) =>
+        Value.Of(new CtorObject(2, [Value.Of(new CtorObject(0, [ConstantVal(name, type), proof, Marshal.List([Marshal.Name(name)])]))]));
+
+    private static Value Const(string name) => Exprs.Const(Marshal.Name(name), Value.Box(0));
+
+    /// <summary>Tenet, behind <c>lean_add_decl</c>, accepts a theorem with a proof and rejects one without.</summary>
+    [Test]
+    public async Task TheKernelChecksDeclarations()
+    {
+        var (s, env, _) = Session();
+        var (good, bad, found) = OnBigStack(() =>
+        {
+            var i = s.Interpreter;
+            i.Activate();
+            Rc.Inc(env);
+            Value kenv = i.Call("Lean.Environment.toKernelEnv", env);
+            Value ok = i.Kernel.AddDecl(kenv, Theorem("scipTest.ok", Const("True"), Const("True.intro")), check: true);
+            Value rejected = i.Kernel.AddDecl(kenv, Theorem("scipTest.bad", Const("False"), Const("True.intro")), check: true);
+            bool present = ok.Obj is CtorObject { Tag: 1 } r
+                && i.Call("Lean.Kernel.Environment.find?", r.Objs[0], Marshal.Name("scipTest.ok")).Obj is CtorObject { Tag: 1 };
+            return (ok.As<CtorObject>().Tag, rejected.As<CtorObject>().Tag, present);
+        });
+        await Assert.That(good).IsEqualTo(1); // Except.ok
+        await Assert.That(bad).IsEqualTo(0);  // Except.error
+        await Assert.That(found).IsTrue();
+    }
+
+    [Test]
+    public async Task CommandsElaborate()
+    {
+        var (s, env, _) = Session();
+        List<string> messages = OnBigStack(() => s.Elaborate(env, "def x := 1\n#eval x + 1\n#check x\ntheorem t : x = 1 := rfl\n#eval s!\"hello {x}\"\n").Messages);
+        await Assert.That(string.Concat(messages)).IsEqualTo("2\nx : Nat\n\"hello 1\"\n");
+    }
+
+    /// <summary>
+    /// A file through <c>runFrontend</c>, output compared with what <c>lean</c> 4.36 printed for it: inductive types and
+    /// structures (with <c>casesOn</c>, recursors, <c>deriving</c>), structural and well-founded recursion, <c>decide</c>,
+    /// <c>omega</c> and <c>simp</c>, classes and instances, <c>do</c> notation, user macros and notation, mutual inductives.
+    /// </summary>
+    [Test]
+    public async Task AFileElaboratesAsLeanPrintsIt()
+    {
+        var (s, _, _) = Session();
+        string output = OnBigStack(() => s.RunFrontend(Corpus.Basic, "basic.lean").Output);
+        await Assert.That(output).IsEqualTo(Corpus.BasicExpected);
+    }
+
+    /// <summary>
+    /// Opt-in differential test: every <c>.lean</c> file of <c>LEAN_DIFF_DIR</c> through <c>runFrontend</c> and through the
+    /// toolchain's own <c>lean</c>, outputs compared (files whose <c>lean</c> output is not stable, such as timings, belong
+    /// elsewhere).
+    /// </summary>
+    [Test]
+    public async Task FilesElaborateAsLeanDoes()
+    {
+        string lib = RequireLib("4.36.0");
+        if (Environment.GetEnvironmentVariable("LEAN_DIFF_DIR") is not { Length: > 0 } dir)
+        {
+            Skip.Test("set LEAN_DIFF_DIR to a directory of .lean files to compare with the toolchain's lean");
+            return;
+        }
+        string lean = Path.Combine(lib, "..", "..", "bin", OperatingSystem.IsWindows() ? "lean.exe" : "lean");
+        var (s, _, _) = Session();
+        var differ = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(dir, "*.lean").Order())
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(lean, Path.GetFileName(file))
+            {
+                WorkingDirectory = dir,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using var p = System.Diagnostics.Process.Start(psi)!;
+            string expected = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+            p.WaitForExit();
+            Environment.CurrentDirectory = dir;
+            string ours = OnBigStack(() => s.RunFrontend(File.ReadAllText(file), Path.GetFileName(file)).Output);
+            if (ours != expected)
+            {
+                differ.Add(Path.GetFileName(file));
+            }
+        }
+        await Assert.That(differ).IsEmpty();
+    }
+}
+
+/// <summary>Lean sources used by the tests, with the output <c>lean</c> 4.36.0 printed for them.</summary>
+internal static class Corpus
+{
+    public const string Basic = """
+        inductive Color where
+          | red | green | blue
+          deriving Repr, DecidableEq
+
+        def Color.next : Color → Color
+          | .red => .green
+          | .green => .blue
+          | .blue => .red
+
+        #eval Color.red.next.next
+
+        structure Point where
+          x : Nat
+          y : Nat
+          deriving Repr
+
+        def Point.add (p q : Point) : Point := ⟨p.x + q.x, p.y + q.y⟩
+
+        #eval (Point.add ⟨1, 2⟩ ⟨3, 4⟩)
+
+        inductive Tree (α : Type) where
+          | leaf : Tree α
+          | node : Tree α → α → Tree α → Tree α
+
+        def Tree.size {α} : Tree α → Nat
+          | .leaf => 0
+          | .node l _ r => l.size + 1 + r.size
+
+        #eval (Tree.node .leaf 3 (.node .leaf 4 .leaf)).size
+
+        def fib : Nat → Nat
+          | 0 => 0
+          | 1 => 1
+          | n + 2 => fib n + fib (n + 1)
+
+        #eval fib 20
+
+        theorem fib_pos : fib 5 = 5 := by decide
+
+        theorem add_comm' (a b : Nat) : a + b = b + a := by
+          omega
+
+        theorem two_mul' (n : Nat) : 2 * n = n + n := by
+          simp [Nat.two_mul]
+
+        class Shape (α : Type) where
+          area : α → Nat
+
+        instance : Shape Point where
+          area p := p.x * p.y
+
+        #eval Shape.area (Point.mk 3 5)
+
+        def sumTo (n : Nat) : Nat := Id.run do
+          let mut s := 0
+          for i in [0:n+1] do
+            s := s + i
+          return s
+
+        #eval sumTo 100
+
+        macro "twice! " e:term : term => `($e + $e)
+        #eval twice! 21
+
+        notation:65 a " ⊕⊕ " b => a * 10 + b
+        #eval 4 ⊕⊕ 2
+
+        def ack : Nat → Nat → Nat
+          | 0, n => n + 1
+          | m + 1, 0 => ack m 1
+          | m + 1, n + 1 => ack m (ack (m + 1) n)
+        termination_by m n => (m, n)
+
+        #eval ack 2 3
+
+        example : ∀ n : Nat, n ≤ n * 2 := by
+          intro n
+          omega
+
+        mutual
+          inductive Even : Nat → Prop
+            | zero : Even 0
+            | succ : Odd n → Even (n + 1)
+          inductive Odd : Nat → Prop
+            | succ : Even n → Odd (n + 1)
+        end
+
+        #check @Even.casesOn
+        #check @List.map
+        #print axioms add_comm'
+
+        """;
+
+    public const string BasicExpected = """
+        Color.blue
+        { x := 4, y := 6 }
+        2
+        6765
+        15
+        5050
+        42
+        42
+        9
+        @Even.casesOn : ∀ {motive_1 : (a : Nat) → Even a → Prop} {a : Nat} (t : Even a),
+          motive_1 0 Even.zero → (∀ {n : Nat} (a : Odd n), motive_1 (n + 1) ⋯) → motive_1 a t
+        @List.map : {α : Type u_1} → {β : Type u_2} → (α → β) → List α → List β
+        'add_comm'' depends on axioms: [propext, Quot.sound]
+
+        """;
+}

@@ -15,7 +15,7 @@ namespace ScipSharp.Lean.Tests;
 [NotInParallel(Serial)]
 public class FrontendTests
 {
-    private static readonly Lazy<(LeanSession Session, Value Init, TimeSpan ImportTime)?> s_session = new(() =>
+    internal static readonly Lazy<(LeanSession Session, Value Init, TimeSpan ImportTime)?> s_session = new(() =>
     {
         if (Lib is not { } lib)
         {
@@ -30,7 +30,7 @@ public class FrontendTests
         });
     });
 
-    private static (LeanSession Session, Value Init, TimeSpan ImportTime) Session()
+    internal static (LeanSession Session, Value Init, TimeSpan ImportTime) Session()
     {
         RequireLib("4.36.0");
         return s_session.Value!.Value;

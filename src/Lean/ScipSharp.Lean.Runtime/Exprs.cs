@@ -7,7 +7,7 @@ namespace ScipSharp.Lean.Runtime;
 /// Building <c>Lean.Expr</c> and <c>Lean.Level</c> runtime objects with their cached data computed exactly as Lean's
 /// computed fields do (Lean/Expr.lean, Lean/Level.lean): the C++ helpers (instantiate, abstract, …) build terms, and the
 /// elaborator compares their hashes. Single-field structures (<c>FVarId</c>, <c>MVarId</c>, <c>LMVarId</c>) are their
-/// <c>Name</c>; <c>BinderInfo</c> is a byte. Checked against every node of core's <c>.olean</c> files and against Lean's own
+/// <c>Name</c> at runtime, hashed by their derived instance; <c>BinderInfo</c> is a byte. Checked against every node of core's <c>.olean</c> files and against Lean's own
 /// constructors (tests).
 /// </summary>
 public static class Exprs
@@ -59,7 +59,13 @@ public static class Exprs
 
     public static Value LevelParam(Value name) => Node(LParam, [name], LevelData(Mix(2239, Names.Hash(name)), 0, false, true));
 
-    public static Value LevelMVar(Value id) => Node(LMVar, [id], LevelData(Mix(2237, Names.Hash(id)), 0, true, false));
+    /// <summary>
+    /// The hash of an <c>FVarId</c>/<c>MVarId</c>/<c>LMVarId</c> (a structure holding a <c>Name</c>, unboxed at runtime): its
+    /// derived <c>Hashable</c> instance mixes the constructor index first, <c>mixHash 0 (hash name)</c>.
+    /// </summary>
+    private static ulong IdHash(Value id) => Mix(0, Names.Hash(id));
+
+    public static Value LevelMVar(Value id) => Node(LMVar, [id], LevelData(Mix(2237, IdHash(id)), 0, true, false));
 
     // ------------------------------------------------------------------ expressions
 
@@ -112,9 +118,9 @@ public static class Exprs
 
     public static Value BVar(ulong idx) => BVar(Value.Box(idx));
 
-    public static Value FVar(Value id) => Node(ExprPrims.FVar, [id], MkData(Mix(13, Names.Hash(id)), 0, 0, hasFVar: true));
+    public static Value FVar(Value id) => Node(ExprPrims.FVar, [id], MkData(Mix(13, IdHash(id)), 0, 0, hasFVar: true));
 
-    public static Value MVar(Value id) => Node(ExprPrims.MVar, [id], MkData(Mix(17, Names.Hash(id)), 0, 0, hasExprMVar: true));
+    public static Value MVar(Value id) => Node(ExprPrims.MVar, [id], MkData(Mix(17, IdHash(id)), 0, 0, hasExprMVar: true));
 
     public static Value Sort(Value u) => Node(ExprPrims.Sort, [u], MkData(Mix(11, LevelHash(u)), 0, 0, false, false, LevelHasMVar(u), LevelHasParam(u)));
 
