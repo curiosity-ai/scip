@@ -336,6 +336,68 @@ public class ElaborationTests
         await Assert.That(c).IsEqualTo("true\n");
     }
 
+    /// <summary>
+    /// A file importing a user library (a Lake package's modules), found on the session's search path: its macro, its
+    /// <c>@[macro]</c> handler and its <c>initialize</c> run from the IR in its <c>.olean</c>. The library is compiled with the
+    /// toolchain's <c>lean</c> for the test (expected output from <c>lean</c> 4.36 too).
+    /// </summary>
+    [Test]
+    public async Task UserLibrariesOnTheSearchPathRun()
+    {
+        string lib = RequireLib("4.36.0");
+        string lean = Path.Combine(lib, "..", "..", "bin", OperatingSystem.IsWindows() ? "lean.exe" : "lean");
+        string dir = Directory.CreateTempSubdirectory("scip-lean-userlib").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "src", "MyLib"));
+            Directory.CreateDirectory(Path.Combine(dir, "build", "MyLib"));
+            File.WriteAllText(Path.Combine(dir, "src", "MyLib", "Basic.lean"), """
+            namespace MyLib
+            def triple (n : Nat) : Nat := 3 * n
+            macro "triple! " x:term : term => `(MyLib.triple $x)
+            syntax (name := shout) "shout! " str : term
+            end MyLib
+            open Lean in
+            @[macro MyLib.shout] def shoutImpl : Macro
+              | `(shout! $s:str) => pure (Syntax.mkStrLit (s.getString.toUpper))
+              | _ => Macro.throwUnsupported
+            initialize myCounter : IO.Ref Nat ← IO.mkRef 41
+            """ + "\n");
+            File.WriteAllText(Path.Combine(dir, "src", "MyLib.lean"), "import MyLib.Basic\n");
+            foreach (var (src, olean) in new[] { ("MyLib/Basic.lean", "MyLib/Basic.olean"), ("MyLib.lean", "MyLib.olean") })
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(lean, ["-R", ".", "-o", Path.Combine(dir, "build", olean), src])
+                {
+                    WorkingDirectory = Path.Combine(dir, "src"),
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                psi.Environment["LEAN_PATH"] = Path.Combine(dir, "build");
+                using var p = System.Diagnostics.Process.Start(psi)!;
+                p.WaitForExit();
+                await Assert.That(p.ExitCode).IsEqualTo(0);
+            }
+            var (s, _, _) = Session();
+            string output = OnBigStack(() =>
+            {
+                s.SetSearchPath([Path.Combine(dir, "build")]);
+                try
+                {
+                    return s.RunFrontend("import MyLib\n#eval triple! 14\n#eval shout! \"hello\"\n#eval do return (← myCounter.get) + 1\nexample : MyLib.triple 2 = 6 := rfl\n", "use.lean").Output;
+                }
+                finally
+                {
+                    s.SetSearchPath([]);
+                }
+            });
+            await Assert.That(output).IsEqualTo("42\n\"HELLO\"\n42\n");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     /// <summary>A file that fails inside the runtime (a primitive that is not implemented) leaves the session usable.</summary>
     [Test]
     public async Task AFailedRunDoesNotBreakTheNextOne()

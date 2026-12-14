@@ -51,24 +51,32 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
     promises nothing references are dropped (Lean frees them; the GC finds them) so waiting snapshots resolve;
   - per-thread std streams (`IO.setStdout` captures in one task don't leak into others), as the C runtime keeps them;
   - reference counts that match Lean's, including freeing a dead object's fields: arrays and hash maps update in
-    place, which made importing `Init` 2× and tactic-heavy files up to 9× faster.
-- Checked against the real `lean` 4.36.0: the output of `tests/elab` files is compared byte for byte
+    place, which made importing `Init` 2× and tactic-heavy files up to 9× faster;
+  - lazy `.olean` data: definition bodies, theorem proofs and the record-shaped entries of environment extensions (the
+    compiler's per-module declaration tables) stay in the mapped file until first read (`DeferredObject`), so
+    `import Lean` costs 2.9 GB of heap and 27 s instead of 8 GB and 52 s, and `Init` 0.8 GB;
+  - kernel errors returned as Lean's `Kernel.Exception` constructors, so Lean prints them itself;
+  - imports from a user's packages (`LeanSession.Start(sysroot, searchPath)` / `SetSearchPath`, as `LEAN_PATH`): their
+    macros, elaborators and `initialize` run from the IR their `.olean` files carry;
+  - child processes (`IO.Process`), clocks (`Std.Time`), file locks with `flock` semantics, `Std.Net` addresses.
+- Checked against the real `lean` 4.36.0: the output of 585 `tests/elab` files is byte-identical
   (`FilesElaborateAsLeanDoes`, opt-in with `LEAN_DIFF_DIR`); see "Differential results" below.
 
-### Differential results (M4)
+### Differential results
 
-300 files sampled from Lean 4.36's `tests/elab`, minus those needing what is out of scope (`bv_decide` needs the CaDiCaL
-SAT solver; `Std.Internal.UV`/`IO.sleep`-based async needs libuv): 285 files, run one after another in one
-`LeanSession` (as a language server would, which also exercises isolation between files), output compared byte for byte
-with `lean file.lean`:
+Two random samples of Lean 4.36's `tests/elab`, minus files needing what is out of scope (`bv_decide` needs the CaDiCaL
+SAT solver; `Std.Internal.UV`/`IO.sleep`-based async needs libuv), and for the second batch minus files whose `lean`
+output differs between two runs. Each batch runs one file after another in one `LeanSession` (as a language server
+would, which also exercises isolation between files); output is compared byte for byte with `lean file.lean`:
 
-| | identical | differ | crash | total time | median | p90 | slowest |
-|---|---|---|---|---|---|---|---|
-| `lean` 4.36.0 (native) | — | — | — | 82 s | 0.23 s | 0.42 s | 4.3 s |
-| `LeanSession.RunFrontend` | **285** | 0 | 0 | 1,039 s | 1.2 s | 8.3 s | 201 s (`cbv_annotations3`) |
+| Batch | Files | identical | differ | crash | `lean` total / median / p90 / slowest | `RunFrontend` total / median / p90 / slowest |
+|---|---|---|---|---|---|---|
+| 1 (no `import Lean`) | 285 | **285** | 0 | 0 | 82 s / 0.23 s / 0.42 s / 4.3 s | 990 s / 1.2 s / 7.7 s / 187 s (`cbv_annotations3`) |
+| 2 (69 files `import Lean`) | 300 | **300** | 0 | 0 | 151 s / 0.26 s / 0.82 s / 12 s | 2,684 s / 1.9 s / 17 s / 340 s (`grind_lint_std_treemap`) |
 
-The time includes importing (`Init` about 14 s once per session, `Std` once). Tactic-heavy files (`cbv`, `grind`) are
-the slowest, 30–50× native; the interpreter is a tree-walker, and compiling hot IR to CIL is M5.
+Times include importing (`Init` about 10 s, `Lean` about 27 s, each once per session; batch 2's times were taken
+alongside other work). Tactic-heavy files (`cbv`, `grind`) are the slowest, 30–50× native; the interpreter is a
+tree-walker, and compiling hot IR to CIL is M5.
 
 Bugs the differential run found, each with a regression test (`ReferenceCountTests`, `ElaborationTests`):
 - `ptrAddrUnsafe` answered hash codes, which collide; `Expr.update*` then kept stale subterms. Objects now have unique
@@ -82,6 +90,10 @@ Bugs the differential run found, each with a regression test (`ReferenceCountTes
 - A failed file left blocked tasks behind and every later file deadlocked; promises freed unresolved were only found by
   forced garbage collections (88 in one file).
 - `IO.Ref.ptrEq` compared contents instead of cells; `FVarId` hashes missed the derived instance's constructor mix.
+- Second batch: `import Lean` ran out of memory (now lazy `.olean` data); `Expr.dbgToString` was not the C++ printer;
+  `Expr.eqv` ignored a `let`'s `nonDep`; `instantiateMVars` left a beta-redex for delayed assignments with extra
+  arguments; `dbg_trace` bypassed `#eval`'s capture; kernel errors were plain text; file locks were per process;
+  processes, `Std.Time` and `Std.Net` address primitives were missing.
 
 ```bash
 export LEAN_SYSROOT=~/.elan/toolchains/leanprover--lean4---v4.36.0   # any 4.35+ toolchain; tests skip without it

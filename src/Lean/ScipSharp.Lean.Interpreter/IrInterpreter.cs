@@ -139,7 +139,7 @@ public sealed class IrInterpreter
 
     private Extern? HostPrimitive(string symbol) => symbol switch
     {
-        "lean_run_init" => a => RunInit(Marshal.ToName(a[^3]), Marshal.ToName(a[^2])),
+        "lean_run_init" => a => RunInit(Marshal.ToName(a[^3]), Marshal.ToName(a[^2]), a[^5]),
         "lean_eval_const" => a => EvalConst(Marshal.ToName(a[^1]), a[^3]),
         // addDeclCore env maxHeartbeats maxRecDepth decl cancelTk? / addDeclWithoutChecking env decl
         "lean_add_decl" => a => Kernel.AddDecl(a[0], a[3], check: true),
@@ -195,9 +195,25 @@ public sealed class IrInterpreter
     /// Run <paramref name="initFn"/> (an <c>IO α</c>) and make its result the value of <paramref name="decl"/>, or, when
     /// <paramref name="initFn"/> is anonymous, run <paramref name="decl"/> itself (an <c>IO Unit</c>). Returns the IO result.
     /// </summary>
-    public Value RunInit(Name decl, Name initFn)
+    public Value RunInit(Name decl, Name initFn, Value? env = null)
     {
-        Value r = initFn.IsAnonymous ? CallIO(decl) : CallIO(initFn);
+        LeanObject? saved = t_env;
+        if (env is { Obj: { } e })
+        {
+            // an imported module's initializer: its code is found in this environment (the IR its .olean carries); session
+            // code keeps referring to the environment, so it must not be freed under it
+            Rc.MarkPersistent(env.Value);
+            t_env = e;
+        }
+        Value r;
+        try
+        {
+            r = initFn.IsAnonymous ? CallIO(decl) : CallIO(initFn);
+        }
+        finally
+        {
+            t_env = saved;
+        }
         if (r.Obj is CtorObject { Tag: 0 } ok && !initFn.IsAnonymous)
         {
             SetConstant(decl, ok.Objs[0]);

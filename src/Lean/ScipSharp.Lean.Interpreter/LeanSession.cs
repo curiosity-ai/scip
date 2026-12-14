@@ -69,9 +69,12 @@ public sealed class LeanSession : IDisposable
 
     /// <summary>
     /// Start a session over the toolchain at <paramref name="sysroot"/>. Call on a thread with a large stack (interpreted
-    /// Lean recurses deeply). Throws if an initializer fails, as <c>lean_initialize</c> aborts.
+    /// Lean recurses deeply). Throws if an initializer fails, as <c>lean_initialize</c> aborts. <paramref name="searchPath"/>
+    /// lists more directories of <c>.olean</c> files (a Lake package's <c>.lake/build/lib/lean</c> and its dependencies'), as
+    /// <c>LEAN_PATH</c> does for <c>lean</c>; their code (macros, elaborators, <c>initialize</c>) runs from the IR the
+    /// <c>.olean</c> files carry.
     /// </summary>
-    public static LeanSession Start(string sysroot)
+    public static LeanSession Start(string sysroot, IEnumerable<string>? searchPath = null)
     {
         string lib = Path.Combine(sysroot, "lib", "lean");
         var library = new IrLibrary(lib, "Init", "Std", "Lean");
@@ -86,7 +89,7 @@ public sealed class LeanSession : IDisposable
             }
             var session = new LeanSession(sysroot, library, interpreter, init);
             session.InstallImportCache();
-            session.Io(interpreter.Call("Lean.initSearchPath", Marshal.Str(sysroot), Value.Box(0), Value.Unit));
+            session.SetSearchPath(searchPath ?? []);
             return session;
         }
         catch
@@ -94,6 +97,17 @@ public sealed class LeanSession : IDisposable
             library.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Where imports are looked for: <paramref name="paths"/> (in order), then the toolchain's <c>lib/lean</c>
+    /// (<c>Lean.initSearchPath</c>, as <c>lean</c> does with <c>LEAN_PATH</c>).
+    /// </summary>
+    public void SetSearchPath(IEnumerable<string> paths)
+    {
+        Interpreter.Activate();
+        Value sp = Marshal.List(paths.Select(p => Marshal.Str(Path.GetFullPath(p)))); // SearchPath = List FilePath (FilePath is its String)
+        Io(Interpreter.Call("Lean.initSearchPath", Marshal.Str(Sysroot), sp, Value.Unit));
     }
 
     /// <summary>The value of an IO result, or a <see cref="LeanException"/> with the error's <c>toString</c>.</summary>
