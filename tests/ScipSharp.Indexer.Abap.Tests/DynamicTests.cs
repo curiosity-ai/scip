@@ -482,7 +482,10 @@ public class DynamicTests
         var roles = index.Index.Documents.Single(d => d.RelativePath == "src/zp.prog.abap").Occurrences
             .Where(o => o.Symbol == Package + "ZQ/").Select(o => o.SymbolRoles).ToList();
         await Assert.That(roles.Count).IsGreaterThanOrEqualTo(6);
-        await Assert.That(roles.All(r => r == (int)SymbolRole.Import)).IsTrue();
+        await Assert.That(roles.All(r => (r & ~OccurrenceRoles.Mask) == (int)SymbolRole.Import)).IsTrue();
+        // the program SUBMIT starts is submitted; the program of PERFORM … IN PROGRAM is only imported
+        await Assert.That(roles.Count(r => r == ((int)SymbolRole.Import | OccurrenceRoles.Submit))).IsEqualTo(2);
+        await Assert.That(roles.Count(r => r == (int)SymbolRole.Import)).IsEqualTo(roles.Count - 2);
     }
 
     [Test]

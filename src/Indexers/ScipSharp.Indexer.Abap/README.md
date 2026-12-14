@@ -299,6 +299,29 @@ parameter or field symbol, also `me->attr->meth( )`) is declared `TYPE REF TO cl
 variables declared from one (`DATA(o) = cls=>create( ). o->run( ).`), on components of structures, and `CALL METHOD` of an
 external class (the syntax check records nothing there).
 
+## Occurrence roles
+
+Besides `Definition`, `Import`, `ReadAccess` and `WriteAccess`, occurrences carry the ScipSharp
+[`OccurrenceRoles`](../../ScipSharp/OccurrenceRoles.cs) bits (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
+which upstream consumers ignore. They are added to occurrences the other passes record; no occurrence is added for them
+(AbapProjectIndexer.Roles.cs, and where the statements are linked).
+
+| Bit | On | From |
+|---|---|---|
+| `Call` | the method of `x->m( )`, `zcl=>m( )`, `CALL METHOD`, also of a class outside the sources; the form of `PERFORM`; the function module of `CALL FUNCTION`; the statically known dynamic forms (`CALL METHOD ('CLS')=>('M')` on the method, `PERFORM ('F') IN PROGRAM …`, `CALL FUNCTION lc_fm`) | the syntax check's method and form references, the statement otherwise |
+| `Instantiation` | the class of `NEW zcl( )` and `CREATE OBJECT … TYPE zcl` / `TYPE ('ZCL')` | the syntax check's constructor references, and the statements |
+| `Raise` | the class of `RAISE [RESUMABLE] EXCEPTION TYPE zcx` / `NEW zcx( )` and `RAISE SHORTDUMP TYPE zcx` / `NEW zcx( )` (with `NEW`, also `Instantiation`) | the statement |
+| `Catch` | each class of `CATCH zcx_a zcx_b` | the statement |
+| `Submit` | the program of `SUBMIT prog`, `SUBMIT ('PROG')`, `SUBMIT (lc_prog)` (with `Import`) | the statement |
+| `Include` | the program of `INCLUDE zinc` (with `Import`) | the statement |
+
+Not marked: declarations and implementations (`METHODS`, `METHOD`, `REDEFINITION`, `ALIASES`, `FORM`), the handler of
+`SET HANDLER` (registered, not called), the class of a static call (`zcl` in `zcl=>m( )`), `TYPE REF TO zcl`, `NEW` of a data type
+(`NEW ty_row( )`), the `RAISING` clause of a signature, `RAISE EXCEPTION lx` (an object raised again) and the variable of
+`CATCH … INTO`. Where the indexer records no occurrence of the class there is nothing to mark: `CREATE OBJECT x` without `TYPE`
+and `NEW #( )`, `THROW zcx( )` (the syntax check records nothing for it), and `NEW zcx( )` of a class whose super class is outside
+the sources (the syntax check does not find such a class, see below). Macros are not linked, so their calls are not marked either.
+
 ## Known gaps
 
 - Components: not linked are those of built-in structures (`sy-subrc`, `screen-name`), of dynamic accesses whose name is not

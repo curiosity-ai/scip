@@ -79,7 +79,7 @@ internal sealed partial class AbapProjectIndexer
                     range = [range[0], range[1] + tilde + 1, range[2]];
                 }
 
-                f.Add(range, symbol, SymbolRole.UnspecifiedSymbolRole);
+                f.Add(range, symbol, IsCall(f, token) ? OccurrenceRoles.Call : (int)SymbolRole.UnspecifiedSymbolRole);
             }
         }
     }

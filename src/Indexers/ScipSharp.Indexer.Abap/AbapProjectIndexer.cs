@@ -156,6 +156,7 @@ internal sealed partial class AbapProjectIndexer
 
         AbapTrace.Phase("external method calls");
         ExternalMethodCalls();
+        MarkConstructorReferences();
         AbapTrace.Phase("table contents");
         LoadTableContents(_contentFiles);
         AbapTrace.Phase("reference CDS");
@@ -716,6 +717,12 @@ internal sealed partial class AbapProjectIndexer
             return;
         }
 
+        if (r.ReferenceType == ReferenceType.ConstructorReference)
+        {
+            _constructorReferences.Add((f, token)); // marked once the class's occurrence at the token is known
+            return;
+        }
+
         var (symbol, kind) = Resolve(r, token);
         if (symbol == null)
         {
@@ -729,9 +736,11 @@ internal sealed partial class AbapProjectIndexer
 
         var role = r.ReferenceType switch
         {
-            ReferenceType.DataWriteReference => SymbolRole.WriteAccess,
-            ReferenceType.DataReadReference => SymbolRole.ReadAccess,
-            _ => SymbolRole.UnspecifiedSymbolRole,
+            ReferenceType.DataWriteReference => (int)SymbolRole.WriteAccess,
+            ReferenceType.DataReadReference => (int)SymbolRole.ReadAccess,
+            ReferenceType.MethodReference when IsCall(f, token) => OccurrenceRoles.Call,
+            ReferenceType.FormReference => OccurrenceRoles.Call,
+            _ => (int)SymbolRole.UnspecifiedSymbolRole,
         };
         var range = FileState.RangeOf(token);
         var tilde = token.GetStr().IndexOf('~', StringComparison.Ordinal);
@@ -744,6 +753,10 @@ internal sealed partial class AbapProjectIndexer
         if (symbol.StartsWith(AbapSymbols.Scheme, StringComparison.Ordinal) && AbapSymbols.IsExternal(symbol))
         {
             EnsureExternal(symbol, kind);
+            if (r.ReferenceType == ReferenceType.ObjectOrientedVoidReference)
+            {
+                _externalOo.Add(symbol);
+            }
         }
 
         f.Add(range, symbol, role);
@@ -849,6 +862,7 @@ internal sealed partial class AbapProjectIndexer
             RapStatementOccurrences(f, s);
             ComponentOccurrences(f, s);
             DynamicOccurrences(f, s, currentClass);
+            RoleOccurrences(f, s);
             switch (s.Get())
             {
                 case St.ClassImplementation:
@@ -874,7 +888,7 @@ internal sealed partial class AbapProjectIndexer
                 case St.CallFunction:
                     if (s.FindDirectExpression<Ex.FunctionName>()?.FindDirectExpression<Ex.Constant>()?.GetFirstToken() is { } cf)
                     {
-                        AddQuotedName(f, cf, n => _functionModules.Contains(n) ? _symbols.Global(AbapSymbols.Method(n)) : _symbols.External(AbapSymbols.Method(n)), Kind.Function);
+                        AddQuotedName(f, cf, n => _functionModules.Contains(n) ? _symbols.Global(AbapSymbols.Method(n)) : _symbols.External(AbapSymbols.Method(n)), Kind.Function, OccurrenceRoles.Call);
                     }
 
                     break;
@@ -885,7 +899,33 @@ internal sealed partial class AbapProjectIndexer
                         var n = AbapSymbols.Upper(it.GetStr());
                         var symbol = _programs.Contains(n) ? ObjectNamespace(n) : _symbols.External(AbapSymbols.Namespace(n));
                         EnsureExternal(symbol, Kind.Namespace);
-                        f.Add(FileState.RangeOf(it), symbol, SymbolRole.Import);
+                        f.Add(FileState.RangeOf(it), symbol, (int)SymbolRole.Import | (s.Get() is St.Include ? OccurrenceRoles.Include : OccurrenceRoles.Submit));
+                    }
+
+                    break;
+                case St.Raise:
+                    // RAISE [RESUMABLE] EXCEPTION TYPE zcx / NEW zcx( ), RAISE SHORTDUMP TYPE zcx: not RAISE EXCEPTION lx (an object raised again)
+                    if (s.FindDirectExpression<Ex.ClassName>()?.GetFirstToken() is { } raised)
+                    {
+                        MarkClass(f, raised, OccurrenceRoles.Raise, knownClass: false);
+                    }
+                    else if (RaisedNew(s) is { } created)
+                    {
+                        MarkClass(f, created, OccurrenceRoles.Raise, knownClass: false);
+                    }
+
+                    break;
+                case St.Catch:
+                    foreach (var caught in s.FindDirectExpressions<Ex.ClassName>())
+                    {
+                        MarkClass(f, caught.GetFirstToken(), OccurrenceRoles.Catch, knownClass: false);
+                    }
+
+                    break;
+                case St.CreateObject:
+                    if (s.FindExpressionAfterToken("TYPE") is { } created2 && created2.Get() is Ex.ClassName)
+                    {
+                        MarkClass(f, created2.GetFirstToken(), OccurrenceRoles.Instantiation, knownClass: false);
                     }
 
                     break;
@@ -1028,7 +1068,7 @@ internal sealed partial class AbapProjectIndexer
         }
     }
 
-    private void AddQuotedName(FileState f, AbstractToken token, Func<string, string> symbolOf, Kind kind)
+    private void AddQuotedName(FileState f, AbstractToken token, Func<string, string> symbolOf, Kind kind, int roles = (int)SymbolRole.UnspecifiedSymbolRole)
     {
         if (token.GetStart() is VirtualPosition || Unquote(token.GetStr(), out var lead) is not { } name || !IsName(name))
         {
@@ -1038,7 +1078,7 @@ internal sealed partial class AbapProjectIndexer
         var symbol = symbolOf(name);
         EnsureExternal(symbol, kind);
         var start = token.GetStart();
-        f.Add([start.GetRow() - 1, start.GetCol() + lead, start.GetCol() + lead + name.Length], symbol, SymbolRole.UnspecifiedSymbolRole);
+        f.Add([start.GetRow() - 1, start.GetCol() + lead, start.GetCol() + lead + name.Length], symbol, roles);
     }
 
     // ------------------------------------------------------------------ state
@@ -1156,18 +1196,21 @@ internal sealed partial class AbapProjectIndexer
             }
         }
 
-        public void Add(int[] range, string symbol, SymbolRole role)
+        public void Add(int[] range, string symbol, SymbolRole role) => Add(range, symbol, (int)role);
+
+        /// <summary>Adds an occurrence with <paramref name="roles"/> (<see cref="SymbolRole"/> and <see cref="OccurrenceRoles"/> bits), or adds them to the one there.</summary>
+        public void Add(int[] range, string symbol, int roles)
         {
             var key = range.Length == 3
                 ? (range[0], range[1], range[0], range[2], symbol)
                 : (range[0], range[1], range[2], range[3], symbol);
             if (_occurrences.TryGetValue(key, out var at))
             {
-                _list[at].Occurrence.SymbolRoles |= (int)role;
+                _list[at].Occurrence.SymbolRoles |= roles;
                 return;
             }
 
-            var occurrence = new Occurrence { Symbol = symbol, SymbolRoles = (int)role };
+            var occurrence = new Occurrence { Symbol = symbol, SymbolRoles = roles };
             occurrence.SetSourceRange(ScipSharp.Range.CreateUnchecked(range));
             _occurrences[key] = _list.Count;
             _list.Add((range, occurrence));
@@ -1177,6 +1220,28 @@ internal sealed partial class AbapProjectIndexer
             }
 
             onRow.Add(occurrence);
+        }
+
+        /// <summary>
+        /// Adds <paramref name="roles"/> to the occurrences already recorded exactly at <paramref name="range"/> whose symbol
+        /// <paramref name="symbol"/> accepts; adds none. Returns how many it changed.
+        /// </summary>
+        public int Mark(int[] range, Func<string, bool> symbol, int roles)
+        {
+            var endLine = range.Length == 3 ? range[0] : range[2];
+            var endCharacter = range.Length == 3 ? range[2] : range[3];
+            var changed = 0;
+            foreach (var occurrence in _byRow.GetValueOrDefault(range[0]) ?? [])
+            {
+                var r = occurrence.GetSourceRange()!.Value;
+                if (r.Start.Character == range[1] && r.End.Line == endLine && r.End.Character == endCharacter && symbol(occurrence.Symbol))
+                {
+                    occurrence.SymbolRoles |= roles;
+                    changed++;
+                }
+            }
+
+            return changed;
         }
 
         /// <summary>The range of the first spelling of <paramref name="name"/> as an XML element value, e.g. <c>&gt;ZTABLE&lt;</c>.</summary>
