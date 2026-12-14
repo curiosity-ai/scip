@@ -113,6 +113,22 @@ A `cbv` file in steady state (after warm-up in the same session) went from 13.2 
 cold functions, primitives' results); with the workstation GC that costs about 0.8 s of pauses per run, with the server
 GC about 0.2 s, so hosts should set `<ServerGarbageCollection>true</ServerGarbageCollection>` (or `DOTNET_gcServer=1`).
 
+### Mathlib (M6, first steps)
+
+With Lean 4.35.0 (the toolchain Mathlib's prebuilt cache is built with) and Mathlib's build directories on the search
+path (`LeanSession.Start(sysroot, searchPath)`), files importing parts of Mathlib elaborate exactly as `lean` prints
+them (`ProjectFilesElaborateAsLeanDoes`, opt-in with `LEAN_PROJECT_DIFF_DIR` and `LEAN_PROJECT_PATH`):
+
+| File imports | Uses | `lean` 4.35 | `RunFrontend` | heap |
+|---|---|---|---|---|
+| `Mathlib.Logic.Function.Basic` | `#check`, a term proof, `simp`, `#print axioms` | 5.2 s | 8.1 s | 1.5 GB |
+| `Mathlib.Data.Nat.Basic` | `simp`, `omega` | 1.0 s | 3.2 s | 1.8 GB |
+| `Mathlib.Data.Real.Basic` + `Linarith`, `Ring`, `NormNum`, `Positivity` | each tactic once | 4.5 s | 16.7 s | 2.4 GB |
+
+(Run one after another in one session, after a 3.7 s start.) The one difference between 4.35 and 4.36 the kernel bridge
+met so far is a signature (`updateBaseAfterKernelAdd` takes the declaration in 4.35); `import Mathlib` as a whole (8,643
+modules, 6 GB of `.olean`) does not fit this machine's 15 GB yet.
+
 Bugs the differential run found, each with a regression test (`ReferenceCountTests`, `ElaborationTests`):
 - `ptrAddrUnsafe` answered hash codes, which collide; `Expr.update*` then kept stale subterms. Objects now have unique
   addresses.

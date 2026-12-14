@@ -557,7 +557,14 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         {
             Value newKenv = AddDeclCore(kenv, decl, check);
             Rc.Inc(env);
-            return Ok(interpreter.Call("_private.Lean.Environment.0.Lean.Environment.updateBaseAfterKernelAdd", env, newKenv));
+            const string update = "_private.Lean.Environment.0.Lean.Environment.updateBaseAfterKernelAdd";
+            if (interpreter.ArityOf(update) == 3)
+            {
+                // Lean 4.35 also takes the declaration (to register constants the old code generator added)
+                Rc.Inc(decl);
+                return Ok(interpreter.Call(update, env, newKenv, decl));
+            }
+            return Ok(interpreter.Call(update, env, newKenv));
         }
         catch (T.KernelException e)
         {

@@ -476,6 +476,52 @@ public class ElaborationTests
         }
         await Assert.That(differ).IsEmpty();
     }
+
+    /// <summary>
+    /// Opt-in differential test for a built project such as Mathlib: every <c>.lean</c> file of
+    /// <c>LEAN_PROJECT_DIFF_DIR</c>, importing modules found on <c>LEAN_PROJECT_PATH</c> (directories separated as in
+    /// <c>LEAN_PATH</c>), through <c>runFrontend</c> and through the toolchain's <c>lean</c>; <c>LEAN_SYSROOT</c> must be
+    /// the toolchain the project was built with (Mathlib's cache: 4.35.0).
+    /// </summary>
+    [Test]
+    public async Task ProjectFilesElaborateAsLeanDoes()
+    {
+        string lib = RequireLib();
+        if (Environment.GetEnvironmentVariable("LEAN_PROJECT_DIFF_DIR") is not { Length: > 0 } dir
+            || Environment.GetEnvironmentVariable("LEAN_PROJECT_PATH") is not { Length: > 0 } path)
+        {
+            Skip.Test("set LEAN_PROJECT_DIFF_DIR (.lean files) and LEAN_PROJECT_PATH (the project's build directories) to compare with lean");
+            return;
+        }
+        string sysroot = Path.GetFullPath(Path.Combine(lib, "..", ".."));
+        string lean = Path.Combine(sysroot, "bin", OperatingSystem.IsWindows() ? "lean.exe" : "lean");
+        string[] searchPath = path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        var differ = OnBigStack(() =>
+        {
+            using var s = LeanSession.Start(sysroot, searchPath);
+            var differ = new List<string>();
+            foreach (string file in Directory.EnumerateFiles(dir, "*.lean").Order())
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(lean, Path.GetFileName(file))
+                {
+                    WorkingDirectory = dir,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                psi.Environment["LEAN_PATH"] = path;
+                using var p = System.Diagnostics.Process.Start(psi)!;
+                string expected = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                Environment.CurrentDirectory = dir;
+                if (s.RunFrontend(File.ReadAllText(file), Path.GetFileName(file)).Output != expected)
+                {
+                    differ.Add(Path.GetFileName(file));
+                }
+            }
+            return differ;
+        });
+        await Assert.That(differ).IsEmpty();
+    }
 }
 
 /// <summary>Lean sources used by the tests, with the output <c>lean</c> 4.36.0 printed for them.</summary>

@@ -434,6 +434,9 @@ public sealed class IrInterpreter
 
     public Value Call(string fn, params Value[] args) => Call(Name.Parse(fn), args);
 
+    /// <summary>The number of parameters of <paramref name="fn"/> in this toolchain (signatures change between Lean versions).</summary>
+    public int ArityOf(string fn) => Resolve(Name.Parse(fn)).Arity;
+
     internal Value Invoke(Callable c, Value[] args)
     {
         switch (c)
