@@ -429,6 +429,11 @@ Profile; C# overrides for hot Lean functions (startup, `importModules` finalize,
 hot paths if needed); IR→CIL compilation per hot function (DynamicMethod), optionally persisted. Target: Init/Std-only
 files within 5× of native `lean`.
 
+Status: tier 1 done (`src/Lean/ScipSharp.Lean.Interpreter/Compiler`). Functions are compiled after 500 calls to
+`DynamicMethod`s with typed entries, stub delegates swapped on compilation, intrinsics for hot primitives. The
+`tests/elab` batch without `import Lean` runs in 4.4× `lean`'s total time (interpreted: 12×), all outputs identical.
+Next: inline constructor fields, compiling session code, import speed.
+
 ### M6 — Mathlib (~8+ weeks)
 
 Use the 4.35.0 core `.ir`/`.olean` to match the GRH cache. Lazy `.olean` views; `import Mathlib` (8,643 modules);

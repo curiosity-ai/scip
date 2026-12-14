@@ -994,6 +994,44 @@ public sealed class IrInterpreter
     /// <summary><see cref="Apply"/> for compiled code.</summary>
     public Value ApplyArray(Value fn, Value[] args) => Apply(fn, args);
 
+    /// <summary><see cref="Apply"/> for compiled code with a few arguments, gathered on the stack instead of in an array.</summary>
+    public Value Apply1(Value fn, Value a0)
+    {
+        Compiler.Buffer16 b = default;
+        b[0] = a0;
+        return Apply(fn, b[..1]);
+    }
+
+    /// <inheritdoc cref="Apply1"/>
+    public Value Apply2(Value fn, Value a0, Value a1)
+    {
+        Compiler.Buffer16 b = default;
+        b[0] = a0;
+        b[1] = a1;
+        return Apply(fn, b[..2]);
+    }
+
+    /// <inheritdoc cref="Apply1"/>
+    public Value Apply3(Value fn, Value a0, Value a1, Value a2)
+    {
+        Compiler.Buffer16 b = default;
+        b[0] = a0;
+        b[1] = a1;
+        b[2] = a2;
+        return Apply(fn, b[..3]);
+    }
+
+    /// <inheritdoc cref="Apply1"/>
+    public Value Apply4(Value fn, Value a0, Value a1, Value a2, Value a3)
+    {
+        Compiler.Buffer16 b = default;
+        b[0] = a0;
+        b[1] = a1;
+        b[2] = a2;
+        b[3] = a3;
+        return Apply(fn, b[..4]);
+    }
+
     private Value Eval(VDecl v, Value[] x)
     {
         switch (v.E)

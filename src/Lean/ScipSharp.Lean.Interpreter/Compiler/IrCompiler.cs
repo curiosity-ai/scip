@@ -63,6 +63,7 @@ public static class IrCompiler
     private static readonly MethodInfo MInvokeFap = typeof(IrInterpreter).GetMethod(nameof(IrInterpreter.InvokeFap))!;
     private static readonly MethodInfo MMakePap = typeof(IrInterpreter).GetMethod(nameof(IrInterpreter.MakePap))!;
     private static readonly MethodInfo MApply = typeof(IrInterpreter).GetMethod(nameof(IrInterpreter.ApplyArray))!;
+    private static readonly MethodInfo?[] MApplyN = [null, .. Enumerable.Range(1, 4).Select(k => typeof(IrInterpreter).GetMethod("Apply" + k)!)];
     private static readonly MethodInfo MClosed = typeof(IrInterpreter).GetMethod(nameof(IrInterpreter.InvokeNullary))!;
     private static readonly FieldInfo FDirect = typeof(FuncStub).GetField(nameof(FuncStub.Direct))!;
     private static readonly MethodInfo[] MCallPrim = [.. Enumerable.Range(0, Arity.MaxPrimitive + 1).Select(k => typeof(Arity).GetMethod("Call" + k)!)];
@@ -423,6 +424,15 @@ public static class IrCompiler
                 case ApExpr a:
                     LoadInterp();
                     LoadVar(a.X);
+                    if (a.Args.Length is > 0 and < 5)
+                    {
+                        foreach (int y in a.Args)
+                        {
+                            LoadVar(y);
+                        }
+                        _il.Emit(OpCodes.Call, MApplyN[a.Args.Length]!);
+                        break;
+                    }
                     LoadArray(a.Args);
                     _il.Emit(OpCodes.Call, MApply);
                     break;

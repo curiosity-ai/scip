@@ -6,9 +6,9 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
 | Project | What it is |
 |---|---|
 | `ScipSharp.Lean.Runtime` | Lean's runtime objects (`Value`, constructor objects, closures, arrays, UTF-8 strings, big naturals, thunks, refs), reference counting (kept exact, so `Array.push` and friends update in place; the GC frees memory), the compacted-region reader for `.olean`/`.ir` files, and the primitives (`lean_*` functions) registered with `[LeanExtern]`. |
-| `ScipSharp.Lean.Interpreter` | The IR model (`Lean/Compiler/IR/Basic.lean`), the `.ir` decoder, `IrLibrary` (indexes every declaration of a `lib/lean`, decodes bodies lazily) and `IrInterpreter` (tier 0: tree-walking, tail calls as loops, closed terms cached as persistent objects, `lean_apply_n` semantics, erased arguments dropped for primitives as the C backend does). |
+| `ScipSharp.Lean.Interpreter` | The IR model (`Lean/Compiler/IR/Basic.lean`), the `.ir` decoder, `IrLibrary` (indexes every declaration of a `lib/lean`, decodes bodies lazily) and `IrInterpreter` (tier 0: tree-walking, tail calls as loops, closed terms cached as persistent objects, `lean_apply_n` semantics, erased arguments dropped for primitives as the C backend does) with tier 1, `Compiler/` (hot functions compiled to CIL). |
 
-## Status: milestones M1–M4 done
+## Status: milestones M1–M4 done, M5 (compiler) tier 1 done
 
 - All of Lean 4.36.0 core decodes: 2,588 modules, 419,741 function bodies, 1,029 extern declarations, in about 11 s.
 - M1: pure `Init` functions run from their IR (`Nat.toDigits`, `Nat.reprFast`, `String.intercalate`,
@@ -76,7 +76,39 @@ would, which also exercises isolation between files); output is compared byte fo
 
 Times include importing (`Init` about 10 s, `Lean` about 27 s, each once per session; batch 2's times were taken
 alongside other work). Tactic-heavy files (`cbv`, `grind`) are the slowest, 30–50× native; the interpreter is a
-tree-walker, and compiling hot IR to CIL is M5.
+tree-walker; compiled code (below) brings the totals down 2.7× and 3.4×.
+
+### Compiler (M5, tier 1)
+
+Hot functions are compiled from IR to CIL (`Compiler/IrCompiler.cs`, `DynamicMethod`), so the tree-walker only runs
+cold code:
+- a function is compiled after `CompileThreshold` calls or loop iterations (default 500; `SCIP_LEAN_JIT_THRESHOLD`,
+  `SCIP_LEAN_JIT=0` keeps everything interpreted, as do `SCIP_PROFILE` and `SCIP_DEBUG_FRAMES`); code compiled during the
+  session (`#eval`, macros) and functions replaced by C# overrides stay interpreted;
+- compiled code has typed entries (`LeanFn1`…`LeanFn16`, one `Value` parameter each) and calls other functions through a
+  per-function `FuncStub` whose delegate interprets until its target is compiled, then is swapped for the compiled one;
+- self tail calls are loops; join points are labels; `case` is a branch chain on the tag;
+- primitives are called with their arguments on the stack (`Arity.CallN`, an inline buffer, no array), and the hottest
+  ones (`Nat`/fixed-width arithmetic and comparisons, `Array` size/get, `mixHash`, `ptrAddr`) are C# methods the JIT can
+  inline (`Compiler/Intrinsics.cs`);
+- closure application with up to four arguments gathers them on the stack (`IrInterpreter.Apply1`…`Apply4`), and a
+  closure over a compiled function enters it through its typed entry;
+- call sites cache what they resolved, invalidated when an override or a session constant changes it.
+
+Each compiled node does exactly what the interpreter does for it (`Compiler/CompiledOps.cs`), so the differential
+results are unchanged (`CompiledCodeElaboratesAsLeanPrintsIt` compiles everything from the first call).
+
+| Batch | `lean` total | interpreted total / median / p90 / slowest | compiled total / median / p90 / slowest |
+|---|---|---|---|
+| 1 | 82 s | 990 s / 1.2 s / 7.7 s / 187 s | **364 s / 0.60 s / 2.8 s / 44 s** (285/285 identical) |
+| 2 | 151 s | 2,684 s / 1.9 s / 17 s / 340 s | **785 s / 0.80 s / 4.9 s / 76 s** (300/300 identical) |
+
+Both batches ran with the server GC; times include importing once per session.
+
+A `cbv` file in steady state (after warm-up in the same session) went from 13.2 s interpreted to 4.6 s compiled, with
+99% of calls compiled. It allocates about 850 MB per run (58% `Value[]`: constructor fields, interpreted frames of
+cold functions, primitives' results); with the workstation GC that costs about 0.8 s of pauses per run, with the server
+GC about 0.2 s, so hosts should set `<ServerGarbageCollection>true</ServerGarbageCollection>` (or `DOTNET_gcServer=1`).
 
 Bugs the differential run found, each with a regression test (`ReferenceCountTests`, `ElaborationTests`):
 - `ptrAddrUnsafe` answered hash codes, which collide; `Expr.update*` then kept stale subterms. Objects now have unique
