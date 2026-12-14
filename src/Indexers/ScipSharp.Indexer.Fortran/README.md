@@ -87,6 +87,32 @@ Undefined external procedures and unknown modules are emitted as external symbol
    --exclude=<path>          directory name or relative path to skip (hidden directories and `build/` are always skipped)
 ```
 
+## Occurrence roles
+
+Besides `Definition`, `ForwardDefinition` and `Import`, references carry the upstream access roles on data and the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
+which upstream consumers ignore. They are added to the references the resolver records; no occurrence is added for them
+(`Semantics/Resolver.cs`: `RefProc`, `Walk`, `RolesOf`; the statement decides the walk's access in `Semantics/Collector.cs`).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the subroutine of `CALL sub` / `CALL sub(args)` (also an external one); a function, generic, statement function, procedure pointer, type-bound procedure (`obj%proc(args)`, also after `CALL`) or external procedure named with an argument list in an expression | the statement, and the resolved entity |
+| `Instantiation` | the derived type of a structure constructor, `point(1.0, 2.0)` | the resolved entity (a derived type followed by an argument list) |
+| `WriteAccess` | the target of an assignment `x = …` (the last name of `a%b%c`, not its base), the control variable of `DO i = …` | the statement |
+| `ReadAccess` | data in a value position: the right side of an assignment, subscripts on its left side, the condition of `IF (…)` / `ELSE IF (…)` and `DO WHILE (…)`, the bounds of `DO i = …`, the arguments of intrinsic functions there | the statement |
+
+Access roles are only on variables, dummy arguments, components, common block members and named constants, never on a
+procedure, type, module, label or common block.
+
+Not marked: definitions, `USE` (an `Import`, not an `Include`), `PROCEDURE(iface)`, `EXTERNAL`, a procedure named without an argument
+list (a value: `fp => f`, an actual argument `call g(f)`), `CALL obj%proc` without an argument list, a dummy argument called with arguments
+(an array or a dummy procedure, not told apart), the pointer and target of a pointer assignment `p => t` (associated, neither read nor
+written). The actual arguments of a procedure get no access role, since their `INTENT` is not looked up; nor do the items of `READ`,
+`WRITE`, `PRINT`, `ALLOCATE`, `DO CONCURRENT`, `WHERE`, `FORALL`, `SELECT CASE` and the other statements whose operands are not
+classified. `ALLOCATE(t :: x)` is not marked as an instantiation. `INCLUDE 'file'` and `#include` are spliced in place and record
+no occurrence of the file, so there is nothing to carry `Include`. `Raise`, `Catch` and `Submit` do not apply to Fortran (`ERROR STOP`
+is not an exception class).
+
 ## Known gaps
 
 - No macro expansion; with the default "all branches" mode a construct split across `#if`/`#else` can confuse scoping

@@ -284,11 +284,11 @@ internal sealed partial class Collector(Workspace ws, Func<string, SourceDoc, So
         st.Actions.Add(r => r.RefLabel(tok, unit));
     }
 
-    private static void Walk(Stmt st, int a, int b, Scope scope)
+    private static void Walk(Stmt st, int a, int b, Scope scope, WalkAccess access = WalkAccess.None)
     {
         if (a < b)
         {
-            st.Actions.Add(r => r.Walk(st, a, b, scope));
+            st.Actions.Add(r => r.Walk(st, a, b, scope, access));
         }
     }
 
@@ -2279,7 +2279,28 @@ internal sealed partial class Collector(Workspace ws, Func<string, SourceDoc, So
         }
 
         unit.SeenExecutable = true;
+        var eq = AssignmentOperator(t, i);
+        if (eq > i && t[eq].Is("="))
+        {
+            Walk(st, i, eq, scope, WalkAccess.Write);
+            Walk(st, eq + 1, t.Count, scope, WalkAccess.Read);
+            return;
+        }
+
+        // a pointer assignment associates, it neither reads nor writes a value
         Walk(st, i, t.Count, scope);
+    }
+
+    /// <summary>The index of the <c>=</c> or <c>=&gt;</c> of the assignment starting at <paramref name="i"/> (-1 if none).</summary>
+    private static int AssignmentOperator(List<Token> t, int i)
+    {
+        var j = i + 1;
+        while (j < t.Count && (t[j].Is("(") || t[j].Is("[") || (t[j].Is("%") && IsName(t, j + 1))))
+        {
+            j = t[j].Is("%") ? j + 2 : Match(t, j) + 1;
+        }
+
+        return j < t.Count && (t[j].Is("=") || t[j].Is("=>")) ? j : -1;
     }
 
     private static bool IsStatementFunctionArgs(List<Token> t, int open)
@@ -2346,7 +2367,7 @@ internal sealed partial class Collector(Workspace ws, Func<string, SourceDoc, So
         }
 
         var close = Match(t, j);
-        Walk(st, j, close + 1, scope);
+        Walk(st, j, close + 1, scope, WalkAccess.Read);
         var after = close + 1;
         if (after >= t.Count)
         {
@@ -2382,7 +2403,7 @@ internal sealed partial class Collector(Workspace ws, Func<string, SourceDoc, So
         if (IsOp(t, j, "("))
         {
             var close = Match(t, j);
-            Walk(st, j, close + 1, Current);
+            Walk(st, j, close + 1, Current, WalkAccess.Read);
             var k = close + 1;
             if (IsKw(t, k, "then"))
             {
@@ -2462,12 +2483,24 @@ internal sealed partial class Collector(Workspace ws, Func<string, SourceDoc, So
             j++;
         }
 
-        if (IsKw(t, j, "while") || IsKw(t, j, "concurrent"))
+        if (IsKw(t, j, "while"))
         {
-            j++;
+            Walk(st, j + 1, t.Count, scope, WalkAccess.Read);
         }
-
-        Walk(st, j, t.Count, scope);
+        else if (IsKw(t, j, "concurrent"))
+        {
+            Walk(st, j + 1, t.Count, scope);
+        }
+        else if (IsName(t, j) && IsOp(t, j + 1, "="))
+        {
+            // DO i = start, end [, step]: the control variable is written, the bounds are read
+            Walk(st, j, j + 1, scope, WalkAccess.Write);
+            Walk(st, j + 2, t.Count, scope, WalkAccess.Read);
+        }
+        else
+        {
+            Walk(st, j, t.Count, scope);
+        }
         if (!labelled)
         {
             Push(FrameKind.Do, null, construct);
