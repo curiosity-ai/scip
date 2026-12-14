@@ -33,7 +33,7 @@ parser, preprocessor, project-file readers and the name resolver are plain manag
   module names) → referenced projects (classes with `VB_Exposed = True`). Member access is typed through declared types
   (`As`), function/property return types and array element types, `Me`, `New`, `TypeOf ... Is`, `With` blocks (nested,
   leading-dot members), qualified names (`modMain.Area`, `Form1.Command1.Caption`, `Project.Class`, `Module.Type`).
-  Assignment targets, `For` variables and `ReDim` targets carry the `WriteAccess` role. `GoTo/GoSub/Resume/On Error GoTo`
+  Access and occurrence roles are described under [Occurrence roles](#occurrence-roles). `GoTo/GoSub/Resume/On Error GoTo`
   resolve labels. `RaiseEvent` resolves the event.
 - **Event handlers and interfaces** are bound by name, as VB does: `Command1_Click` (control), `m_oSocket_OnReceive`
   (`WithEvents` variable), `Form_Load`/`UserControl_Resize` (the designer object), `IShape_Area` (`Implements IShape`).
@@ -76,6 +76,33 @@ later ones (by path) get `Name(<vbp path>)` as package name so their symbols sta
 scip index vb6 [--project=<path>]... [--include-loose-files] [--encoding=<name|codepage>]
                [--define=<NAME[=value]>]... [--emit-text] [-h|--help]
 ```
+
+## Occurrence roles
+
+Besides `Definition`, references carry the upstream access roles on data and the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
+which upstream consumers ignore. They are added to the references the resolver records; no occurrence is added for them
+(`Semantics/Resolver.cs`: `StatementAccess`, `ResolveTokens`, `ResolveTypeRef`).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | a `Sub`, `Function` or `Declare` of the project referenced in a statement or expression, with or without parentheses (`Call Foo(x)`, `Foo x`, `obj.Method a`, `y = Fn(x)`, `y = GetTickCount`), also a recursive call | the resolved symbol |
+| `Instantiation` | the class of `New X` (`Set x = New X`) and of an auto-instantiated variable, `Dim` / `Private` / `Public x As New X` | the statement |
+| `WriteAccess` | the target of an assignment (`[Let \| Set] x = …`, the last name of `a.b(i).c`), the variable of `For x = …` / `For Each x In …`, the array of `ReDim` | the statement |
+| `ReadAccess` | data in a value position: the right side of an assignment, subscripts on its left side, the condition of `If` / `ElseIf` / `While` / `Do` / `Loop While \| Until`, the operands of `Select Case` and `Case`, the bounds of `For` and the collection of `For Each … In`, the target of `With`, the selector of `On … GoTo` | the statement |
+
+Access roles are only on data (variables, constants, parameters, UDT fields, properties), never on a procedure, control, module or type.
+Properties count as data: `obj.Prop = v` writes `Prop`, `v = obj.Prop` reads it. (Earlier versions put `WriteAccess` on whatever an
+assignment's target resolved to: a control's default property, a function's return value.)
+
+Not marked: definitions; `AddressOf Fn` (a value); a function's or property's own name inside it when assigned or read without
+arguments (its return value, not a call or a property access); `RaiseEvent` and event handlers (an event is not an exception, and a
+handler is bound by name, not called); the qualifiers of `a.b.c` on the left of an assignment. The arguments of a procedure, of a
+property with arguments and of an unresolved name (a VB runtime function, a COM method) get no access role, since VB passes them
+`ByRef` by default; nor do the operands of a call statement, `Print #`, `Input #`, `Get` / `Put` and other statements whose operands are
+not classified, or names in a single-line `If … Then` after `Then`. Members of COM objects and `CreateObject("Lib.Class")` are not
+resolved, so they have no roles. `On Error` is not typed, so `Raise` and `Catch` do not apply (`Err.Raise` is not resolved either);
+`Include` and `Submit` do not apply to VB6.
 
 ## Known gaps
 

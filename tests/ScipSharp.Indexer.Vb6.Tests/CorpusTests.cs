@@ -25,7 +25,7 @@ public class CorpusTests
         var symbols = index.Documents.SelectMany(d => d.Symbols).Select(s => s.Symbol).ToHashSet(StringComparer.Ordinal);
         await Assert.That(symbols).Contains("scip-vb6 vbp PolyWorks 1.7.0 frmOpenSoldatMapEditor#");
         await Assert.That(symbols).Contains("scip-vb6 vbp PolyWorks 1.7.0 PolyWorks/");
-        var references = index.Documents.SelectMany(d => d.Occurrences).Count(o => o.SymbolRoles == 0 || o.SymbolRoles == (int)SymbolRole.WriteAccess);
+        var references = index.Documents.SelectMany(d => d.Occurrences).Count(o => (o.SymbolRoles & (int)SymbolRole.Definition) == 0);
         await Assert.That(references).IsGreaterThan(10_000);
         var definedIn = index.Documents.SelectMany(d => d.Symbols.Select(s => (d.RelativePath, s.Symbol)))
             .Where(x => !x.Symbol.StartsWith("local ", StringComparison.Ordinal))
