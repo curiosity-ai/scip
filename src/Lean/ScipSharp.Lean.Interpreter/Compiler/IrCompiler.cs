@@ -474,6 +474,11 @@ public static class IrCompiler
                     break;
                 case UnboxExpr ub:
                     LoadVar(ub.X);
+                    if (v.Ty is IrType.Float or IrType.Float32 or IrType.UInt64 or IrType.USize)
+                    {
+                        _il.Emit(OpCodes.Ldc_I4, (int)v.Ty);
+                        _il.Emit(OpCodes.Call, Op(nameof(CompiledOps.UnboxObjectScalar)));
+                    }
                     break;
                 case IsSharedExpr s:
                     LoadVar(s.X);

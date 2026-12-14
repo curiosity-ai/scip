@@ -64,6 +64,101 @@ public static class Exprs
 
     public static Value LevelIMax(Value u, Value v) => LevelBin(LIMax, 2267, u, v);
 
+    /// <summary>The constructor of a level (<see cref="LZero"/> for the boxed <c>Level.zero</c>).</summary>
+    public static int LevelKind(Value l) => l.Obj is CtorObject c ? c.Tag : LZero;
+
+    private static bool LevelIsExplicit(Value l)
+    {
+        while (LevelKind(l) == LSucc)
+        {
+            l = l.As<CtorObject>().Objs[0];
+        }
+        return LevelKind(l) == LZero;
+    }
+
+    private static (Value Base, int Offset) LevelToOffset(Value l)
+    {
+        int k = 0;
+        while (LevelKind(l) == LSucc)
+        {
+            l = l.As<CtorObject>().Objs[0];
+            k++;
+        }
+        return (l, k);
+    }
+
+    /// <summary>C++ <c>is_not_zero</c>: the level is at least 1 for every assignment.</summary>
+    public static bool LevelIsNotZero(Value l) => LevelKind(l) switch
+    {
+        LSucc => true,
+        LMax => LevelIsNotZero(l.As<CtorObject>().Objs[0]) || LevelIsNotZero(l.As<CtorObject>().Objs[1]),
+        LIMax => LevelIsNotZero(l.As<CtorObject>().Objs[1]),
+        _ => false,
+    };
+
+    private static bool LevelEq(Value a, Value b) => Primitives.ExprPrims.StructurallyEqual(a, b);
+
+    /// <summary>
+    /// C++ <c>mk_max</c> (kernel/level.cpp): <c>max</c> with the cheap simplifications. Returns one of its arguments when
+    /// it simplifies (borrowed, like them), a new node otherwise.
+    /// </summary>
+    public static Value LevelMkMax(Value l1, Value l2)
+    {
+        if (LevelIsExplicit(l1) && LevelIsExplicit(l2))
+        {
+            return LevelDepth(l1) >= LevelDepth(l2) ? l1 : l2;
+        }
+        if (LevelEq(l1, l2))
+        {
+            return l1;
+        }
+        if (LevelKind(l1) == LZero)
+        {
+            return l2;
+        }
+        if (LevelKind(l2) == LZero)
+        {
+            return l1;
+        }
+        if (LevelKind(l2) == LMax && (LevelEq(l2.As<CtorObject>().Objs[0], l1) || LevelEq(l2.As<CtorObject>().Objs[1], l1)))
+        {
+            return l2;
+        }
+        if (LevelKind(l1) == LMax && (LevelEq(l1.As<CtorObject>().Objs[0], l2) || LevelEq(l1.As<CtorObject>().Objs[1], l2)))
+        {
+            return l1;
+        }
+        var (b1, k1) = LevelToOffset(l1);
+        var (b2, k2) = LevelToOffset(l2);
+        if (LevelEq(b1, b2))
+        {
+            return k1 > k2 ? l1 : l2;
+        }
+        return LevelMax(l1, l2);
+    }
+
+    /// <summary>C++ <c>mk_imax</c>: <c>imax</c> with the cheap simplifications (<c>imax u (succ v)</c> is a <c>max</c>).</summary>
+    public static Value LevelMkIMax(Value l1, Value l2)
+    {
+        if (LevelIsNotZero(l2))
+        {
+            return LevelMkMax(l1, l2);
+        }
+        if (LevelKind(l2) == LZero)
+        {
+            return l2;
+        }
+        if (LevelKind(l1) == LZero || (LevelKind(l1) == LSucc && LevelKind(l1.As<CtorObject>().Objs[0]) == LZero))
+        {
+            return l2;
+        }
+        if (LevelEq(l1, l2))
+        {
+            return l1;
+        }
+        return LevelIMax(l1, l2);
+    }
+
     private static Value LevelBin(int tag, ulong seed, Value u, Value v) =>
         Node(tag, [u, v], LevelData(Mix(seed, Mix(LevelHash(u), LevelHash(v))), Math.Max(LevelDepth(u), LevelDepth(v)) + 1UL,
             LevelHasMVar(u) || LevelHasMVar(v), LevelHasParam(u) || LevelHasParam(v)));

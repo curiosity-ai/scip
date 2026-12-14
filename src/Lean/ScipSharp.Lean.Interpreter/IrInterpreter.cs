@@ -1096,7 +1096,9 @@ public sealed class IrInterpreter
             case BoxExpr bx:
                 return x[bx.X];
             case UnboxExpr ub:
-                return x[ub.X];
+                return v.Ty is IrType.Float or IrType.Float32 or IrType.UInt64 or IrType.USize
+                    ? Compiler.CompiledOps.UnboxObjectScalar(x[ub.X], (int)v.Ty)
+                    : x[ub.X];
             case IsSharedExpr s:
                 return Value.Bool(Rc.IsShared(x[s.X]));
             case SProjExpr sp:

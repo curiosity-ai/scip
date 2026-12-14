@@ -81,7 +81,8 @@ internal static class MVarPrims
                 case Exprs.LMax or Exprs.LIMax:
                     {
                         Value u = Level(c.Objs[0]), v = Level(c.Objs[1]);
-                        r = Same(u, c.Objs[0]) && Same(v, c.Objs[1]) ? l : c.Tag == Exprs.LMax ? Exprs.LevelMax(u, v) : Exprs.LevelIMax(u, v);
+                        // C++ update_max: rebuilt through mk_max / mk_imax, which simplify (imax u (succ v) is max u (succ v)).
+                        r = Same(u, c.Objs[0]) && Same(v, c.Objs[1]) ? l : c.Tag == Exprs.LMax ? Exprs.LevelMkMax(u, v) : Exprs.LevelMkIMax(u, v);
                         break;
                     }
                 case Exprs.LMVar:

@@ -105,6 +105,7 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [x] Imported data read in place from the mapped `.olean` files (`MappedPart`): `import Mathlib` 3.0M objects / 2.1 GB instead of 14M / 4.8 GB
 - [ ] M6 follow-ups: `import Mathlib` 18 s vs ~5 s native (Lean's import code and objects built on demand); proof elaboration ~3× native warm (`instantiate`, GC); writing `.olean`; M7: real threads
 - [ ] Memory across files in one `LeanSession`: the heap after each GRH file grew 3.2 → 4.5 → 7.3 → 10.5 GB over four files elaborated in one process (something from earlier files stays reachable), and the fifth died mapping JIT code; one process per file is fine. Find what is retained (Memory.Introspect heap report between files)
+- [x] GRH sample (25 random files of the proof, one process each): all 25 print exactly what `lean` 4.35 prints, after two fixes: level metavariables instantiated through C++'s simplifying `mk_max`/`mk_imax` (raw `imax (u+1) 1` was rejected by the kernel, as Lean's own kernel would), and `unbox` of `Float`/`UInt64`/`USize`/`Float32` objects from `.olean` files (Aesop's imported rule probabilities read as 0%). 6.3× native in total, 7.8× median per file (import included)
 - [x] GRH files on Lean 4.35: `lean_get_max_ctor_fields` (4.35's name for `lean_get_max_ctor_num_objs`), `lean_string_data`, `lean_decode_lossy_utf8`; `LeanMaxCtorTag` is 243 (was 244)
 
 ## 5. Quality

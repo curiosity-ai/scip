@@ -71,6 +71,23 @@ public static class CompiledOps
 
     public static Value IsShared(Value x) => Value.Bool(Rc.IsShared(x));
 
+    /// <summary>
+    /// <c>unbox</c> to a type Lean boxes as an object (<c>UInt64</c>, <c>USize</c>, <c>Float</c>, <c>Float32</c>:
+    /// <c>lean_box_uint64</c> and friends allocate a constructor with no fields and the value in its scalar area). Boxing
+    /// here keeps such values inline, so only an object read from an <c>.olean</c> (or built by Lean's layout elsewhere)
+    /// needs its payload read; reading the <c>Value</c>'s bits instead gave 0 (Aesop's rule probabilities all became 0%).
+    /// </summary>
+    public static Value UnboxObjectScalar(Value x, int ty)
+    {
+        object? raw = x.RawObj;
+        if (raw is null)
+        {
+            return x;
+        }
+        ReadOnlySpan<byte> s = raw is MappedPart p ? p.Scalars(x.Bits) : x.As<CtorObject>().Scalars;
+        return Value.Box((IrType)ty is IrType.Float32 ? BinaryPrimitives.ReadUInt32LittleEndian(s) : BinaryPrimitives.ReadUInt64LittleEndian(s));
+    }
+
     public static Value Str(StrLit s) => Value.Of(new StringObject((byte[])s.Utf8.Clone(), s.Utf8.Length, s.Value.EnumerateRunes().Count()));
 
     public static Value Reset(Value o)
