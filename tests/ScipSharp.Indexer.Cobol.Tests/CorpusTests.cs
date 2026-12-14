@@ -30,7 +30,7 @@ public class CorpusTests
         {
             var name = Path.GetFileNameWithoutExtension(program.RelativePath).ToUpperInvariant();
             await Assert.That(program.Symbols.Any(s => s.Symbol == $"scip-cobol cobol carddemo 0.0.0 {name}/")).IsTrue();
-            await Assert.That(program.Occurrences.Count(o => o.SymbolRoles == (int)SymbolRole.ReadAccess)).IsGreaterThan(0);
+            await Assert.That(program.Occurrences.Count(o => (o.SymbolRoles & (int)SymbolRole.Definition) == 0)).IsGreaterThan(0);
         }
 
         await Assert.That(index.Documents.Sum(d => d.Occurrences.Count)).IsGreaterThan(15_000);
@@ -77,12 +77,12 @@ public class CorpusTests
         // IC223A holds two programs separated by END PROGRAM; the first calls the second.
         var programs = ic223.Symbols.Where(s => s.Kind == SymbolInformation.Types.Kind.Module).Select(s => s.Symbol).Order().ToArray();
         await Assert.That(programs).IsEquivalentTo(new[] { "scip-cobol cobol nist 0.0.0 IC223A-1/", "scip-cobol cobol nist 0.0.0 IC223A/" });
-        await Assert.That(ic223.Occurrences.Count(o => o.Symbol == "scip-cobol cobol nist 0.0.0 IC223A-1/" && o.SymbolRoles == (int)SymbolRole.ReadAccess)).IsGreaterThan(0);
+        await Assert.That(ic223.Occurrences.Count(o => o.Symbol == "scip-cobol cobol nist 0.0.0 IC223A-1/" && o.Has(OccurrenceRole.Call))).IsGreaterThan(0);
         await Assert.That(index.ExternalSymbols.Any(s => s.Symbol.Contains("IC223A-1", StringComparison.Ordinal))).IsFalse();
 
         // Every paragraph PERFORMed in the NC tests resolves (the test driver's "PERFORM PRINT-DETAIL" etc.).
         var nc = index.Documents.Single(d => d.RelativePath == "NC111A.CBL");
-        await Assert.That(nc.Occurrences.Any(o => o.Symbol.EndsWith("PRINT-DETAIL().", StringComparison.Ordinal) && o.SymbolRoles == (int)SymbolRole.ReadAccess)).IsTrue();
+        await Assert.That(nc.Occurrences.Any(o => o.Symbol.EndsWith("PRINT-DETAIL().", StringComparison.Ordinal) && o.Has(OccurrenceRole.Call))).IsTrue();
     }
 
     [Test]
