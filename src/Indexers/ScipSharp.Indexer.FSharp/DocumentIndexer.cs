@@ -43,6 +43,10 @@ internal sealed class DocumentIndexer
     private readonly Dictionary<(string Symbol, int, int, int, int), Occurrence> _occurrences = [];
     private readonly Dictionary<string, SymbolInformation> _symbols = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _activePatterns = new(StringComparer.Ordinal);
+    private readonly SyntaxRoles? _syntax;
+
+    /// <summary>The names of the objects raised by FSharp.Core's <c>raise</c> (see <see cref="SyntaxRoles.Raised"/>).</summary>
+    private readonly HashSet<(int Line, int Column)> _raised = [];
 
     public DocumentIndexer(IndexState state, string filePath, string relativePath, string text, FSharpParseFileResults parse, FSharpCheckFileResults check)
     {
@@ -57,6 +61,15 @@ internal sealed class DocumentIndexer
             Language = "FSharp",
             PositionEncoding = PositionEncoding.Utf16CodeUnitOffsetFromLineStart,
         };
+
+        try
+        {
+            _syntax = SyntaxRoles.Of(parse.ParseTree);
+        }
+        catch (Exception e) when (SymbolNamer.IsFcsFailure(e))
+        {
+            // No occurrence roles for this file.
+        }
 
         try
         {
@@ -119,6 +132,16 @@ internal sealed class DocumentIndexer
             catch (Exception e) when (SymbolNamer.IsFcsFailure(e))
             {
                 // Skip this symbol's parameters.
+            }
+        }
+
+        if (_syntax is { Raised.Count: > 0 })
+        {
+            var raises = uses.Where(u => u.Symbol is FSharpMemberOrFunctionOrValue { FullName: "Microsoft.FSharp.Core.Operators.raise" })
+                .Select(u => (u.Range.EndLine, u.Range.EndColumn)).ToHashSet();
+            foreach (var (raise, raised) in _syntax.Raised)
+            {
+                if (raises.Contains(raise)) _raised.Add(raised);
             }
         }
 
@@ -198,8 +221,11 @@ internal sealed class DocumentIndexer
 
         var isDefinition = use.IsFromDefinition && !IsExtensionHeader(symbol, use.Range);
         var roles = 0;
+        var occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole;
         if (isDefinition) roles |= (int)SymbolRole.Definition;
         else if (IsAssignmentTarget(range.Value)) roles |= (int)SymbolRole.WriteAccess;
+        else if (IsRead(use, range.Value)) roles |= (int)SymbolRole.ReadAccess;
+        if (!isDefinition) occurrenceRoles = RolesOf(use);
 
         var (startLine, startColumn, endLine, endColumn) = range.Value;
         var occurrenceKey = (scip, startLine, startColumn, endLine, endColumn);
@@ -212,10 +238,11 @@ internal sealed class DocumentIndexer
         {
             // A property and its accessors, or an event and its add/remove methods, are reported at the same name.
             existing.SymbolRoles |= roles;
+            existing.Add(occurrenceRoles);
         }
         else
         {
-            var occurrence = new Occurrence { Symbol = scip, SymbolRoles = roles };
+            var occurrence = new Occurrence { Symbol = scip, SymbolRoles = roles, OccurrenceRoles = (int)occurrenceRoles };
             if (startLine == endLine) occurrence.SingleLineRange = new SingleLineRange { Line = startLine, StartCharacter = startColumn, EndCharacter = endColumn };
             else occurrence.MultiLineRange = new MultiLineRange { StartLine = startLine, StartCharacter = startColumn, EndLine = endLine, EndCharacter = endColumn };
             if (isDefinition && !isLocal && EnclosingRange(symbol, use.Range) is { } enclosing)
@@ -364,6 +391,71 @@ internal sealed class DocumentIndexer
     }
 
     /// <summary>Whether the name is assigned with <c>&lt;-</c> (<c>x &lt;- 1</c>, <c>r.Field &lt;- v</c>, <c>o.Prop &lt;- v</c>).</summary>
+    /// <summary>
+    /// What the use does, from the parse tree (<see cref="SyntaxRoles"/>) and the symbol FCS resolved there:
+    /// <see cref="OccurrenceRole.Call"/> on the function or method an application applies, <see cref="OccurrenceRole.Instantiation"/>
+    /// on the constructor (or class, struct or exception) of <c>X(…)</c> / <c>new X(…)</c>, <see cref="OccurrenceRole.Raise"/> on what
+    /// <c>raise</c> is given, <see cref="OccurrenceRole.Catch"/> on the class of <c>:? X</c> or the exception of <c>| E …</c> in a
+    /// <c>try … with</c>.
+    /// </summary>
+    private OccurrenceRole RolesOf(FSharpSymbolUse use)
+    {
+        if (_syntax is null || use.IsFromAttribute || use.IsFromComputationExpression) return OccurrenceRole.UnspecifiedOccurrenceRole;
+        var end = (use.Range.EndLine, use.Range.EndColumn);
+        var roles = OccurrenceRole.UnspecifiedOccurrenceRole;
+        try
+        {
+            var constructs = use.Symbol is FSharpMemberOrFunctionOrValue { IsConstructor: true } || use.Symbol is FSharpEntity entity && IsInstantiable(entity);
+            if (constructs && (_syntax.Applied.Contains(end) || _syntax.Created.Contains(end))) roles |= OccurrenceRole.Instantiation;
+            else if (_syntax.Applied.Contains(end) && IsCallable(use.Symbol)) roles |= OccurrenceRole.Call;
+            if (_raised.Contains(end) && (constructs || use.Symbol is FSharpEntity { IsFSharpExceptionDeclaration: true })) roles |= OccurrenceRole.Raise;
+            if (_syntax.Caught.Contains(end) && use.Symbol is FSharpEntity { IsClass: true } or FSharpEntity { IsFSharpExceptionDeclaration: true }) roles |= OccurrenceRole.Catch;
+        }
+        catch (Exception e) when (SymbolNamer.IsFcsFailure(e))
+        {
+            // A symbol FCS cannot describe: no roles.
+        }
+
+        return roles;
+    }
+
+    private static bool IsInstantiable(FSharpEntity entity) =>
+        entity.IsClass || entity.IsFSharpExceptionDeclaration || (entity.IsValueType && !entity.IsEnum && !entity.IsFSharpRecord && !entity.IsFSharpUnion);
+
+    /// <summary>A function or method: not a constructor, property, event or plain value.</summary>
+    private static bool IsCallable(FSharpSymbol symbol) => symbol is FSharpMemberOrFunctionOrValue m && !m.IsConstructor
+        && (m.IsMember
+            ? !(m.IsProperty || m.IsPropertyGetterMethod || m.IsPropertySetterMethod || m.IsEvent || m.IsEventAddMethod || m.IsEventRemoveMethod)
+            : m.FullType.IsFunctionType);
+
+    /// <summary>
+    /// A value use of a <c>let</c>-bound value or parameter (not a function, member, field or property: a property named in a
+    /// constructor call <c>X(Prop = v)</c> sets it, and a record field in <c>{ X = v }</c> initializes it). Not under
+    /// <c>&amp;</c>, not a named argument, not in a pattern, and not a mutable struct whose member follows (<c>s.X &lt;- v</c> changes it).
+    /// </summary>
+    private bool IsRead(FSharpSymbolUse use, (int Line, int StartColumn, int EndLine, int EndColumn) range)
+    {
+        if (_syntax is null || use.IsFromPattern || use.IsFromAttribute || use.IsFromComputationExpression || use.IsFromType) return false;
+        if (_syntax.NoAccess.Contains((use.Range.EndLine, use.Range.EndColumn))) return false;
+        try
+        {
+            if (use.Symbol is not FSharpMemberOrFunctionOrValue { IsMember: false, IsConstructor: false, IsActivePattern: false } value || value.FullType.IsFunctionType) return false;
+            if (value.IsMutable && value.FullType is { HasTypeDefinition: true, TypeDefinition.IsValueType: true } && IsFollowedByDot(range)) return false;
+            return true;
+        }
+        catch (Exception e) when (SymbolNamer.IsFcsFailure(e))
+        {
+            return false;
+        }
+    }
+
+    private bool IsFollowedByDot((int Line, int StartColumn, int EndLine, int EndColumn) range)
+    {
+        if (range.EndLine >= _lines.Length) return false;
+        var line = _lines[range.EndLine];
+        return range.EndColumn < line.Length && line[range.EndColumn] == '.';
+    }
+
     private bool IsAssignmentTarget((int Line, int StartColumn, int EndLine, int EndColumn) range)
     {
         if (range.EndLine >= _lines.Length) return false;

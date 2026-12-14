@@ -97,7 +97,8 @@ assembly FCS compiles from it, read back with Roslyn (`CompiledNameTests`).
   (each `.fsi` is indexed after its `.fs`: the SymbolInformation lives in the implementation file and takes the
   signature's `///` documentation when the implementation has none). `type Existing with` headers are references.
 - **References**, with the range of the name itself (FCS reports `Console.WriteLine` as one range; the last part is
-  kept). **Write access** for the target of `<-` (`x <- v`, `r.Field <- v`, `o.Prop <- v`).
+  kept). **Write access** for the target of `<-` (`x <- v`, `r.Field <- v`, `o.Prop <- v`), **read access** for a value
+  use of a `let` value or parameter (see "Occurrence roles").
 - **Enclosing ranges** of definitions from the parse tree's navigation items (types, members, `let` bindings).
 - **SymbolInformation**: kind, display name, `signature_documentation` (the F# tooltip signature, e.g.
   `val area: shape: Shape -> float<cm ^ 2>`), the same as a ```` ```fsharp ```` documentation block (as scip-dotnet does),
@@ -107,6 +108,31 @@ assembly FCS compiles from it, read back with Roslyn (`CompiledNameTests`).
   their signature as hover documentation.
 - **Positions**: FCS ranges are lines and UTF-16 columns, so documents declare
   `UTF16CodeUnitOffsetFromLineStart`. The text document encoding is UTF-8.
+
+## Occurrence roles
+
+Besides `Definition`, references carry the ScipSharp [`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in
+`Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)), which upstream
+consumers ignore, and the upstream `ReadAccess` / `WriteAccess`. They are added to the occurrences of FCS's symbol uses; no
+occurrence is added for them. The parse tree says what the syntax does at a name (`SyntaxRoles.cs`, through `ParsedInput.fold`), the
+symbol FCS resolved there says what it is (`DocumentIndexer.RolesOf` / `IsRead`).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the function or method applied: `f x`, `x.M(a)`, `T.M()`, `M<int>()`, also `raise` | a non-infix application whose function is that name, resolved to a function, a method or a value of function type |
+| `Instantiation` | the constructor, class, struct or F# exception of `X(…)`, `new X(…)`, `X(Prop = v)`, `MyError "x"` | an application or `new`, resolved to a constructor or such a type |
+| `Raise` | what FSharp.Core's `raise` is given: `raise (X(…))`, `raise <\| X()`, `X() \|> raise`, `raise (new X())` (with `Instantiation`), `raise Stop` (an exception without fields) | the application of `raise` |
+| `Catch` | the class of `:? X` (also `:? X as e`, `:? A \| :? B`) and the F# exception of `\| MyError e` in the `with` of a `try` | the handler's patterns, resolved to a class or an F# exception |
+| `ReadAccess` | a `let` value (local or module) or parameter used as a value | the symbol use, outside patterns, `&x`, named arguments and attributes |
+| `WriteAccess` | the target of `<-` | the source text after the name |
+
+Not marked: declarations; a function passed or bound as a value (`List.map f`, `let g = f`), `x |> f` (an operator applies `f`, and
+operators are not counted as calls), a property read (`x.Count`); `inherit X(…)` and object expressions (no new object of `X` of its
+own); a raised value (`raise e`), `failwith` / `invalidArg` (no class named); a type test outside a `try` handler; active patterns
+(`| Failure msg ->`). No access on: function values, members, properties and record fields (a property named in a constructor call
+and a field in `{ X = v }` are set, not read, and FCS does not tell those uses apart), patterns, `&x`, the name of a named argument
+and a mutable struct followed by a member (`s.X <- v` changes `s`). `Submit` and `Include` do not apply (`#load` is not
+recorded as an occurrence).
 
 ## Robustness
 
