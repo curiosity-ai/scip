@@ -106,7 +106,7 @@ internal sealed partial class Binder
             var arg = f.Args[i];
             if (i == 0 && CeRelationFunctions.Contains(upper) && arg.Items is [NameRef n])
             {
-                ceScope.Sources.Add(TableSource(ResolveRelationRef(n.Name)));
+                ceScope.Sources.Add(TableSource(ResolveRelationRef(n.Name, access: SymbolRole.ReadAccess)));
                 continue;
             }
 
@@ -290,7 +290,7 @@ internal sealed partial class Binder
         foreach (var ds in cv.DataSources)
         {
             var sym = NewLocal();
-            var rel = ds.Resource is { Parts.Count: > 0 } res ? ResolveRelationRef(res) : null;
+            var rel = ds.Resource is { Parts.Count: > 0 } res ? ResolveRelationRef(res, access: SymbolRole.ReadAccess) : null;
             Def(ds.Id.Token, sym, Kind.Variable, ds.Id.Text, [Code("DATA SOURCE " + ds.Id.Text + (ds.Resource is { } r ? " = " + r : ""))]);
             nodes.TryAdd(ds.Id.Text, new CalcNodeState(sym, rel));
         }

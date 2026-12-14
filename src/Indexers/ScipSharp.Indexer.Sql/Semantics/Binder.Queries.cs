@@ -318,7 +318,12 @@ internal sealed partial class Binder
         return local;
     }
 
-    private void AddSource(TableRef r, Scope scope)
+    /// <summary>
+    /// Adds a FROM-clause source. A table, view or other relation it names gets <paramref name="access"/>: a source is read
+    /// (wherever the query is, also a view's defining query), the target of <c>INSERT</c>, <c>UPDATE</c>, <c>DELETE</c> and
+    /// <c>MERGE</c> is written (<see cref="AddTarget"/>). Only the name of a relation gets it, not a CTE, an alias or a variable.
+    /// </summary>
+    private void AddSource(TableRef r, Scope scope, SymbolRole access = SymbolRole.ReadAccess)
     {
         EnsureStack();
         if (r is JoinRef)
@@ -405,7 +410,7 @@ internal sealed partial class Binder
                         break;
                     }
 
-                    var obj = ResolveRelationRef(name);
+                    var obj = ResolveRelationRef(name, access: access);
                     var aliasSym = DefineAlias(r, name.ToString());
                     var aliasCols = r.ColumnAliases is { } cas ? DefineColumnAliases(cas, ColumnsOf(obj)) : null;
                     scope.Sources.Add(new Source
@@ -439,7 +444,7 @@ internal sealed partial class Binder
                     if (routine is null && _d == SqlDialect.Hana && FindRelation(f.Call.Name) is { } parameterized)
                     {
                         // SAP HANA: a calculation view (or a synonym of a table function) with parameters, "CV"(PLACEHOLDER ...).
-                        relation = ResolveRelationRef(f.Call.Name);
+                        relation = ResolveRelationRef(f.Call.Name, access: SymbolRole.ReadAccess);
                         cols = ColumnsOf(parameterized);
                         opaque = parameterized.Opaque || cols.Count == 0;
                     }
@@ -543,10 +548,14 @@ internal sealed partial class Binder
         _ => Shape.Unknown,
     };
 
+    /// <summary>
+    /// Adds the table a DML statement changes, which is written. A join there (MySQL <c>UPDATE a JOIN b … SET</c>) is only read:
+    /// which of its tables the statement changes is not known here.
+    /// </summary>
     private Source? AddTarget(TableRef r, Scope scope)
     {
         var before = scope.Sources.Count;
-        AddSource(r, scope);
+        AddSource(r, scope, r is JoinRef ? SymbolRole.ReadAccess : SymbolRole.WriteAccess);
         return scope.Sources.Count > before ? scope.Sources[before] : null;
     }
 
@@ -565,7 +574,7 @@ internal sealed partial class Binder
         {
             foreach (var id in cols)
             {
-                EmitColumn(target, id);
+                EmitColumn(target, id, SymbolRole.WriteAccess);
             }
         }
 
@@ -593,7 +602,7 @@ internal sealed partial class Binder
             {
                 if (primary is not null && t.Items is [NameRef { Name.Parts.Count: 1 } n])
                 {
-                    if (EmitColumn(primary, n.Name.Last) is null)
+                    if (EmitColumn(primary, n.Name.Last, SymbolRole.WriteAccess) is null)
                     {
                         BindExpr(t, scope);
                     }
@@ -656,7 +665,7 @@ internal sealed partial class Binder
         {
             if (u.From.Count > 0 && t is NamedTableRef { Alias: null } n && n.Name.Parts.Count == 1 && FindSource(scope, n.Name.Last.Key) is { } existing)
             {
-                EmitSourceQualifier(existing, n.Name.Last);
+                EmitSourceQualifier(existing, n.Name.Last, SymbolRole.WriteAccess);
                 primary ??= existing;
                 continue;
             }
@@ -674,20 +683,21 @@ internal sealed partial class Binder
     {
         var scope = new Scope(parent);
         BindWith(d.With, scope, false);
-        foreach (var f in d.From)
+        for (var i = 0; i < d.From.Count; i++)
         {
-            AddSource(f, scope);
+            // Without explicit targets the first FROM table is the one deleted from (DELETE FROM t USING u: u is read).
+            AddSource(d.From[i], scope, i == 0 && d.Targets.Count == 0 && d.From[i] is not JoinRef ? SymbolRole.WriteAccess : SymbolRole.ReadAccess);
         }
 
         foreach (var t in d.Targets)
         {
             if (t.Parts.Count == 1 && FindSource(scope, t.Last.Key) is { } existing)
             {
-                EmitSourceQualifier(existing, t.Last);
+                EmitSourceQualifier(existing, t.Last, SymbolRole.WriteAccess);
             }
             else
             {
-                ResolveRelationRef(t);
+                ResolveRelationRef(t, access: SymbolRole.WriteAccess);
             }
         }
 
@@ -714,7 +724,7 @@ internal sealed partial class Binder
             {
                 foreach (var id in cols)
                 {
-                    EmitColumn(target, id);
+                    EmitColumn(target, id, SymbolRole.WriteAccess);
                 }
             }
 
