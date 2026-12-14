@@ -329,6 +329,14 @@ the table, view or CDS entity an Open SQL statement names gets `ReadAccess` in `
 are both marked. A type use (`DATA ls TYPE ztab`, `TABLE OF ztab`) and the internal-table forms (`MODIFY itab`, `DELETE itab`,
 `INSERT … INTO TABLE itab`) have no access role on a table.
 
+EML gets the same: the entity named after `ENTITY` in `MODIFY ENTITIES OF … ENTITY x` / `MODIFY ENTITY [IN LOCAL MODE] x` is
+written, in `READ ENTITIES OF … ENTITY x` / `READ ENTITY x` read (also `x\_assoc` there, on `x`; with `BY \_assoc` the read or
+created rows are the association target's, but the role stays on `x`). The root after `ENTITIES OF` names the behavior definition
+and has no access role. So a table, view or CDS entity has an access role only from Open SQL and EML. The components of the RAP
+responses (`failed-travel`, `reported-travel`, `mapped-travel`, also of `FAILED DATA(x)` and other response-typed data) still
+refer to the entity, without an access role: they access the response, not the entity (earlier versions marked them read or
+written).
+
 ## Known gaps
 
 - Components: not linked are those of built-in structures (`sy-subrc`, `screen-name`), of dynamic accesses whose name is not

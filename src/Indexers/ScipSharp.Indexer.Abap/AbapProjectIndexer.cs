@@ -864,6 +864,7 @@ internal sealed partial class AbapProjectIndexer
             DynamicOccurrences(f, s, currentClass);
             RoleOccurrences(f, s);
             TableAccessOccurrences(f, s);
+            EmlAccessOccurrences(f, s);
             switch (s.Get())
             {
                 case St.ClassImplementation:

@@ -104,6 +104,45 @@ internal sealed partial class AbapProjectIndexer
         }
     }
 
+    /// <summary>
+    /// EML: the entity a <c>MODIFY ENTITIES OF … ENTITY x</c> / <c>MODIFY ENTITY [IN LOCAL MODE] x</c> changes is written, the one a
+    /// <c>READ ENTITIES OF … ENTITY x</c> / <c>READ ENTITY x</c> reads is read. Only the name after <c>ENTITY</c> (or an
+    /// <c>x\_assoc</c> path there) gets the role: the root after <c>ENTITIES OF</c> names the behavior definition.
+    /// </summary>
+    private static void EmlAccessOccurrences(FileState f, StatementNode s)
+    {
+        var role = s.Get() switch
+        {
+            St.ModifyEntities => SymbolRole.WriteAccess,
+            St.ReadEntities => SymbolRole.ReadAccess,
+            _ => SymbolRole.UnspecifiedSymbolRole,
+        };
+        if (role == SymbolRole.UnspecifiedSymbolRole)
+        {
+            return;
+        }
+
+        // the keywords since the last expression: ENTITY, or ENTITY IN LOCAL MODE
+        var keywords = new List<string>();
+        foreach (var child in s.GetChildren())
+        {
+            if (child is TokenNode t)
+            {
+                keywords.Add(t.GetFirstToken().GetStr().ToUpperInvariant());
+                continue;
+            }
+
+            var named = keywords is [.., "ENTITY"] or [.., "ENTITY", "IN", "LOCAL", "MODE"];
+            if (named && child is ExpressionNode e && e.Get() is Ex.NamespaceSimpleName or Ex.EntityAssociation
+                && e.GetFirstToken() is { } token && token.GetStart() is not VirtualPosition)
+            {
+                f.Mark(FileState.RangeOf(token), symbol => symbol.EndsWith('#'), (int)role);
+            }
+
+            keywords.Clear();
+        }
+    }
+
     /// <summary>The class token of <c>RAISE [RESUMABLE] EXCEPTION NEW zcx( )</c> or <c>RAISE SHORTDUMP NEW zcx( )</c>.</summary>
     private static AbstractToken? RaisedNew(StatementNode s)
     {
