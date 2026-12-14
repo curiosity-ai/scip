@@ -233,11 +233,20 @@ internal static class MVarPrims
                             var newArgs = args.Select(Expr).ToArray();
                             Value body = ExprHelpers.Abstract(pending, fvars.Size, fvars.Items);
                             Value result = ExprHelpers.Instantiate(body, fvars.Size, i => newArgs[fvars.Size - 1 - i]);
-                            for (int i = fvars.Size; i < newArgs.Length; i++)
+                            int extra = newArgs.Length - fvars.Size;
+                            if (extra == 0)
                             {
-                                result = Exprs.App(result, newArgs[i]);
+                                return result;
                             }
-                            return result;
+                            // apply_beta, not mk_app: the pending value may be a lambda that takes the extra arguments
+                            var revExtra = new Value[extra];
+                            for (int i = 0; i < extra; i++)
+                            {
+                                revExtra[i] = newArgs[newArgs.Length - 1 - i];
+                                Rc.Inc(revExtra[i]);
+                            }
+                            Rc.Inc(result);
+                            return Host.CallLean("Lean.Expr.betaRev", result, Value.Of(new ArrayObject(revExtra, extra)), Value.Bool(true), Value.Bool(false));
                         }
                     }
                 }

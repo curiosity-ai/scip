@@ -347,6 +347,114 @@ public sealed class KernelBridge(IrInterpreter interpreter)
 
     private static Value Ok(Value v) => Value.Of(new CtorObject(1, [v]));
 
+    /// <summary>
+    /// A failed <c>addDecl</c> as Lean's <c>Kernel.Exception</c>: structured where Tenet says what went wrong (Lean then prints
+    /// it itself, pretty-printing the terms in the checker's local context), <c>deterministicTimeout</c> when out of fuel,
+    /// <c>other msg</c> for the rest. Metavariables and free variables are found while converting the declaration.
+    /// </summary>
+    private Value DeclError(T.KernelException e, Value kenv, Value decl)
+    {
+        if (e is T.DeterministicTimeoutException)
+        {
+            return Value.Of(new CtorObject(0, [Value.Box(13)])); // deterministicTimeout (nullary)
+        }
+        Value Env()
+        {
+            Rc.Inc(kenv);
+            return kenv;
+        }
+        if (e.Message is "declaration has metavariables" or "declaration has universe level metavariables" or "declaration has free variables"
+            && DeclNameAndType(decl) is var (name, type))
+        {
+            int tag = e.Message.Contains("free", StringComparison.Ordinal) ? 4 : 3; // declHasFVars / declHasMVars
+            return Value.Of(new CtorObject(0, [Value.Of(new CtorObject(tag, [Env(), name, type]))]));
+        }
+        if (e.Error is not { } err)
+        {
+            return Error(e, kenv);
+        }
+        try
+        {
+            var (lctx, locals) = RuntimeLocalContext(err.Lctx);
+            var cache = new Dictionary<T.Expr, Value>(ReferenceEqualityComparer.Instance);
+            Value X(int i) => RExpr(err.Exprs[i], cache, locals);
+            Value N() => RName(err.Name!);
+            Value[] fields = err.Kind switch
+            {
+                T.KernelErrorKind.UnknownConstant or T.KernelErrorKind.AlreadyDeclared => [Env(), N()],
+                T.KernelErrorKind.DeclTypeMismatch => [Env(), Own(decl), X(0)],
+                T.KernelErrorKind.DeclHasMVars or T.KernelErrorKind.DeclHasFVars or T.KernelErrorKind.ThmTypeIsNotProp => [Env(), N(), X(0)],
+                T.KernelErrorKind.FunExpected or T.KernelErrorKind.TypeExpected or T.KernelErrorKind.InvalidProj => [Env(), lctx, X(0)],
+                T.KernelErrorKind.LetTypeMismatch => [Env(), lctx, N(), X(0), X(1)],
+                T.KernelErrorKind.ExprTypeMismatch => [Env(), lctx, X(0), X(1)],
+                T.KernelErrorKind.AppTypeMismatch => [Env(), lctx, X(0), X(1), X(2)],
+                _ => throw new InvalidOperationException(),
+            };
+            return Value.Of(new CtorObject(0, [Value.Of(new CtorObject((int)err.Kind, fields))]));
+        }
+        catch (InvalidOperationException)
+        {
+            return Error(e, kenv); // a term the bridge cannot express (a free variable outside the context): the plain message
+        }
+    }
+
+    private static Value Own(Value v)
+    {
+        Rc.Inc(v);
+        return v;
+    }
+
+    /// <summary>The name and type of a runtime <c>Declaration</c>'s (first) constant.</summary>
+    private static (Value Name, Value Type)? DeclNameAndType(Value decl)
+    {
+        if (decl.Obj is not CtorObject d)
+        {
+            return null;
+        }
+        CtorObject? cval = d.Tag switch
+        {
+            0 or 1 or 2 or 3 or 4 => d.Objs[0].As<CtorObject>().Objs[0].As<CtorObject>(),                               // xxxVal.toConstantVal
+            5 => d.Objs[0].Obj is CtorObject cons ? cons.Objs[0].As<CtorObject>().Objs[0].As<CtorObject>() : null,         // mutualDefnDecl: first
+            _ => null,
+        };
+        if (cval is not null)
+        {
+            return (Own(cval.Objs[0]), Own(cval.Objs[2]));
+        }
+        if (d.Tag == 6 && d.Objs[2].Obj is CtorObject types && types.Objs[0].As<CtorObject>() is var ind) // inductDecl lps nparams types: InductiveType [name, type, ctors]
+        {
+            return (Own(ind.Objs[0]), Own(ind.Objs[1]));
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The checker's local context as a runtime <c>LocalContext</c> (<c>LocalContext.mkLocalDecl</c>/<c>mkLetDecl</c>), its free
+    /// variables named <c>_kernel_fresh.n</c> as the C++ kernel names them, so Lean can print terms that mention them.
+    /// </summary>
+    private (Value Lctx, Locals Locals) RuntimeLocalContext(T.LocalContext? tl)
+    {
+        var locals = new Locals(tl ?? new T.LocalContext(), _ => throw new InvalidOperationException());
+        Value lctx = interpreter.Call("Lean.LocalContext.empty");
+        if (tl is null)
+        {
+            return (lctx, locals);
+        }
+        var cache = new Dictionary<T.Expr, Value>(ReferenceEqualityComparer.Instance);
+        int n = 0;
+        foreach (T.LocalDecl ld in tl.Decls)
+        {
+            Value id = Marshal.Name("_kernel_fresh." + n++);
+            Value type = RExpr(ld.Type, cache, locals);
+            lctx = ld.Value is { } v
+                ? interpreter.Call("Lean.LocalContext.mkLetDecl", lctx, id, RName(ld.UserName), type, RExpr(v, cache, locals), Value.Bool(false), Value.Box(0))
+                : interpreter.Call("Lean.LocalContext.mkLocalDecl", lctx, id, RName(ld.UserName), type, Value.Box((ulong)ld.Info), Value.Box(0));
+            Rc.Inc(id);
+            locals.Back[ld.Id] = Exprs.FVar(id);
+        }
+        return (lctx, locals);
+    }
+
     private Value Error(T.KernelException e, Value kenv)
     {
         string msg = e.Message;
@@ -381,7 +489,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         }
         catch (T.KernelException e)
         {
-            return Error(e, kenv);
+            return DeclError(e, kenv, decl);
         }
     }
 
@@ -453,7 +561,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         }
         catch (T.KernelException e)
         {
-            return Error(e, kenv);
+            return DeclError(e, kenv, decl);
         }
     }
 

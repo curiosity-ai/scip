@@ -582,41 +582,371 @@ internal static class ExprHelperPrims
 
     // ------------------------------------------------------------------ debugging
 
-    /// <summary><c>Expr.dbgToString</c>: a plain rendering for debugging output.</summary>
+    /// <summary><c>Expr.dbgToString</c>: the C++ debugging printer (library/print.cpp, <c>print_expr_fn</c>).</summary>
     [LeanExtern("lean_expr_dbg_to_string")]
     private static Value DbgToString(ReadOnlySpan<Value> a) => Value.Of(StringObject.From(Render(a[0])));
 
+    /// <summary>
+    /// <c>print_expr_fn</c>: binders get fresh names (numeric ones become <c>x</c>, then <c>x_1</c>, … while the name is used in
+    /// the body), arrows print as <c>A -> B</c>, constants with their universes, <c>Prop</c>/<c>Type</c>/<c>Sort.{u}</c>.
+    /// Bound variables are named from a context instead of being substituted by free variables, as the C++ does.
+    /// </summary>
     public static string Render(Value e)
     {
         var sb = new StringBuilder();
-        Go(e, 0);
+        var ctx = new List<string>(); // names of the enclosing binders, innermost last
+        Print(e);
         return sb.ToString();
 
-        void Go(Value x, int depth)
+        void Print(Value x)
         {
-            if (depth > 64)
+            var c = x.As<CtorObject>();
+            switch (c.Tag)
             {
-                sb.Append('…');
+                case ExprPrims.MVar: sb.Append('?').Append(FixedName(c.Objs[0])); break;
+                case ExprPrims.FVar: sb.Append(DisplayName(c.Objs[0])); break;
+                case ExprPrims.MData: PrintMData(c); break;
+                case ExprPrims.Proj: PrintChild(c.Objs[2]); sb.Append('.').Append(c.Objs[1].AsNat + 1); break;
+                case ExprPrims.BVar:
+                    {
+                        System.Numerics.BigInteger i = c.Objs[0].AsNat;
+                        if (i < ctx.Count)
+                        {
+                            sb.Append(ctx[ctx.Count - 1 - (int)i]);
+                        }
+                        else
+                        {
+                            sb.Append('#').Append(i - ctx.Count);
+                        }
+                        break;
+                    }
+                case ExprPrims.Const: PrintConst(c); break;
+                case ExprPrims.App:
+                    if (c.Objs[0].As<CtorObject>().Tag == ExprPrims.App)
+                    {
+                        Print(c.Objs[0]);
+                    }
+                    else
+                    {
+                        PrintChild(c.Objs[0]);
+                    }
+                    sb.Append(' ');
+                    PrintChild(c.Objs[1]);
+                    break;
+                case ExprPrims.LetE:
+                    {
+                        sb.Append(c.Scalars![8] != 0 ? "have " : "let ");
+                        string n = Fresh(c.Objs[0], c.Objs[3]);
+                        sb.Append(n).Append(" : ");
+                        Print(c.Objs[1]);
+                        sb.Append(" := ");
+                        Print(c.Objs[2]);
+                        sb.Append("; ");
+                        ctx.Add(n);
+                        Print(c.Objs[3]);
+                        ctx.RemoveAt(ctx.Count - 1);
+                        break;
+                    }
+                case ExprPrims.Lam: PrintBinding("fun", x, true); break;
+                case ExprPrims.ForallE:
+                    if (!IsArrow(c))
+                    {
+                        PrintBinding("forall", x, false);
+                    }
+                    else
+                    {
+                        PrintChild(c.Objs[1]);
+                        sb.Append(" -> ");
+                        ctx.Add(""); // the arrow's variable does not occur in its body (lower_loose_bvars)
+                        Value body = c.Objs[2];
+                        if (IsAtomic(body) || (body.As<CtorObject>() is { Tag: ExprPrims.ForallE } bf && IsArrow(bf)))
+                        {
+                            Print(body);
+                        }
+                        else
+                        {
+                            PrintChild(body);
+                        }
+                        ctx.RemoveAt(ctx.Count - 1);
+                    }
+                    break;
+                case ExprPrims.Sort: PrintSort(c.Objs[0]); break;
+                case ExprPrims.Lit:
+                    {
+                        var l = c.Objs[0].As<CtorObject>();
+                        if (l.Tag == 0)
+                        {
+                            sb.Append(l.Objs[0].AsNat.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        }
+                        else
+                        {
+                            sb.Append('"').Append(l.Objs[0].As<StringObject>().ToString().Replace("\"", "\\\"", StringComparison.Ordinal)).Append('"');
+                        }
+                        break;
+                    }
+            }
+        }
+
+        static bool IsAtomic(Value x)
+        {
+            var c = x.As<CtorObject>();
+            return c.Tag switch
+            {
+                ExprPrims.Const or ExprPrims.Sort or ExprPrims.BVar or ExprPrims.Lit or ExprPrims.MVar or ExprPrims.FVar => true,
+                ExprPrims.Proj => IsAtomic(c.Objs[2]),
+                _ => false,
+            };
+        }
+
+        void PrintChild(Value x)
+        {
+            if (IsAtomic(x))
+            {
+                Print(x);
+            }
+            else
+            {
+                sb.Append('(');
+                Print(x);
+                sb.Append(')');
+            }
+        }
+
+        // is_arrow: a default-binder pi whose body does not use its variable
+        static bool IsArrow(CtorObject pi) => pi.Scalars![8] == 0 && !HasLooseBVar(pi.Objs[2], 0);
+
+        void PrintBinding(string keyword, Value e, bool isLambda)
+        {
+            int kind = e.As<CtorObject>().Tag;
+            int pushed = 0;
+            sb.Append(keyword);
+            while (e.As<CtorObject>() is var b && b.Tag == kind && !(kind == ExprPrims.ForallE && IsArrow(b)))
+            {
+                sb.Append(' ');
+                string n = Fresh(b.Objs[0], b.Objs[2]);
+                byte bi = b.Scalars![8]; // default 0, implicit 1, strictImplicit 2, instImplicit 3
+                sb.Append(bi switch { 1 => "{", 3 => "[", 2 => "{{", _ => "(" }).Append(n).Append(" : ");
+                Print(b.Objs[1]);
+                sb.Append(bi switch { 1 => "}", 3 => "]", 2 => "}}", _ => ")" });
+                ctx.Add(n);
+                pushed++;
+                e = b.Objs[2];
+            }
+            sb.Append(isLambda ? " => " : ", ");
+            Print(e);
+            ctx.RemoveRange(ctx.Count - pushed, pushed);
+        }
+
+        void PrintConst(CtorObject c)
+        {
+            sb.Append(DisplayName(c.Objs[0]));
+            var levels = Lists.Items(c.Objs[1]).ToList();
+            if (levels.Count > 0)
+            {
+                sb.Append(".{");
+                for (int i = 0; i < levels.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        sb.Append(", ");
+                    }
+                    PrintLevel(levels[i]);
+                }
+                sb.Append('}');
+            }
+        }
+
+        void PrintSort(Value l)
+        {
+            if (LevelKind(l) == Exprs.LZero)
+            {
+                sb.Append("Prop");
+            }
+            else if (LevelKind(l) == Exprs.LSucc && LevelKind(l.As<CtorObject>().Objs[0]) == Exprs.LZero)
+            {
+                sb.Append("Type");
+            }
+            else if (LevelKind(l) == Exprs.LSucc)
+            {
+                sb.Append("Type.{");
+                PrintLevel(l.As<CtorObject>().Objs[0]);
+                sb.Append('}');
+            }
+            else
+            {
+                sb.Append("Sort.{");
+                PrintLevel(l);
+                sb.Append('}');
+            }
+        }
+
+        void PrintLevel(Value l)
+        {
+            if (IsExplicit(l))
+            {
+                sb.Append(Exprs.LevelDepth(l));
                 return;
+            }
+            var c = l.As<CtorObject>();
+            switch (c.Tag)
+            {
+                case Exprs.LParam: sb.Append(DisplayName(c.Objs[0])); break;
+                case Exprs.LMVar: sb.Append('?').Append(DisplayName(c.Objs[0])); break;
+                case Exprs.LSucc: sb.Append("succ "); PrintLevelChild(c.Objs[0]); break;
+                default:
+                    {
+                        int kind = c.Tag;
+                        sb.Append(kind == Exprs.LMax ? "max " : "imax ");
+                        PrintLevelChild(c.Objs[0]);
+                        while (LevelKind(c.Objs[1]) == kind)
+                        {
+                            c = c.Objs[1].As<CtorObject>();
+                            sb.Append(' ');
+                            PrintLevelChild(c.Objs[0]);
+                        }
+                        sb.Append(' ');
+                        PrintLevelChild(c.Objs[1]);
+                        break;
+                    }
+            }
+        }
+
+        void PrintLevelChild(Value l)
+        {
+            if (IsExplicit(l) || LevelKind(l) is Exprs.LParam or Exprs.LMVar)
+            {
+                PrintLevel(l);
+            }
+            else
+            {
+                sb.Append('(');
+                PrintLevel(l);
+                sb.Append(')');
+            }
+        }
+
+        static int LevelKind(Value l) => l.Obj is CtorObject c ? c.Tag : Exprs.LZero;
+
+        static bool IsExplicit(Value l) => LevelKind(l) switch
+        {
+            Exprs.LZero => true,
+            Exprs.LSucc => IsExplicit(l.As<CtorObject>().Objs[0]),
+            _ => false,
+        };
+
+        void PrintMData(CtorObject c)
+        {
+            sb.Append("[mdata ");
+            foreach (Value entry in Lists.Items(c.Objs[0]))
+            {
+                var kv = entry.As<CtorObject>();
+                sb.Append(DisplayName(kv.Objs[0])).Append(':');
+                Value v = kv.Objs[1];
+                var dv = v.Obj as CtorObject;
+                int tag = dv?.Tag ?? (int)v.Bits;
+                switch (tag)
+                {
+                    case 0: sb.Append(dv!.Objs[0].As<StringObject>().ToString().Replace("\"", "\\\"", StringComparison.Ordinal)); break; // ofString
+                    case 1: sb.Append(dv is null ? "0" : dv.Scalars![0] != 0 ? "1" : "0"); break;                                        // ofBool
+                    case 2: sb.Append(DisplayName(dv!.Objs[0])); break;                                                                       // ofName
+                    case 3: sb.Append(dv!.Objs[0].AsNat); break;                                                                              // ofNat
+                }
+                sb.Append(' ');
+            }
+            Print(c.Objs[1]);
+            sb.Append(']');
+        }
+
+        // binding_body_fresh: numeric names become `x`; then `n_1`, `n_2`, … while the name is used in the body
+        string Fresh(Value name, Value body)
+        {
+            string baseName = IsNumerical(name) ? "x" : DisplayName(name);
+            string n = baseName;
+            for (int i = 1; IsUsed(body, n); i++)
+            {
+                n = AppendIndex(name, baseName, i);
+            }
+            return n;
+        }
+
+        // is_used_name: a constant whose root is `n`, a free variable named `n`, or (substituted in the C++) an enclosing binder named `n`
+        bool IsUsed(Value body, string n)
+        {
+            var todo = new Stack<(Value, int)>();
+            todo.Push((body, 1)); // the binder itself is bound 0 inside the body
+            while (todo.Count > 0)
+            {
+                var (x, depth) = todo.Pop();
+                var c = x.As<CtorObject>();
+                switch (c.Tag)
+                {
+                    case ExprPrims.Const when RootString(c.Objs[0]) == n: return true;
+                    case ExprPrims.FVar when DisplayName(c.Objs[0]) == n: return true;
+                    case ExprPrims.BVar:
+                        {
+                            System.Numerics.BigInteger i = c.Objs[0].AsNat;
+                            if (i >= depth && i - depth < ctx.Count && ctx[ctx.Count - 1 - (int)(i - depth)] == n)
+                            {
+                                return true;
+                            }
+                            break;
+                        }
+                    case ExprPrims.App: todo.Push((c.Objs[0], depth)); todo.Push((c.Objs[1], depth)); break;
+                    case ExprPrims.Lam or ExprPrims.ForallE: todo.Push((c.Objs[1], depth)); todo.Push((c.Objs[2], depth + 1)); break;
+                    case ExprPrims.LetE: todo.Push((c.Objs[1], depth)); todo.Push((c.Objs[2], depth)); todo.Push((c.Objs[3], depth + 1)); break;
+                    case ExprPrims.MData: todo.Push((c.Objs[1], depth)); break;
+                    case ExprPrims.Proj: todo.Push((c.Objs[2], depth)); break;
+                }
+            }
+            return false;
+        }
+    }
+
+    private static bool HasLooseBVar(Value e, int i) =>
+        Exprs.LooseBVarRange(e) > i && ContainsBVar(e, i);
+
+    private static bool ContainsBVar(Value e, int i)
+    {
+        var todo = new Stack<(Value, int)>();
+        todo.Push((e, i));
+        while (todo.Count > 0)
+        {
+            var (x, k) = todo.Pop();
+            if (Exprs.LooseBVarRange(x) <= k)
+            {
+                continue;
             }
             var c = x.As<CtorObject>();
             switch (c.Tag)
             {
-                case ExprPrims.BVar: sb.Append('#').Append(c.Objs[0].Bits); break;
-                case ExprPrims.FVar: sb.Append(NameStr(c.Objs[0])); break;
-                case ExprPrims.MVar: sb.Append('?').Append(NameStr(c.Objs[0])); break;
-                case ExprPrims.Sort: sb.Append("Sort"); break;
-                case ExprPrims.Const: sb.Append(NameStr(c.Objs[0])); break;
-                case ExprPrims.App: sb.Append('('); Go(c.Objs[0], depth + 1); sb.Append(' '); Go(c.Objs[1], depth + 1); sb.Append(')'); break;
-                case ExprPrims.Lam: sb.Append("fun ").Append(NameStr(c.Objs[0])).Append(" => "); Go(c.Objs[2], depth + 1); break;
-                case ExprPrims.ForallE: sb.Append("forall ").Append(NameStr(c.Objs[0])).Append(", "); Go(c.Objs[2], depth + 1); break;
-                case ExprPrims.LetE: sb.Append("let ").Append(NameStr(c.Objs[0])).Append(" := "); Go(c.Objs[2], depth + 1); sb.Append("; "); Go(c.Objs[3], depth + 1); break;
-                case ExprPrims.Lit: var l = c.Objs[0].As<CtorObject>(); sb.Append(l.Tag == 0 ? l.Objs[0].AsNat.ToString(System.Globalization.CultureInfo.InvariantCulture) : "\"" + l.Objs[0].As<StringObject>() + "\""); break;
-                case ExprPrims.MData: Go(c.Objs[1], depth + 1); break;
-                case ExprPrims.Proj: Go(c.Objs[2], depth + 1); sb.Append('.').Append(c.Objs[1].AsNat + 1); break;
+                case ExprPrims.BVar when c.Objs[0].AsNat == k: return true;
+                case ExprPrims.App: todo.Push((c.Objs[0], k)); todo.Push((c.Objs[1], k)); break;
+                case ExprPrims.Lam or ExprPrims.ForallE: todo.Push((c.Objs[1], k)); todo.Push((c.Objs[2], k + 1)); break;
+                case ExprPrims.LetE: todo.Push((c.Objs[1], k)); todo.Push((c.Objs[2], k)); todo.Push((c.Objs[3], k + 1)); break;
+                case ExprPrims.MData: todo.Push((c.Objs[1], k)); break;
+                case ExprPrims.Proj: todo.Push((c.Objs[2], k)); break;
             }
         }
+        return false;
     }
+
+    /// <summary><c>operator&lt;&lt;(name)</c>: components joined by dots, an empty string component as <c>«»</c>, anonymous as <c>[anonymous]</c>.</summary>
+    private static string DisplayName(Value n) => n.Obj is null ? "[anonymous]"
+        : string.Join('.', Components(n).Select(c => c.Tag == 1 ? (c.Objs[1].As<StringObject>().ToString() is { Length: > 0 } str ? str : "«»")
+            : c.Objs[1].AsNat.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+    private static string? RootString(Value n) => n.Obj is null ? null : Components(n)[0] is var r && r.Tag == 1 ? r.Objs[1].As<StringObject>().ToString() : null;
+
+    private static bool IsNumerical(Value n) => n.Obj is not null && Components(n)[0].Tag == 2;
+
+    /// <summary><c>Name.appendIndexAfter</c>: <c>s_i</c> on the last string component, else a numeric component.</summary>
+    private static string AppendIndex(Value name, string display, int i) =>
+        IsNumerical(name) || name.Obj is null || Components(name)[^1].Tag == 1 ? display + "_" + i : display + "." + i;
+
+    /// <summary><c>fix_name</c> then display: a numeric root component prints as <c>M</c>.</summary>
+    private static string FixedName(Value n) => n.Obj is null ? "[anonymous]"
+        : string.Join('.', Components(n).Select((c, k) => k == 0 && c.Tag == 2 ? "M"
+            : c.Tag == 1 ? (c.Objs[1].As<StringObject>().ToString() is { Length: > 0 } str ? str : "«»") : c.Objs[1].AsNat.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
     private static string NameStr(Value n) => string.Join('.', Components(n).Select(c => c.Tag == 1 ? c.Objs[1].As<StringObject>().ToString() : c.Objs[1].AsNat.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 }

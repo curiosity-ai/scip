@@ -270,7 +270,7 @@ public sealed class TypeChecker
         {
             return n;
         }
-        throw new KernelException($"type expected, but got\n  {s}\nof type\n  {e}");
+        throw new KernelException($"type expected, but got\n  {s}\nof type\n  {e}", new KernelError(KernelErrorKind.TypeExpected, null, [s], Lctx));
     }
 
     private Expr EnsurePiCore(Expr e, Expr s)
@@ -284,7 +284,7 @@ public sealed class TypeChecker
         {
             return n;
         }
-        throw new KernelException($"function expected, but got\n  {s}\nof type\n  {e}");
+        throw new KernelException($"function expected, but got\n  {s}\nof type\n  {e}", new KernelError(KernelErrorKind.FunExpected, null, [s], Lctx));
     }
 
     private void CheckLevel(Level l)
@@ -418,7 +418,8 @@ public sealed class TypeChecker
     }
 
     private KernelException AppTypeMismatch(Expr app, PiExpr fType, Expr argType) =>
-        new($"application type mismatch in\n  {ExprPrinter.Print(app, Lctx)}\nargument has type\n  {ExprPrinter.Print(argType, Lctx)}\nbut function has type\n  {ExprPrinter.Print(fType, Lctx)}");
+        new($"application type mismatch in\n  {ExprPrinter.Print(app, Lctx)}\nargument has type\n  {ExprPrinter.Print(argType, Lctx)}\nbut function has type\n  {ExprPrinter.Print(fType, Lctx)}",
+            new KernelError(KernelErrorKind.AppTypeMismatch, null, [app, fType, argType], Lctx));
 
     private Expr InferLet(Expr e, bool inferOnly)
     {
@@ -433,7 +434,8 @@ public sealed class TypeChecker
                 Expr valType = InferTypeCore(val, inferOnly);
                 if (!IsDefEq(valType, type))
                 {
-                    throw new KernelException($"type mismatch at let binding '{let.Name}'\n  value has type\n  {ExprPrinter.Print(valType, Lctx)}\nbut is expected to have type\n  {ExprPrinter.Print(type, Lctx)}");
+                    throw new KernelException($"type mismatch at let binding '{let.Name}'\n  value has type\n  {ExprPrinter.Print(valType, Lctx)}\nbut is expected to have type\n  {ExprPrinter.Print(type, Lctx)}",
+                        new KernelError(KernelErrorKind.LetTypeMismatch, let.Name, [valType, type], Lctx));
                 }
             }
             fvars.Add(Lctx.MkLetDecl(let.Name, type, val));
@@ -505,7 +507,8 @@ public sealed class TypeChecker
         return r;
     }
 
-    private KernelException InvalidProj(ProjExpr e) => new($"invalid projection\n  {ExprPrinter.Print(e, Lctx)}");
+    private KernelException InvalidProj(ProjExpr e) =>
+        new($"invalid projection\n  {ExprPrinter.Print(e, Lctx)}", new KernelError(KernelErrorKind.InvalidProj, null, [e], Lctx));
 
     private static void CheckNatSize(long numBytes)
     {

@@ -216,6 +216,80 @@ public class ElaborationTests
         await Assert.That(output).IsEqualTo(expected);
     }
 
+    /// <summary>
+    /// The C++ helpers Lean code calls on <c>Expr</c> (<c>import Lean.Expr</c>): <c>Expr.dbgToString</c> as library/print.cpp
+    /// prints (binder names made fresh, arrows, universes, <c>have</c>), <c>Expr.eqv</c>/<c>Expr.lt</c> telling <c>let</c> from
+    /// <c>have</c>, and <c>dbgTrace</c> going to the stream <c>#eval</c> captures. Expected output from <c>lean</c> 4.36.
+    /// </summary>
+    [Test]
+    public async Task ExprHelpersPrintAndCompareAsLeansCpp()
+    {
+        const string source = """
+            import Lean.Expr
+            open Lean
+            #eval (mkConst `List.map [Level.one, .param `u]).dbgToString
+            #eval (Expr.forallE `x (.sort Level.zero) (.forallE `y (.bvar 0) (.app (.const `Nat.succ []) (.bvar 1)) .implicit) .default).dbgToString
+            #eval (Expr.lam `a (.sort (.succ (.succ .zero))) (.lam `a (.const `Nat []) (.bvar 1) .instImplicit) .default).dbgToString
+            #eval (Expr.forallE `x (.const `Nat []) (.const `Bool []) .default).dbgToString
+            #eval (Expr.letE `x (.sort (.max (.param `u) (.succ (.param `v)))) (.lit (.natVal 3)) (.proj `Prod 0 (.bvar 0)) true).dbgToString
+            #eval (Expr.mdata (KVMap.empty.insert `k (.ofNat 5)) (.lit (.strVal "a\"b"))).dbgToString
+            #eval (Expr.mvar ⟨.num `_uniq 12⟩).dbgToString
+            #eval (Expr.lam (.num `_x 1) (.sort (.imax (.param `u) (.max (.param `v) (.param `w)))) (.bvar 0) .strictImplicit).dbgToString
+            #eval Expr.eqv (mkLet `n (.sort .zero) (.sort .zero) (.bvar 0)) (mkHave `n (.sort .zero) (.sort .zero) (.bvar 0))
+            #eval Expr.lt (mkLet `n (.sort .zero) (.sort .zero) (.bvar 0)) (mkHave `n (.sort .zero) (.sort .zero) (.bvar 0))
+            #eval dbgTrace "traced" fun _ => (1 : Nat)
+            """;
+        const string expected = """
+            "List.map.{1, u}"
+            "forall (x : Prop) {y : x}, Nat.succ x"
+            "fun (a : Type.{1}) [a_1 : Nat] => a"
+            "Nat -> Bool"
+            "have x : Sort.{max u (succ v)} := 3; x.1"
+            "[mdata k:5 \"a\\\"b\"]"
+            "?_uniq.12"
+            "fun {{_x.1 : Sort.{imax u (max v w)}}} => _x.1"
+            false
+            true
+            traced
+            1
+            """;
+        var (s, _, _) = Session();
+        string output = OnBigStack(() => s.RunFrontend(source + "\n", "c.lean").Output);
+        await Assert.That(output).IsEqualTo(expected + "\n");
+    }
+
+    /// <summary><c>Std.Net</c> address parsing and printing (libuv's <c>inet_pton</c>/<c>inet_ntop</c>); expected output from <c>lean</c> 4.36.</summary>
+    [Test]
+    public async Task NetworkAddressesParseAndPrintAsLibuv()
+    {
+        const string source = """
+            import Std.Net.Addr
+            open Std.Net
+            #eval ["1.2.3.4", "255.255.255.255", "01.2.3.4", "1.2.3", "256.1.1.1", "1.2.3.4.5", ""].map (fun s => (IPv4Addr.ofString s).map toString)
+            #eval ["::", "::1", "1::", "2001:db8::ff00:42:8329", "2001:0db8:0000:0000:0000:ff00:0042:8329", "::ffff:1.2.3.4", "::1.2.3.4", "1:0:0:2:0:0:0:3", "1:2:3:4:5:6:7:8", "fe80::1%eth0", "1:::2", ":1::2", "1:2:3:4:5:6:7:8:9", "::0:0:0:0:0:0:1"].map (fun s => (IPv6Addr.ofString s).map toString)
+            """;
+        const string expected = """
+            [some "1.2.3.4", some "255.255.255.255", none, none, none, none, none]
+            [some "::",
+             some "::1",
+             some "1::",
+             some "2001:db8::ff00:42:8329",
+             some "2001:db8::ff00:42:8329",
+             some "::ffff:1.2.3.4",
+             some "::1.2.3.4",
+             some "1:0:0:2::3",
+             some "1:2:3:4:5:6:7:8",
+             some "fe80::1",
+             none,
+             none,
+             none,
+             some "::1"]
+            """;
+        var (s, _, _) = Session();
+        string output = OnBigStack(() => s.RunFrontend(source + "\n", "d.lean").Output);
+        await Assert.That(output).IsEqualTo(expected + "\n");
+    }
+
     /// <summary>A file that fails inside the runtime (a primitive that is not implemented) leaves the session usable.</summary>
     [Test]
     public async Task AFailedRunDoesNotBreakTheNextOne()

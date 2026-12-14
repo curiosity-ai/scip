@@ -31,6 +31,9 @@ public sealed class LocalContext
 
     public int Count => _decls.Count;
 
+    /// <summary>The declarations in the order they were introduced (the context is never shrunk, so insertion order holds).</summary>
+    public IEnumerable<LocalDecl> Decls => _decls.Values;
+
     /// <summary>Introduce a fresh free variable with the given type and return it as an expression.</summary>
     public Expr MkLocalDecl(Name userName, Expr type, BinderInfo info = BinderInfo.Default)
     {

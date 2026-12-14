@@ -364,7 +364,9 @@ internal static class IoPrims
     [LeanExtern("lean_dbg_trace")]
     private static Value DbgTrace(ReadOnlySpan<Value> a)
     {
-        Host.Stderr.WriteLine(a[0].As<StringObject>().ToString());
+        // as object.cpp does: through Lean's `lean_io_eprintln`, so the line goes to the thread's current stderr stream
+        // (which `#eval` captures into a message), not straight to the process's
+        Host.CallLean("_private.Init.System.IO.0.IO.eprintlnAux", a[0], Value.Unit);
         return Host.ApplyClosure(a[1], Value.Unit);
     }
 

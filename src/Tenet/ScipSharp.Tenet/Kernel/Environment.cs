@@ -110,7 +110,7 @@ public sealed class Environment
         return null;
     }
 
-    public ConstantInfo Get(Name n) => Find(n) ?? throw new KernelException($"unknown constant '{n}'");
+    public ConstantInfo Get(Name n) => Find(n) ?? throw new KernelException($"unknown constant '{n}'", new KernelError(KernelErrorKind.UnknownConstant, n, []));
 
     public bool Contains(Name n) => Find(n) is not null;
 
@@ -193,7 +193,7 @@ public sealed class Environment
     {
         if (Contains(n))
         {
-            throw new KernelException($"'{n}' has already been declared");
+            throw new KernelException($"'{n}' has already been declared", new KernelError(KernelErrorKind.AlreadyDeclared, n, []));
         }
     }
 
@@ -215,7 +215,7 @@ public sealed class Environment
     {
         if (e.HasFVar)
         {
-            throw new KernelException($"declaration '{n}' contains free variables");
+            throw new KernelException($"declaration '{n}' contains free variables", new KernelError(KernelErrorKind.DeclHasFVars, n, [e]));
         }
     }
 
@@ -423,7 +423,7 @@ public sealed class Environment
             CheckConstantVal(d.Name, d.LevelParams, d.Type, checker, checkName: add);
             if (!checker.IsProp(d.Type))
             {
-                throw new KernelException($"type of theorem '{d.Name}' is not a proposition: {d.Type}");
+                throw new KernelException($"type of theorem '{d.Name}' is not a proposition: {d.Type}", new KernelError(KernelErrorKind.ThmTypeIsNotProp, d.Name, [d.Type]));
             }
             CheckNoFVar(d.Name, d.Value);
             Expr valType = checker.Check(d.Value, d.LevelParams);
@@ -514,5 +514,5 @@ public sealed class Environment
     }
 
     private static KernelException TypeMismatch(Name name, Expr expected, Expr actual) =>
-        new($"declaration type mismatch for '{name}'\n  expected: {expected}\n  inferred: {actual}");
+        new($"declaration type mismatch for '{name}'\n  expected: {expected}\n  inferred: {actual}", new KernelError(KernelErrorKind.DeclTypeMismatch, name, [actual]));
 }

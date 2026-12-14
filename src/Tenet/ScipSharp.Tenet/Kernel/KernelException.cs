@@ -17,7 +17,29 @@ public class KernelException : Exception
     }
 
     public KernelException(string message, Exception inner) : base(message, inner) { }
+
+    public KernelException(string message, KernelError error) : this(message) => Error = error;
+
+    /// <summary>
+    /// What went wrong, structured as Lean's <c>Kernel.Exception</c> constructors are, for a caller that reports errors as
+    /// Lean does (Lean prints them itself, pretty-printing the terms in the local context); null for the other errors.
+    /// </summary>
+    public KernelError? Error { get; }
 }
+
+/// <summary>The kinds of kernel error Lean's <c>Kernel.Exception</c> distinguishes (in its constructor order).</summary>
+public enum KernelErrorKind
+{
+    UnknownConstant, AlreadyDeclared, DeclTypeMismatch, DeclHasMVars, DeclHasFVars, FunExpected, TypeExpected,
+    LetTypeMismatch, ExprTypeMismatch, AppTypeMismatch, InvalidProj, ThmTypeIsNotProp,
+}
+
+/// <summary>
+/// A structured kernel error: the declaration name where Lean's constructor has one, the terms in its field order
+/// (<c>givenType</c>; <c>expr</c>; <c>givenType, expectedType</c>; <c>app, funType, argType</c>; <c>proj</c>; <c>type</c>), and the
+/// local context they live in (its free variables are the checker's).
+/// </summary>
+public sealed record KernelError(KernelErrorKind Kind, Name? Name, Expr[] Exprs, LocalContext? Lctx = null);
 
 /// <summary>The checker gave up on a construct it does not support, as opposed to finding it wrong.</summary>
 public sealed class UnsupportedException : KernelException

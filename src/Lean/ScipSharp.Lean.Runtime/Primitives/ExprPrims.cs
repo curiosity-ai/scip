@@ -233,7 +233,8 @@ public static class ExprPrims
                         stack.Push((c.Objs[1], d.Objs[1]));
                         break;
                     case LetE:
-                        if (compareBinderInfo && (!StructurallyEqual(c.Objs[0], d.Objs[0]) || c.Scalars![8] != d.Scalars![8]))
+                        // nonDep always counts (expr_eq_fn.cpp); the name only when binder information does
+                        if (c.Scalars![8] != d.Scalars![8] || (compareBinderInfo && !StructurallyEqual(c.Objs[0], d.Objs[0])))
                         {
                             return false;
                         }

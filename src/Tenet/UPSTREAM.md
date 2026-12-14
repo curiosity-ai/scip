@@ -71,5 +71,10 @@ them.
   `Primitives.Validate` switch. The Lean frontend's kernel bridge (`src/Lean`) sets it: the sampled checks of the
   well-founded bitwise operations could fail there and `Nat.land`/`Nat.shiftRight` were unfolded, so `decide` proofs Lean
   accepts were rejected.
+- **Structured kernel errors.** `KernelException.Error` (`KernelError`: kind, declaration name, terms, local context)
+  is set where Tenet's errors correspond to Lean's `Kernel.Exception` constructors (unknown constant, already
+  declared, declaration type mismatch, free variables, function/type expected, let/application type mismatch, invalid
+  projection, theorem type not a proposition); `LocalContext.Decls` lists a context's declarations in order. The Lean
+  frontend's kernel bridge turns these into Lean's constructors, so Lean prints kernel errors itself.
 - Upstream CI steps that are not tests (the negative corpus through the CLI, the arena build, the nightly Mathlib run)
   are not part of the ScipSharp pipeline; `NegativeCorpusTests` covers the negative corpus in process.
