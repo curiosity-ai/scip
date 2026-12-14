@@ -7,7 +7,8 @@ namespace ScipSharp.Indexer.Pli.Semantics;
 /// <param name="Token">The name token.</param>
 /// <param name="Decl">What it refers to.</param>
 /// <param name="Roles">SCIP symbol roles.</param>
-internal sealed record RawOccurrence(Token Token, Decl Decl, int Roles);
+/// <param name="OccurrenceRoles">What the reference does (<see cref="Occurrence.OccurrenceRoles"/>).</param>
+internal sealed record RawOccurrence(Token Token, Decl Decl, int Roles, OccurrenceRole OccurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole);
 
 /// <summary>
 /// Second pass: resolves the recorded token ranges against the block tree. Lookup walks from the innermost block outwards;
@@ -54,7 +55,8 @@ internal sealed class Resolver(SymbolNamer namer, Func<string, string> normalize
     /// <summary>Declarations created while resolving (implicit declarations and implicit external entries).</summary>
     public IEnumerable<Decl> ImplicitExternals => _implicitExternals.Values;
 
-    private void Scan(RefSite s, int from, int to, bool attributes, bool depth0, bool first)
+    /// <param name="byReference">The range is the arguments of a procedure: the data passed may be read or written.</param>
+    private void Scan(RefSite s, int from, int to, bool attributes, bool depth0, bool first, bool byReference = false)
     {
         // Parentheses and call arguments recurse: on pathological nesting leave the inner names unresolved.
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
@@ -65,13 +67,14 @@ internal sealed class Resolver(SymbolNamer namer, Func<string, string> normalize
         var t = s.Tokens;
         var j = from;
         var isFirstChain = first;
+        var sqlInto = false;
         while (j < to)
         {
             var tok = t[j];
             if (tok.Is("("))
             {
                 var close = UnitParser.MatchParen(t, j, to);
-                Scan(s, j + 1, close, attributes: false, depth0: false, first: false);
+                Scan(s, j + 1, close, attributes: false, depth0: false, first: false, byReference);
                 j = close + 1;
                 continue;
             }
@@ -80,8 +83,17 @@ internal sealed class Resolver(SymbolNamer namer, Func<string, string> normalize
             {
                 if (tok.Is(":") && j + 1 < to && t[j + 1].IsIdent)
                 {
-                    j = Chain(s, j + 1, to, attributes, depth0, ref isFirstChain);
+                    j = Chain(s, j + 1, to, attributes, depth0, ref isFirstChain, byReference, SqlHostAccess(s, sqlInto));
                     continue;
+                }
+
+                if (tok.IsWord("INTO"))
+                {
+                    sqlInto = true;
+                }
+                else if (tok.IsWord("FROM") || tok.IsWord("WHERE") || tok.IsWord("USING"))
+                {
+                    sqlInto = false;
                 }
 
                 j++;
@@ -117,16 +129,38 @@ internal sealed class Resolver(SymbolNamer namer, Func<string, string> normalize
                 continue;
             }
 
-            j = Chain(s, j, to, attributes, depth0, ref isFirstChain);
+            j = Chain(s, j, to, attributes, depth0, ref isFirstChain, byReference);
         }
     }
+
+    /// <summary>
+    /// A host variable of EXEC SQL: written after INTO in SELECT / FETCH, read elsewhere in SELECT, FETCH, INSERT, UPDATE, DELETE,
+    /// DECLARE and OPEN; in any other statement (CALL, SET, VALUES, …) its direction is unknown.
+    /// </summary>
+    private static SymbolRole SqlHostAccess(RefSite s, bool into)
+    {
+        var verb = s.Start < s.End && s.Tokens[s.Start].IsIdent ? s.Tokens[s.Start].Text.ToUpperInvariant() : "";
+        return verb switch
+        {
+            "SELECT" or "FETCH" when into => SymbolRole.WriteAccess,
+            "SELECT" or "FETCH" or "INSERT" or "UPDATE" or "DELETE" or "DECLARE" or "OPEN" => SymbolRole.ReadAccess,
+            _ => SymbolRole.UnspecifiedSymbolRole,
+        };
+    }
+
+    /// <summary>Declarations whose value a reference reads or writes.</summary>
+    private static bool IsData(Decl d) => d.Kind is DeclKind.Variable or DeclKind.Member or DeclKind.Parameter or DeclKind.Implicit;
+
+    /// <summary>Declarations a reference with arguments (or the target of CALL) calls.</summary>
+    private static bool IsProcedure(Decl d) => d.Kind is DeclKind.Procedure or DeclKind.Entry or DeclKind.EntryDeclaration or DeclKind.Generic;
 
     /// <summary>True when an attribute keyword is redeclared as a program name (BUILTIN declarations do not count).</summary>
     private bool IsDeclared(RefSite s, Token tok) =>
         Lookup(s.Block, [normalize(tok.Text)], s.Preprocessor) is [{ Kind: not DeclKind.Builtin }, ..];
 
     /// <summary>Parses a reference <c>a(args).b.c(args)</c> at <paramref name="j"/>, resolves it and scans the arguments.</summary>
-    private int Chain(RefSite s, int j, int to, bool attributes, bool depth0, ref bool isFirstChain)
+    private int Chain(RefSite s, int j, int to, bool attributes, bool depth0, ref bool isFirstChain, bool byReference,
+        SymbolRole? sqlAccess = null)
     {
         var t = s.Tokens;
         var parts = new List<Token> { t[j] };
@@ -155,67 +189,94 @@ internal sealed class Resolver(SymbolNamer namer, Func<string, string> normalize
         var call = s.Mode == RefMode.Call && isFirstChain && depth0;
         var write = s.Write && depth0;
         isFirstChain = false;
-        ResolveChain(s, parts, args.Count > 0, call, write, attributes);
+        var access = sqlAccess
+                     ?? (write ? SymbolRole.WriteAccess | (s.Compound ? SymbolRole.ReadAccess : 0)
+                         : !byReference && (s.Read || (s.Write && !depth0)) ? SymbolRole.ReadAccess
+                         : SymbolRole.UnspecifiedSymbolRole);
+        var target = ResolveChain(s, parts, args.Count > 0, call, write, attributes, access);
+
+        // the arguments of a procedure are passed by reference, those of a pseudovariable assigned to are written
+        var argumentsByReference = byReference || target is not null && (IsProcedure(target) || (write && target.Kind == DeclKind.Builtin));
         foreach (var (a, b) in args)
         {
-            Scan(s, a, b, attributes: false, depth0: false, first: false);
+            Scan(s, a, b, attributes: false, depth0: false, first: false, argumentsByReference);
         }
 
         return j;
     }
 
-    private void ResolveChain(RefSite s, List<Token> parts, bool hasArgs, bool call, bool write, bool attributes)
+    /// <summary>Resolves a reference and records its occurrences; returns what its last name refers to (null if nothing).</summary>
+    private Decl? ResolveChain(RefSite s, List<Token> parts, bool hasArgs, bool call, bool write, bool attributes, SymbolRole access)
     {
         var names = parts.ConvertAll(p => normalize(p.Text));
-        var roles = write ? (int)SymbolRole.WriteAccess : 0;
         var match = Lookup(s.Block, names, s.Preprocessor);
         if (match is not null)
         {
-            Emit(parts, match, roles);
-            return;
+            Emit(s, parts, match, hasArgs, call, write, attributes, access);
+            return match.Count >= parts.Count ? match[parts.Count - 1] : null;
         }
 
         if (parts.Count > 1 && Lookup(s.Block, [names[0]], s.Preprocessor) is { } head)
         {
-            Emit([parts[0]], head, roles);
-            return;
+            Emit(s, [parts[0]], head, hasArgs, call, write, attributes, access);
+            return null;
         }
 
         if (s.Mode is RefMode.DeclaredOnly or RefMode.Exports or RefMode.Sql || attributes || s.Preprocessor)
         {
-            return;
+            return null;
         }
 
         var tok = parts[0];
         var name = names[0];
+        Decl decl;
         if (call || name.IndexOf('$', 1) > 0)
         {
-            _out.Add(new RawOccurrence(tok, External(tok, name), roles));
-            return;
+            decl = External(tok, name);
         }
-
-        if (hasArgs && namer.Globals.TryGetValue(name, out var global))
+        else if (hasArgs && namer.Globals.TryGetValue(name, out var global))
         {
-            _out.Add(new RawOccurrence(tok, global, roles));
-            return;
+            decl = global;
         }
-
-        if (Keywords.Builtins.Contains(name))
+        else if (Keywords.Builtins.Contains(name))
         {
-            _out.Add(new RawOccurrence(tok, namer.Builtin(tok.Text, name), roles));
-            return;
+            decl = namer.Builtin(tok.Text, name);
         }
-
-        if (Keywords.IsKeyword(name) || (s.FormatItems && Keywords.FormatItems.Contains(name)))
+        else if (Keywords.IsKeyword(name) || (s.FormatItems && Keywords.FormatItems.Contains(name)))
         {
-            return;
+            return null;
+        }
+        else
+        {
+            var outer = s.Block.Outermost;
+            decl = new Decl(name, tok.Text, DeclKind.Implicit, outer) { Signature = $"{tok.Text} (implicitly declared)" };
+            outer.Add(decl);
+            _unit.Decls.Add(decl);
         }
 
-        var outer = s.Block.Outermost;
-        var implicitDecl = new Decl(name, tok.Text, DeclKind.Implicit, outer) { Signature = $"{tok.Text} (implicitly declared)" };
-        outer.Add(implicitDecl);
-        _unit.Decls.Add(implicitDecl);
-        _out.Add(new RawOccurrence(tok, implicitDecl, roles));
+        _out.Add(Occurrence(s, tok, decl, hasArgs, call, write, attributes, access));
+        return decl;
+    }
+
+    /// <summary>
+    /// The occurrence of a reference to <paramref name="decl"/>: the access only on data; <see cref="OccurrenceRole.Call"/> on a
+    /// procedure or entry that is the target of CALL or is referenced with arguments in an expression (a function reference);
+    /// <see cref="OccurrenceRole.Raise"/> / <see cref="OccurrenceRole.Catch"/> on a declared condition of SIGNAL / ON.
+    /// </summary>
+    private static RawOccurrence Occurrence(RefSite s, Token tok, Decl decl, bool hasArgs, bool call, bool write, bool attributes, SymbolRole access)
+    {
+        var role = OccurrenceRole.UnspecifiedOccurrenceRole;
+        if (IsProcedure(decl) && !write && !attributes && !s.Preprocessor
+            && (call || (hasArgs && s.Mode is RefMode.Expression or RefMode.Call)))
+        {
+            role = OccurrenceRole.Call;
+        }
+        else if (decl.Kind == DeclKind.Condition)
+        {
+            role = s.ConditionRole;
+        }
+
+        return new RawOccurrence(tok, decl, IsData(decl) ? (int)access : 0, role);
     }
 
     private Decl External(Token tok, string name)
@@ -239,11 +300,12 @@ internal sealed class Resolver(SymbolNamer namer, Func<string, string> normalize
         return d;
     }
 
-    private void Emit(List<Token> parts, List<Decl> match, int roles)
+    /// <summary>Records a resolved reference: the qualifiers of <c>a.b.c</c> are named, only the last name gets roles.</summary>
+    private void Emit(RefSite s, List<Token> parts, List<Decl> match, bool hasArgs, bool call, bool write, bool attributes, SymbolRole access)
     {
         for (var k = 0; k < parts.Count && k < match.Count; k++)
         {
-            _out.Add(new RawOccurrence(parts[k], match[k], k == parts.Count - 1 ? roles : 0));
+            _out.Add(k == parts.Count - 1 ? Occurrence(s, parts[k], match[k], hasArgs, call, write, attributes, access) : new RawOccurrence(parts[k], match[k], 0));
         }
     }
 

@@ -215,6 +215,11 @@ internal enum RefMode
 /// <param name="Options">Statement option keywords recognised at depth 0.</param>
 /// <param name="Preprocessor">True in preprocessor statements and procedures.</param>
 /// <param name="Write">True when the first reference is assigned to.</param>
+/// <param name="FormatItems">True in GET / PUT / FORMAT, where format item names are keywords.</param>
+/// <param name="Read">True in a value position (the right side of an assignment, a condition, a loop bound, RETURN): the data
+/// names there are read, except the arguments of a procedure (passed by reference).</param>
+/// <param name="Compound">The assignment is compound (<c>+=</c>, …): its targets are read too.</param>
+/// <param name="ConditionRole">The role of a declared condition named in the range: raised by SIGNAL, caught by ON.</param>
 internal sealed record RefSite(
     Block Block,
     IReadOnlyList<Token> Tokens,
@@ -224,7 +229,10 @@ internal sealed record RefSite(
     HashSet<string>? Options = null,
     bool Preprocessor = false,
     bool Write = false,
-    bool FormatItems = false);
+    bool FormatItems = false,
+    bool Read = false,
+    bool Compound = false,
+    OccurrenceRole ConditionRole = OccurrenceRole.UnspecifiedOccurrenceRole);
 
 /// <summary>Result of parsing one compilation unit (a main file and its includes).</summary>
 internal sealed class Unit(SourceFileEntry file, Block root)

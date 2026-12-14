@@ -220,9 +220,9 @@ internal sealed class UnitParser
         if (!isIf && IsAssignment(t, i, end, out var eq))
         {
             DeclareLabels(labels);
-            AddRefs(t, i, eq, RefMode.Expression, write: true);
+            AddRefs(t, i, eq, RefMode.Expression, write: true, compound: t[eq].Text != "=");
             var rhs = eq + 1;
-            AddRefs(t, rhs, end, RefMode.Expression);
+            AddRefs(t, rhs, end, RefMode.Expression, read: true);
             return;
         }
 
@@ -268,18 +268,18 @@ internal sealed class UnitParser
                         j = doEq + 1;
                     }
 
-                    AddRefs(t, j, end, RefMode.Expression, Keywords.StatementOptions["DO"]);
+                    AddRefs(t, j, end, RefMode.Expression, Keywords.StatementOptions["DO"], read: true);
                     break;
                 }
 
             case "SELECT":
                 _open.Add(new Open(OpenKind.Group, labels.Count > 0 ? LastLabel() : null, null, labels.Count > 0 ? labels[0] : first));
-                AddRefs(t, i + 1, end, RefMode.Expression);
+                AddRefs(t, i + 1, end, RefMode.Expression, read: true);
                 break;
             case "IF":
                 {
                     var then = FindWord(t, i + 1, end, "THEN");
-                    AddRefs(t, i + 1, then, RefMode.Expression);
+                    AddRefs(t, i + 1, then, RefMode.Expression, read: true);
                     ProcessStatement(t, then + 1);
                     break;
                 }
@@ -293,7 +293,7 @@ internal sealed class UnitParser
                     if (j < end && t[j].Is("("))
                     {
                         var close = MatchParen(t, j, end);
-                        AddRefs(t, j + 1, close, RefMode.Expression);
+                        AddRefs(t, j + 1, close, RefMode.Expression, read: true);
                         j = close + 1;
                     }
 
@@ -323,7 +323,8 @@ internal sealed class UnitParser
             default:
                 if (Keywords.StatementOptions.TryGetValue(keyword, out var options))
                 {
-                    AddRefs(t, i + 1, end, RefMode.Expression, options, formatItems: keyword is "PUT" or "GET" or "FORMAT");
+                    AddRefs(t, i + 1, end, RefMode.Expression, options, formatItems: keyword is "PUT" or "GET" or "FORMAT", read: keyword == "RETURN",
+                        conditionRole: keyword == "SIGNAL" ? OccurrenceRole.Raise : OccurrenceRole.UnspecifiedOccurrenceRole);
                 }
                 else
                 {
@@ -348,7 +349,7 @@ internal sealed class UnitParser
             if (i < end && t[i].Is("("))
             {
                 var close = MatchParen(t, i, end);
-                AddRefs(t, i + 1, close, RefMode.Expression);
+                AddRefs(t, i + 1, close, RefMode.Expression, conditionRole: OccurrenceRole.Catch);
                 i = close + 1;
             }
 
@@ -1188,11 +1189,14 @@ internal sealed class UnitParser
         HashSet<string>? options = null,
         bool preprocessor = false,
         bool write = false,
-        bool formatItems = false)
+        bool formatItems = false,
+        bool read = false,
+        bool compound = false,
+        OccurrenceRole conditionRole = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (start < end && start >= 0)
         {
-            _unit.References.Add(new RefSite(_current, t, start, end, mode, options, preprocessor || InPreprocessor, write, formatItems));
+            _unit.References.Add(new RefSite(_current, t, start, end, mode, options, preprocessor || InPreprocessor, write, formatItems, read, compound, conditionRole));
         }
     }
 

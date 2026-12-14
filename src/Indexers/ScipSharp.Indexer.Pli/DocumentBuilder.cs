@@ -9,7 +9,7 @@ internal sealed class DocumentBuilder(string relativePath)
     public const string Language = "PLI";
 
     private readonly Dictionary<Decl, string> _locals = [];
-    private readonly HashSet<(int, int, int, int, string, int)> _seen = [];
+    private readonly HashSet<(int, int, int, int, string, int, OccurrenceRole)> _seen = [];
     private readonly List<Occurrence> _occurrences = [];
     private readonly Dictionary<string, SymbolInformation> _symbols = new(StringComparer.Ordinal);
 
@@ -21,12 +21,12 @@ internal sealed class DocumentBuilder(string relativePath)
         var decl = o.Decl;
         var symbol = decl.Symbol ?? Local(decl);
         var t = o.Token;
-        if (!_seen.Add((t.Line, t.Column, t.EndLine, t.EndColumn, symbol, o.Roles)))
+        if (!_seen.Add((t.Line, t.Column, t.EndLine, t.EndColumn, symbol, o.Roles, o.OccurrenceRoles)))
         {
             return;
         }
 
-        var occ = new Occurrence { Symbol = symbol, SymbolRoles = o.Roles };
+        var occ = new Occurrence { Symbol = symbol, SymbolRoles = o.Roles, OccurrenceRoles = (int)o.OccurrenceRoles };
         occ.SetSourceRange(new Range(t.Line, t.Column, t.EndLine, t.EndColumn));
         var isDefinition = (o.Roles & (int)SymbolRole.Definition) != 0;
         if (isDefinition && decl.Extent is var (start, end) && start.File == t.File && end.File == t.File)

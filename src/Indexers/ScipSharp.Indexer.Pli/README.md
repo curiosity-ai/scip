@@ -24,7 +24,7 @@ scip lint index.scip
   attributes. Also `BUILTIN`, `ENTRY` (external entries), `GENERIC`, `CONDITION`, `FILE`, `EXTERNAL`/`INTERNAL`,
   `PARAMETER`, `DEFINE STRUCTURE`/`ALIAS`/`ORDINAL`, labels (including label arrays `L(3):`) and parameters.
   Declarations apply to their whole block, wherever they appear in it.
-- **References**: names in assignments (marked `WriteAccess`), expressions, `CALL` targets, `GO TO`/`LEAVE`/`ITERATE`
+- **References**: names in assignments, expressions, `CALL` targets, `GO TO`/`LEAVE`/`ITERATE`
   labels, `END label`, `DO` control variables, `ON` units, `SIGNAL`/`REVERT`, I/O statements, `EXEC SQL` host
   variables (`:name`), names in attributes such as `LIKE x`, `BASED(p)`, `DEFINED x` or `CHAR(n)`, and the members of
   `GENERIC`.
@@ -99,6 +99,35 @@ searched for in this order:
 4. Any project file with that name, after stripping the extension or `.incl.pl1`.
 
 The member name is tried as written and with each known extension, case-insensitively.
+
+## Occurrence roles
+
+Besides `Definition`, references carry the upstream access roles on data and the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
+which upstream consumers ignore. They are added to the references the resolver records; no occurrence is added for them
+(`Semantics/Resolver.cs`, from the statement kinds `Semantics/UnitParser.cs` records).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the procedure, entry point, `ENTRY` declaration or generic of `CALL p` / `CALL p(args)` (also an unresolved target, the implicit external entry) and of a function reference `f(args)` in an expression | the statement, and the resolved declaration |
+| `Raise` | the declared condition of `SIGNAL CONDITION(c)` | the statement, on a `DCL c CONDITION` |
+| `Catch` | the declared condition of `ON CONDITION(c)` | the statement, on a `DCL c CONDITION` |
+| `WriteAccess` | the targets of an assignment (`a, b = …`), also a `DO i = …` control variable; host variables after `INTO` in `EXEC SQL SELECT` / `FETCH` | the statement |
+| `ReadAccess` + `WriteAccess` | the targets of a compound assignment (`a += …`) | the statement |
+| `ReadAccess` | data in a value position: the right side of an assignment, subscripts on its left side, the condition of `IF`, `SELECT (x)`, `WHEN (x)`, the bounds and conditions of `DO` (`TO`, `BY`, `WHILE`, `UNTIL`), `RETURN (x)`; other host variables of `EXEC SQL SELECT / FETCH / INSERT / UPDATE / DELETE / DECLARE / OPEN` | the statement |
+
+Access roles are only on data (variables, structure members, parameters, implicitly declared names), never on a procedure,
+builtin, label, file, condition or type; the qualifiers of `a.b.c` get none, only `c`. (Earlier versions put `WriteAccess` on whatever
+an assignment's target resolved to, a builtin pseudovariable included.)
+
+Not marked: declarations, `END name`, an entry named without arguments (`ev = f;`, an argument `g(f)`: a value, not a call), builtin
+functions and preprocessor procedures (no `Call`), `GO TO` / `LEAVE` / `ITERATE` labels. The arguments of a procedure or function
+have no access role (PL/I passes them by reference, so the callee may read or write them), nor does the argument of a
+pseudovariable assigned to (`SUBSTR(s, 1, 2) = …` writes part of `s`). Statements whose operands are not marked: `GET` / `READ` /
+`DISPLAY … REPLY` (which write), `PUT` / `WRITE` (which read), `ALLOCATE`, `FREE` and the other I/O and storage statements, `EXEC CICS`.
+Built-in conditions (`ZERODIVIDE`, `ENDFILE(f)`, …) are keywords with no symbol, and a condition used without a declaration
+(an implicit declaration) is not marked. `%INCLUDE` records no occurrence of the member name, so there is nothing to carry
+`Include`; `EXEC SQL` tables are not linked, so they have no access role. `Instantiation` and `Submit` do not apply to PL/I.
 
 ## Known gaps
 
