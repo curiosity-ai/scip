@@ -31,7 +31,8 @@ public sealed class GoIndexer : IIndexer
              --skip-implementations    do not emit implementation relationships
              --skip-tests              do not index _test.go files
              --upstream-compat         emit exactly what scip-go emits: no SymbolInformation for referenced dependency
-                                       symbols, and remote types keep relationships to local interfaces (not lint-clean)
+                                       symbols, remote types keep relationships to local interfaces (not lint-clean),
+                                       every reference is ReadAccess and no occurrence role is set
              --repository-remote=<r>   accepted for compatibility with upstream; ignored
           -q --quiet                   do not print warnings
           -V --verbose                 print warnings about unresolved imports
@@ -187,6 +188,7 @@ public sealed class GoIndexer : IIndexer
             SkipImplementations = skipImpls,
             SkipTests = skipTests,
             EmitExternalSymbols = !upstreamCompat,
+            OccurrenceRoles = !upstreamCompat,
             PackagePatterns = patterns,
             Arguments = [.. options.Arguments],
             Build = build,

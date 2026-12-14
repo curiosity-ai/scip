@@ -84,6 +84,36 @@ upstream (unadjusted positions).
    workspace modules. `GOPACKAGESDRIVER` is not supported (it requires running a process).
 5. Float constants use `double` precision (`go/constant` is exact); only hover text of extreme constants can differ.
 6. `scip-go packages` / `scip-go missing` subcommands are not ported.
+7. **Access bits** are set only on data, and occurrences carry `occurrence_roles` (see Occurrence roles below); scip-go
+   marks every reference `ReadAccess`. `--upstream-compat` restores that.
+
+## Occurrence roles
+
+Besides `Definition`, `Import`, `ReadAccess`, `WriteAccess` and `Test`, occurrences carry the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
+which upstream consumers ignore. They are added to the references the file visitor records; no occurrence is added for
+them (`Indexing/OccurrenceRoleScan.cs`, from the syntax and the checker's objects).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the function or method of a call: `f(x)`, `pkg.F(x)`, `x.M()`, an interface method, `F[int](x)` | the call expression whose callee the checker resolved to a function |
+| `Instantiation` | the named type of a composite literal `T{…}`, `&T{…}`, `pkg.T{…}`, `T[int]{…}` (struct, slice and map types alike), and of `new(T)` | the literal's type, `new` resolved to the builtin |
+| `ReadAccess` | a variable, field or constant in value position (also the receiver `x` of `x.f = v`, the base of `x[i]` read) | the checker's objects |
+| `WriteAccess` | the target of `=`, of a `:=` that assigns an already declared name, of `for k, v = range`, the field key of a struct literal `T{F: v}`; with `ReadAccess` the target of `+=` (any compound assignment) and `++`/`--`, and the base of an element assignment `s[i] = v` / `m[k] = v` (its contents change) | the statement |
+
+A composite literal counts as an instantiation because it creates a value of the type by explicit syntax, the same rule as
+Rust's struct expressions; Go has no constructors, so `NewPoint(…)` is a `Call` of the function, not an instantiation.
+
+Not marked: declarations (no definition has an access bit or a role); a function used as a value (`f := pkg.F`,
+`apply(pkg.F)`, `pkg.F[int]` without a call); a call through a variable holding a function (`f(x)` reads `f`); a
+conversion `T(x)`; a type in a declaration, signature or conversion; builtins (`len`, `append`, `panic`, `recover`, which
+are calls of builtins and have no occurrence; Go has no exceptions, so `Raise` and `Catch` do not apply, and neither do
+`Submit` and `Include`: an import is `Import`'s business and is not marked); the operand of `&x` (neither certainly read
+nor written); the pointer of `*p = v` (read only, the pointee has no name); arguments passed by pointer.
+
+Unlike scip-go, a reference to a function, method, type, package or label has no access bit: scip-go marks *every*
+reference `ReadAccess`. `--upstream-compat` (`GoIndexOptions.OccurrenceRoles = false`) restores that and sets no
+occurrence role.
 
 ## Known gaps
 

@@ -31,7 +31,10 @@ public class IndexerTests
         await Assert.That(paths).IsEquivalentTo(want);
     }
 
-    /// <summary>Port of scip-go's TestTestRole.</summary>
+    /// <summary>
+    /// Port of scip-go's TestTestRole, in scip-go's mode (<c>--upstream-compat</c>): every reference is <c>ReadAccess</c>. With
+    /// occurrence roles on (the default) only data is read or written, see OccurrenceRoleTests.
+    /// </summary>
     [Test]
     public async Task MarksOccurrencesInTestFilesWithTheTestRole()
     {
@@ -42,7 +45,7 @@ public class IndexerTests
             ["lib_test.go"] = "package lib\nimport \"testing\"\nfunc helper() int { return Add(1, 2) }\nfunc TestAdd(t *testing.T) { helper() }\n",
             ["external_test.go"] = "package lib_test\nimport (\n\t\"testing\"\n\t\"example.test/lib\"\n)\nfunc TestExternal(t *testing.T) { lib.Add(1, 2) }\n",
         });
-        var index = p.Index();
+        var index = p.Index(occurrenceRoles: false);
         foreach (var doc in index.Documents)
         {
             var isTest = doc.RelativePath.EndsWith("_test.go", StringComparison.Ordinal);
