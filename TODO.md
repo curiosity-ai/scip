@@ -26,6 +26,8 @@ Legend: `[x]` done · `[ ]` open. Upstream paths are relative to `.reference/`.
 - [x] Sorting & canonicalization (`sort.go`, `canonicalize.go`)
 - [x] Sanitize (`sanitize.go`), flatten (`flatten.go`), symbol table (`symbol_table.go`)
 - [x] `testutil`: `SnapshotFormatter`, `ScipSharp.Testing.TestRunner` (`test_runner.go`), `ScipSharp.Testing.SnapshotTesting` (`snapshot_testing.go`); `memtest` (Go memory test) intentionally not ported
+- [x] ScipSharp extension `Occurrence.occurrence_roles` (enum `OccurrenceRole`: Call, Instantiation, Raise, Catch, Submit, Include), added by `tools/sync-proto.sh`, set by every indexer where it applies (table in the root README); access roles on data only
+- [ ] Occurrence roles still open: implicit operator calls (Rust, C++, F# `|>`), Dart `part` as Include, SQL `TRUNCATE`/`COPY` as writes, PHP/C++/VB6 by-reference arguments, VB6 `CreateObject`
 - [ ] Invalid UTF-16 (lone surrogate) rejection in `SymbolParser` to match Go's UTF-8 validation
 - [ ] Benchmarks (BenchmarkDotNet) for symbol parsing vs. Go `parseSymbolV2`
 - [ ] Decide fate of upstream `bindings/{java,kotlin,rust,typescript,haskell,dotnet}` (likely: not ported; protobuf covers them)

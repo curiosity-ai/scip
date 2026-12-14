@@ -77,7 +77,36 @@ skips the unknown field; an occurrence with a role is still a reference or a def
 
 An indexer sets them next to `SymbolRoles` (`new Occurrence { …, OccurrenceRoles = (int)OccurrenceRole.Call }`, or
 `occurrence.Add(OccurrenceRole.Call)`); `occurrence.Has(OccurrenceRole.Call)` tests one (`OccurrenceRoleExtensions`).
-Today only the ABAP indexer sets them, see [its README](src/Indexers/ScipSharp.Indexer.Abap/README.md#occurrence-roles).
+A role is set only where the indexer's syntax and resolution make it certain, and only on an occurrence it records anyway; a
+missing role loses information, a wrong one invents it. `ReadAccess` / `WriteAccess` go on data only (variables, fields,
+properties, constants, tables), never on a type, a function or an import. Each indexer's README (C#: `docs/PORTING.md`) has an
+"Occurrence roles" section listing what it marks and what it leaves out:
+
+| Indexer | Call | Instantiation | Raise | Catch | Submit | Include | Read / write |
+|---|---|---|---|---|---|---|---|
+| ABAP | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | data, tables (Open SQL, EML) |
+| C / C++ | ✓ | ✓ | ✓ | ✓ | | ✓ | data |
+| C# | ✓ | ✓ | ✓ | ✓ | | | data |
+| COBOL | ✓ | | | | | ✓ | data items |
+| Dart | ✓ | ✓ | ✓ | ✓ | | | data |
+| Delphi, Pascal | ✓ | ✓ | ✓ | ✓ | | | data |
+| F# | ✓ | ✓ | ✓ | ✓ | | | read on values |
+| Fortran | ✓ | ✓ | | | | | data |
+| Go | ✓ | ✓ | | | | | data |
+| Java | ✓ | ✓ | ✓ | ✓ | | | data |
+| PHP | ✓ | ✓ | ✓ | ✓ | | | properties, constants |
+| PL/I | ✓ | | ✓ | ✓ | | | data |
+| Python | ✓ | ✓ | ✓ | ✓ | | | data |
+| Ruby | ✓ | ✓ | ✓ | ✓ | | | data |
+| Rust | ✓ | ✓ | | | | | data |
+| SQL | ✓ | | | | | | tables, written columns |
+| TypeScript | ✓ | ✓ | ✓ | | | | data |
+| VB6 | ✓ | ✓ | | | | | data |
+| CAP | | | | | | | entities read |
+| Lean, UI5 | | | | | | | |
+
+Where upstream marked every reference `ReadAccess` (scip-python, scip-ruby, scip-go, and the COBOL indexer before this), only data
+keeps it now; the Go indexer's `--upstream-compat` restores scip-go's output.
 
 ## Upstream
 
