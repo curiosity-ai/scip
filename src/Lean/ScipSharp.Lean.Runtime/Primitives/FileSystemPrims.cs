@@ -180,19 +180,30 @@ internal static class FileSystemPrims
     {
         return Guard(p, () =>
         {
-            FileSystemInfo info = Directory.Exists(p) ? new DirectoryInfo(p) : new FileInfo(p);
-            if (!info.Exists && info.LinkTarget is null)
+            // one stat per path, and a missing path answered without throwing: the module search probes every
+            // directory of the search path for every import, and most probes miss
+            FileSystemInfo info = new FileInfo(p);
+            if (!info.Exists)
             {
-                throw NotFound(p);
+                var dir = new DirectoryInfo(p);
+                if (dir.Exists)
+                {
+                    info = dir;
+                }
+                else if ((info.Attributes & FileAttributes.ReparsePoint) == 0 || info.LinkTarget is null)
+                {
+                    return IoPrims.IoError(NotFound(p), p); // nothing there (a dangling link still has metadata)
+                }
             }
-            byte type = 3;
-            if (!followLinks && info.LinkTarget is not null)
+            bool link = (info.Attributes & FileAttributes.ReparsePoint) != 0 && info.LinkTarget is not null;
+            byte type;
+            if (!followLinks && link)
             {
                 type = 2;
             }
             else
             {
-                if (followLinks && info.LinkTarget is not null)
+                if (followLinks && link)
                 {
                     info = info.ResolveLinkTarget(returnFinalTarget: true) ?? info;
                 }

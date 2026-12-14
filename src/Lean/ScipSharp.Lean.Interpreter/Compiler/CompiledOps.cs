@@ -100,7 +100,8 @@ public static class CompiledOps
     }
 
     /// <summary>The tag a <c>case</c> dispatches on: a scalar's value, else the object's constructor tag.</summary>
-    public static int Tag(Value s, bool scalarType) => scalarType || s.Obj is null ? (int)s.Bits : s.Obj.ObjTag;
+    public static int Tag(Value s, bool scalarType) =>
+        scalarType || s.Obj is null ? (int)s.Bits : s.Obj is CtorObject c ? c.Tag : s.Obj.ObjTag; // a type test, not a virtual call, for the common case
 
     public static Exception NoAlternative(string fn, int tag, string type) =>
         new InvalidOperationException($"{fn}: no case alternative for tag {tag} of {type}");

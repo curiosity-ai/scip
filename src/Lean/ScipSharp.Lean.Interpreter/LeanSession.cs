@@ -106,7 +106,9 @@ public sealed class LeanSession : IDisposable
     public void SetSearchPath(IEnumerable<string> paths)
     {
         Interpreter.Activate();
-        Value sp = Marshal.List(paths.Select(p => Marshal.Str(Path.GetFullPath(p)))); // SearchPath = List FilePath (FilePath is its String)
+        string[] full = [.. paths.Select(Path.GetFullPath)];
+        ScipSharp.Lean.Runtime.Primitives.ImportPrefetch.Roots = [.. full, Path.Combine(Sysroot, "lib", "lean")];
+        Value sp = Marshal.List(full.Select(p => Marshal.Str(p))); // SearchPath = List FilePath (FilePath is its String)
         Io(Interpreter.Call("Lean.initSearchPath", Marshal.Str(Sysroot), sp, Value.Unit));
     }
 

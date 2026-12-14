@@ -28,16 +28,32 @@ public static class CompactedRegionPrims
         {
             s_byPath.Clear();
         }
+        ImportPrefetch.Clear();
     }
 
     /// <summary>Time spent mapping and materializing files read (diagnostics).</summary>
     public static readonly System.Diagnostics.Stopwatch ReadTime = new();
+
+    private static readonly bool s_traceReads = Environment.GetEnvironmentVariable("SCIP_TRACE_READS") is not null;
 
     /// <summary><c>CompactedRegion.read fname depRegions</c>: <c>IO (α × CompactedRegion)</c>.</summary>
     [LeanExtern("lean_compacted_region_read")]
     private static Value Read(ReadOnlySpan<Value> a)
     {
         string path = a[^3].As<StringObject>().ToString();
+        if (s_traceReads)
+        {
+            Console.Error.WriteLine($"[read] {path} deps={a[^2].As<ArrayObject>().Size}");
+        }
+        ReadTime.Start();
+        try
+        {
+            ImportPrefetch.BeforeRead(path);
+        }
+        finally
+        {
+            ReadTime.Stop();
+        }
         var info = new FileInfo(path);
         (long Length, DateTime Time) stamp = info.Exists ? (info.Length, info.LastWriteTimeUtc) : (-1, default);
         lock (s_byPath)
@@ -79,15 +95,26 @@ public static class CompactedRegionPrims
         {
             ReadTime.Stop();
         }
+        Store(path, read, data, stamp);
+        return Result(a[^3], read, data);
+    }
+
+    /// <summary>Remember a region read from <paramref name="path"/> (by Lean's thread or by <see cref="ImportPrefetch"/>).</summary>
+    internal static void Store(string path, CompactedRegion read, Value data, (long Length, DateTime Time)? stamp = null)
+    {
+        if (stamp is null)
+        {
+            var info = new FileInfo(path);
+            stamp = info.Exists ? (info.Length, info.LastWriteTimeUtc) : (-1, default);
+        }
         if (data.Obj is { } obj)
         {
             s_regions.AddOrUpdate(obj, read);
         }
         lock (s_byPath)
         {
-            s_byPath[path] = (stamp.Length, stamp.Time, read, data);
+            s_byPath[path] = (stamp.Value.Length, stamp.Value.Time, read, data);
         }
-        return Result(a[^3], read, data);
     }
 
     private static Value Result(Value fname, CompactedRegion read, Value data)

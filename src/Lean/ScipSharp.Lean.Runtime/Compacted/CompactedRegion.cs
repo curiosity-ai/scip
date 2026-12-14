@@ -264,7 +264,7 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
             o.Rc = 0;
             slot = o;
             shells.Add((a, o));
-            ObjectsMaterialized++;
+            Interlocked.Increment(ref ObjectsMaterialized);
         }
         for (int k = shellsBottom; k < shells.Count; k++)
         {
@@ -349,7 +349,7 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
         {
             co.Rc = 0;
         }
-        ObjectsMaterialized++;
+        Interlocked.Increment(ref ObjectsMaterialized);
         return new CtorObject(tag, [prefix is null ? Value.Box(0) : Value.Of(prefix), component], new ReadOnlySpan<byte>(At(n + 24, 8), 8).ToArray()) { Rc = 0 };
     }
 
@@ -467,7 +467,7 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
         {
             ulong addr = v;
             _placeholders[v] = d = new DeferredObject(this, addr) { Rc = 0 };
-            PlaceholdersMade++;
+            Interlocked.Increment(ref PlaceholdersMade);
         }
         return Value.Of(d);
     }
