@@ -29,7 +29,7 @@ public sealed class IndexState(ModuleSystem modules, Evaluator evaluator, Symbol
 /// Port of <c>treeVisitor.ts</c>: walks one document and emits occurrences and symbol information. Where upstream asks
 /// pyright's evaluator for types, this uses <see cref="Evaluator"/>.
 /// </summary>
-public sealed class TreeVisitor
+public sealed partial class TreeVisitor
 {
     private readonly IndexState _state;
     private readonly SourceModule _module;
@@ -108,9 +108,11 @@ public sealed class TreeVisitor
         return sl == el ? [sl, sc, ec] : [sl, sc, el, ec];
     }
 
-    private void Push(Node node, string symbol, int role = (int)SymbolRole.ReadAccess, Node? enclosing = null)
+    private void Push(Node node, string symbol, int? role = null, Node? enclosing = null)
     {
-        var occ = new Occurrence { SymbolRoles = role, Symbol = symbol };
+        // without an explicit role, the name being resolved (VisitName) carries the roles of its context, anything else none
+        var reference = ReferenceEquals(node, _reference.Node) ? _reference : default;
+        var occ = new Occurrence { SymbolRoles = role ?? reference.Access, OccurrenceRoles = role is null ? (int)reference.Roles : 0, Symbol = symbol };
         occ.Range.AddRange(RangeOf(node));
         if (enclosing is not null)
         {
@@ -541,7 +543,7 @@ public sealed class TreeVisitor
     private bool VisitImportFrom(ImportFromNode node)
     {
         var symbol = GetScipSymbol(node);
-        Push(node.Module, symbol, (int)SymbolRole.ReadAccess);
+        Push(node.Module, symbol, 0);
         var symbolPackage = ModuleNameToPackage(node.Module, null);
         if (symbolPackage == Stdlib)
         {
@@ -558,7 +560,7 @@ public sealed class TreeVisitor
 
     private bool VisitImportFromAs(ImportFromAsNode node)
     {
-        Push(node, GetScipSymbol(node), (int)SymbolRole.ReadAccess);
+        Push(node, GetScipSymbol(node), 0);
         return false;
     }
 
@@ -566,7 +568,7 @@ public sealed class TreeVisitor
     {
         var moduleName = node.Module.Formatted;
         var resolved = _state.Modules.Resolve(node.Module, _module);
-        var roles = (int)SymbolRole.ReadAccess;
+        var roles = 0;
 
         if (resolved?.FilePath is { } file && _state.Modules.IsUnderProject(file))
         {
@@ -590,7 +592,7 @@ public sealed class TreeVisitor
 
         if (node.Alias is not null)
         {
-            Push(node.Alias, GetLocalForDeclaration(node.Alias));
+            Push(node.Alias, GetLocalForDeclaration(node.Alias), 0);
         }
 
         return false;
@@ -624,7 +626,16 @@ public sealed class TreeVisitor
             return true;
         }
 
-        EmitDeclaration(node, decls[0]);
+        _reference = (node, ReferenceAccess(node, decls[0]), ReferenceOccurrenceRoles(node, decls[0]));
+        try
+        {
+            EmitDeclaration(node, decls[0]);
+        }
+        finally
+        {
+            _reference = default;
+        }
+
         return true;
     }
 
