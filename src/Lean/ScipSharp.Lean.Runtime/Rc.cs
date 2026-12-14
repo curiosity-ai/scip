@@ -55,6 +55,12 @@ public static class Rc
                 case ExternalObject { Payload: IDisposable d }:
                     d.Dispose();
                     break;
+                case PromiseObject p when p.Result is null && !p.Dropped:
+                    // freed unresolved: as Lean's promise finalizer does, its `result?` tasks resolve to `none` (without
+                    // this, the scheduler only finds such promises by collecting garbage when every thread is blocked)
+                    p.Dropped = true;
+                    p.Drop();
+                    break;
             }
         }
     }

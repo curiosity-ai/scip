@@ -49,7 +49,7 @@ internal static class RefThunkTaskPrims
     }
 
     [LeanExtern("lean_st_ref_ptr_eq")]
-    private static Value RefPtrEq(ReadOnlySpan<Value> a) => Value.Bool(ReferenceEquals(a[0].As<RefObject>().Value.Obj, a[1].As<RefObject>().Value.Obj) && a[0].As<RefObject>().Value.Bits == a[1].As<RefObject>().Value.Bits);
+    private static Value RefPtrEq(ReadOnlySpan<Value> a) => Value.Bool(ReferenceEquals(a[0].Obj, a[1].Obj)); // the cells, not their contents (io.cpp)
 
     // ---- thunks
 
