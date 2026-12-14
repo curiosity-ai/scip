@@ -165,7 +165,7 @@ public sealed class RubyIndexer : IIndexer
                     continue;
                 }
 
-                var o = new Occurrence { Symbol = symbol, SymbolRoles = ApplyDefaultRole(symbol, occ.Roles) };
+                var o = new Occurrence { Symbol = symbol, SymbolRoles = ApplyDefaultRole(symbol, occ.Roles), OccurrenceRoles = (int)RubyWalker.KeptRoles(symbol, occ.OccurrenceRoles) };
                 o.SingleLineRange = new SingleLineRange
                 {
                     Line = occ.Line,
@@ -297,10 +297,16 @@ public sealed class RubyIndexer : IIndexer
         }
     }
 
-    /// <summary>Upstream marks every non-method reference (constants, locals, fields) ReadAccess unless it is a write.</summary>
-    private static int ApplyDefaultRole(string symbol, int roles) =>
-        (roles & RubyWalker.NoRole) != 0 ? roles & ~RubyWalker.NoRole
-        : roles == 0 && !symbol.EndsWith(").", StringComparison.Ordinal) && !symbol.Contains(").(", StringComparison.Ordinal) ? (int)SymbolRole.ReadAccess : roles;
+    /// <summary>
+    /// Upstream marks every non-method reference (constants, locals, fields) ReadAccess unless it is a write. A class or module is
+    /// not data: unlike upstream, its references carry no access role.
+    /// </summary>
+    private static int ApplyDefaultRole(string symbol, int roles)
+    {
+        var applied = (roles & RubyWalker.NoRole) != 0 ? roles & ~RubyWalker.NoRole
+            : roles == 0 && !symbol.EndsWith(").", StringComparison.Ordinal) && !symbol.Contains(").(", StringComparison.Ordinal) ? (int)SymbolRole.ReadAccess : roles;
+        return symbol.EndsWith('#') ? applied & ~(int)(SymbolRole.ReadAccess | SymbolRole.WriteAccess) : applied;
+    }
 
     private static SymbolInformation.Types.Kind GuessKind(string symbol) => symbol switch
     {

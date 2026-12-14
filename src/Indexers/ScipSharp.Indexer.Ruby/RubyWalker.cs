@@ -17,6 +17,9 @@ internal sealed class Occ
 
     public int Roles { get; init; }
 
+    /// <summary>The <see cref="OccurrenceRole"/>s the syntax gives the reference; kept in the second pass only where the resolved symbol is the right kind (RubyWalker.Roles.cs).</summary>
+    public OccurrenceRole OccurrenceRoles { get; set; }
+
     public int[]? Enclosing { get; set; }
 
     public SymbolInformation.Types.Kind Kind { get; init; }
@@ -720,7 +723,8 @@ internal sealed partial class RubyWalker
                 if (Tok(_i + 1) is { Kind: Tk.Newline or Tk.Eof } or { Kind: Tk.Punct, Text: "=>" or ";" } or { Kind: Tk.Keyword, Text: "then" })
                 {
                     // A bare `rescue` catches StandardError: upstream references it at the keyword.
-                    Emit(t, null, (int)SymbolRole.ReadAccess, p => p.FindType(["StandardError"]) is { Core: not null } ? p.TypeSymbol(["StandardError"]) : null);
+                    Emit(t, null, (int)SymbolRole.ReadAccess, p => p.FindType(["StandardError"]) is { Core: not null } ? p.TypeSymbol(["StandardError"]) : null)
+                        .OccurrenceRoles = StatementStartBefore(_i) ? OccurrenceRole.Catch : OccurrenceRole.UnspecifiedOccurrenceRole;
                 }
 
                 _i++;
@@ -1066,8 +1070,9 @@ internal sealed partial class RubyWalker
     /// <summary>Marks an occurrence that upstream emits with no role at all (scope qualifiers, superclasses, ...).</summary>
     internal const int NoRole = 1 << 30;
 
-    private void EmitConstRefs(int firstIdx, int lastIdx, RefSpec spec, bool lastNoRole = false)
+    private Occ? EmitConstRefs(int firstIdx, int lastIdx, RefSpec spec, bool lastNoRole = false)
     {
+        Occ? last = null;
         var k = 0;
         for (var j = firstIdx; j <= lastIdx; j++)
         {
@@ -1079,8 +1084,10 @@ internal sealed partial class RubyWalker
             var count = ++k;
             // Upstream gives scope qualifiers of `A::B` (everything but the last segment) no role.
             var role = j < lastIdx || lastNoRole ? NoRole : 0;
-            Emit(_t[j], null, role, p => ConstSymbol(p, spec, count));
+            last = Emit(_t[j], null, role, p => ConstSymbol(p, spec, count));
         }
+
+        return last;
     }
 
     private void ConstChain()
@@ -1148,7 +1155,11 @@ internal sealed partial class RubyWalker
         }
 
         var spec = new RefSpec(CurCref, segs, absolute);
-        EmitConstRefs(start, lastIdx, spec, start == _superStart || IsCallStyleConstant(lastIdx));
+        if (EmitConstRefs(start, lastIdx, spec, start == _superStart || IsCallStyleConstant(lastIdx)) is { } lastOcc)
+        {
+            lastOcc.OccurrenceRoles = ConstantChainRoles(start, lastIdx);
+        }
+
         _lastChain = spec;
         _lastChainEnd = lastIdx;
         SetExpr(ConstExpr(spec, segs.Length), lastIdx);
@@ -1483,7 +1494,7 @@ internal sealed partial class RubyWalker
             var r = recvFn is null ? recv : recvFn(p);
             return r is { } rt ? p.LookupMethod(rt, captured) : null;
         };
-        Emit(t, null, 0, p => MethodSymbol(p, target(p)));
+        Emit(t, null, 0, p => MethodSymbol(p, target(p))).OccurrenceRoles = CallRole();
         SetExpr(p =>
         {
             var r = recvFn is null ? recv : recvFn(p);
