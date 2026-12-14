@@ -149,6 +149,27 @@ public class IndexerTests
     }
 
     [Test]
+    public async Task ARedefinitionsBodyDefinesTheRedefinitionNotTheInheritedMethod()
+    {
+        // METHOD describe. in zcl_ring redefines zcl_base's: the syntax check resolves the name to zcl_base's declaration
+        var (definition, enclosing) = EnclosedDefinition("src/zcl_ring.clas.abap", "ZCL_RING#DESCRIBE().");
+        await Assert.That((definition.SymbolRoles & (int)SymbolRole.Definition) != 0).IsTrue();
+        await Assert.That(enclosing.Start.Line).IsEqualTo(7);
+        await Assert.That(enclosing.End.Line).IsEqualTo(9);
+
+        // the call inside the body is the redefinition's
+        await Assert.That(SymbolsInside("src/zcl_ring.clas.abap", "ZCL_RING#DESCRIBE().")).Contains(Package + "ZCL_RING#WIDTH().");
+
+        // the inherited method is defined only in zcl_base, and the redefinition is related to it
+        var inherited = Built.Value.Documents.SelectMany(d => d.Occurrences.Select(o => (d.RelativePath, Occurrence: o)))
+            .Where(o => o.Occurrence.Symbol == Package + "ZCL_BASE#DESCRIBE()." && (o.Occurrence.SymbolRoles & (int)SymbolRole.Definition) != 0)
+            .Select(o => o.RelativePath).Distinct().ToList();
+        await Assert.That(inherited).IsEquivalentTo(["src/zcl_base.clas.abap"]);
+        var symbols = Built.Value.Documents.SelectMany(d => d.Symbols).ToDictionary(s => s.Symbol, StringComparer.Ordinal);
+        await Assert.That(symbols[Package + "ZCL_RING#DESCRIBE()."].Relationships.Any(r => r.Symbol == Package + "ZCL_BASE#DESCRIBE()." && r.IsImplementation)).IsTrue();
+    }
+
+    [Test]
     public async Task TheInterfaceMethodKeepsItsReferencesAndIsNoLongerDefinedByImplementers()
     {
         var interfaceMethod = Package + "ZIF_SHAPE#AREA().";

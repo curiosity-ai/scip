@@ -972,6 +972,15 @@ internal sealed partial class AbapProjectIndexer
             return;
         }
 
+        // METHOD m. of a redefinition: the syntax check names the inherited declaration, but the class declared its own (METHODS m REDEFINITION.)
+        if (start.Get() is St.MethodImplementation && currentClass != null
+            && AbapSymbols.Child(currentClass, AbapSymbols.Method(name.GetStr())) is var own && _symbolStates.ContainsKey(own))
+        {
+            var range = FileState.RangeOf(name);
+            f.DefineImplementation(range, range, enclosing, own);
+            return;
+        }
+
         f.Enclose(FileState.RangeOf(name), enclosing, start.Get() is St.MethodImplementation);
     }
 
