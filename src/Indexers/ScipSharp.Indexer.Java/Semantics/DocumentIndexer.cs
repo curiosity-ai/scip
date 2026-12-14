@@ -113,13 +113,22 @@ public sealed partial class DocumentIndexer(Workspace ws, JavaSourceFile file) :
         (endLine, endCol) = _lines.Position(end);
     }
 
-    private void Emit(string symbol, int start, int end, int roles, (int Start, int End)? enclosing)
+    /// <summary>
+    /// Records an occurrence; one already recorded at the same place for the same symbol (and as a definition or not) gets the
+    /// access bits of <paramref name="roles"/> and the <paramref name="occurrenceRoles"/> added instead.
+    /// </summary>
+    private void Emit(string symbol, int start, int end, int roles, (int Start, int End)? enclosing, OccurrenceRole occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (symbol.Length == 0 || end <= start) return;
         SetRange(start, end, out var l1, out var c1, out var l2, out var c2);
-        var key = (l1, c1, symbol, roles);
-        if (_occurrences.ContainsKey(key)) return;
-        var occ = new Occurrence { Symbol = symbol, SymbolRoles = roles };
+        var key = (l1, c1, symbol, roles & (int)SymbolRole.Definition);
+        if (_occurrences.TryGetValue(key, out var existing))
+        {
+            existing.SymbolRoles |= roles;
+            existing.Add(occurrenceRoles);
+            return;
+        }
+        var occ = new Occurrence { Symbol = symbol, SymbolRoles = roles, OccurrenceRoles = (int)occurrenceRoles };
         if (l1 == l2) occ.SingleLineRange = new SingleLineRange { Line = l1, StartCharacter = c1, EndCharacter = c2 };
         else occ.MultiLineRange = new MultiLineRange { StartLine = l1, StartCharacter = c1, EndLine = l2, EndCharacter = c2 };
         if (enclosing is { } e && e.End > e.Start)
@@ -132,6 +141,10 @@ public sealed partial class DocumentIndexer(Workspace ws, JavaSourceFile file) :
     }
 
     private void Reference(string symbol, int start, int end) => Emit(symbol, start, end, 0, null);
+
+    /// <summary>A reference with the access bits <paramref name="access"/> and the roles <paramref name="role"/> (see the README, "Occurrence roles").</summary>
+    private void Reference(string symbol, int start, int end, SymbolRole access, OccurrenceRole role = OccurrenceRole.UnspecifiedOccurrenceRole) =>
+        Emit(symbol, start, end, (int)access, null, role);
 
     /// <summary>
     /// semanticdb-javac locates a declared name by searching the source text from the declaration's start (modifiers and

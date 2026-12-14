@@ -14,6 +14,25 @@ public sealed partial class DocumentIndexer
         foreach (var s in b.Stmts) VisitStmt(s, scope);
     }
 
+    /// <summary>The object a <c>throw new X(…)</c> being evaluated creates: its constructor reference also gets <see cref="OccurrenceRole.Raise"/>.</summary>
+    private NewExpr? _thrown;
+
+    /// <summary>Records the type references of a caught type, the exception class (at <paramref name="classStart"/>) with <see cref="OccurrenceRole.Catch"/>.</summary>
+    private sealed class CaughtTypeSink(DocumentIndexer owner, int classStart) : IRefSink
+    {
+        public void TypeRef(TypeInfo type, int start, int end)
+        {
+            if (start == classStart) owner.Reference(owner._names.Type(type), start, end, 0, OccurrenceRole.Catch);
+            else ((IRefSink)owner).TypeRef(type, start, end);
+        }
+
+        public void PackageRef(string package, int start, int end) => ((IRefSink)owner).PackageRef(package, start, end);
+
+        public void TypeVarRef(string name, Scope declaringScope, int start, int end) => ((IRefSink)owner).TypeVarRef(name, declaringScope, start, end);
+
+        public void AnnotationRef(Annotation annotation, Scope scope) => ((IRefSink)owner).AnnotationRef(annotation, scope);
+    }
+
     private void VisitStmt(Stmt stmt, Scope scope)
     {
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return; // absurdly deep nesting (else-if chains, blocks)
@@ -69,8 +88,15 @@ public sealed partial class DocumentIndexer
                 }
                 break;
             case ThrowStmt t:
+            {
+                var thrown = t.E;
+                while (thrown is Paren p) thrown = p.E;
+                var outer = _thrown;
+                _thrown = thrown as NewExpr;
                 Eval(t.E, scope);
+                _thrown = outer;
                 break;
+            }
             case TryStmt t:
             {
                 var ts = scope.Child();
@@ -80,8 +106,8 @@ public sealed partial class DocumentIndexer
                 {
                     var cs = scope.Child();
                     JType? first = null;
-                    foreach (var ty in c.Types) first ??= ws.ResolveType(ty, scope, this);
-                    foreach (var ty in c.Types.Skip(1)) ws.ResolveType(ty, scope, this);
+                    foreach (var ty in c.Types) first ??= ws.ResolveType(ty, scope, new CaughtTypeSink(this, ty.Segs[^1].Start));
+                    foreach (var ty in c.Types.Skip(1)) ws.ResolveType(ty, scope, new CaughtTypeSink(this, ty.Segs[^1].Start));
                     DefineLocal(c, first ?? JType.Unknown, cs, Kind.UnspecifiedKind, null, null, c.Mods.Flags, c.Start, c.NameStart + c.Name.Length, mods: c.Mods);
                     VisitBlockBody(c.Body, cs);
                 }
