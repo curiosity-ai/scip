@@ -9,16 +9,41 @@ namespace ScipSharp.Lean.Runtime.Primitives;
 /// objects <c>[filePath, root]</c>, then the <c>USize</c> fields <c>size</c>, <c>baseAddr</c>, <c>bufferOffset</c>, then
 /// the <c>Bool</c> <c>isMemoryMapped</c> (Lean/CompactedRegion.lean, laid out as Lean's compiler does).
 /// </summary>
-internal static class CompactedRegionPrims
+public static class CompactedRegionPrims
 {
     /// <summary>The mapped region behind each <c>CompactedRegion</c> structure, keyed by its root object.</summary>
     private static readonly ConditionalWeakTable<LeanObject, CompactedRegion> s_regions = new();
+
+    /// <summary>
+    /// Regions already read, by path (and the file's size and time, so a rebuilt file is read again). Materialized objects
+    /// are persistent and never updated in place, so every import of a module can share them, as processes share a
+    /// mapped <c>.olean</c>: importing <c>Std</c> after <c>Init</c> reuses <c>Init</c>'s objects instead of a second copy.
+    /// </summary>
+    private static readonly Dictionary<string, (long Length, DateTime Time, CompactedRegion Region, Value Data)> s_byPath = new(StringComparer.Ordinal);
+
+    /// <summary>Forget the regions read so far (their objects stay alive while referenced).</summary>
+    public static void ClearCache()
+    {
+        lock (s_byPath)
+        {
+            s_byPath.Clear();
+        }
+    }
 
     /// <summary><c>CompactedRegion.read fname depRegions</c>: <c>IO (α × CompactedRegion)</c>.</summary>
     [LeanExtern("lean_compacted_region_read")]
     private static Value Read(ReadOnlySpan<Value> a)
     {
         string path = a[^3].As<StringObject>().ToString();
+        var info = new FileInfo(path);
+        (long Length, DateTime Time) stamp = info.Exists ? (info.Length, info.LastWriteTimeUtc) : (-1, default);
+        lock (s_byPath)
+        {
+            if (s_byPath.TryGetValue(path, out var hit) && hit.Length == stamp.Length && hit.Time == stamp.Time)
+            {
+                return Result(a[^3], hit.Region, hit.Data);
+            }
+        }
         var deps = new List<CompactedRegion>();
         foreach (Value d in a[^2].As<ArrayObject>().Items)
         {
@@ -46,13 +71,22 @@ internal static class CompactedRegionPrims
         {
             s_regions.AddOrUpdate(obj, read);
         }
+        lock (s_byPath)
+        {
+            s_byPath[path] = (stamp.Length, stamp.Time, read, data);
+        }
+        return Result(a[^3], read, data);
+    }
+
+    private static Value Result(Value fname, CompactedRegion read, Value data)
+    {
         var scalars = new byte[32];
         BitConverter.TryWriteBytes(scalars.AsSpan(0), (ulong)read.Length);
         BitConverter.TryWriteBytes(scalars.AsSpan(8), read.BaseAddress);
         BitConverter.TryWriteBytes(scalars.AsSpan(16), read.Root - read.BaseAddress);
         scalars[24] = 1;
-        Rc.Inc(a[^3]);
-        var region = Value.Of(new CtorObject(0, [a[^3], data], scalars));
+        Rc.Inc(fname);
+        var region = Value.Of(new CtorObject(0, [fname, data], scalars));
         return IoPrims.Ok(Value.Of(new CtorObject(0, [data, region])));
     }
 

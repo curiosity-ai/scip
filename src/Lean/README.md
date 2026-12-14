@@ -8,7 +8,7 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
 | `ScipSharp.Lean.Runtime` | Lean's runtime objects (`Value`, constructor objects, closures, arrays, UTF-8 strings, big naturals, thunks, refs), reference counting (kept exact, so `Array.push` and friends update in place; the GC frees memory), the compacted-region reader for `.olean`/`.ir` files, and the primitives (`lean_*` functions) registered with `[LeanExtern]`. |
 | `ScipSharp.Lean.Interpreter` | The IR model (`Lean/Compiler/IR/Basic.lean`), the `.ir` decoder, `IrLibrary` (indexes every declaration of a `lib/lean`, decodes bodies lazily) and `IrInterpreter` (tier 0: tree-walking, tail calls as loops, closed terms cached as persistent objects, `lean_apply_n` semantics, erased arguments dropped for primitives as the C backend does). |
 
-## Status: milestones M1, M2 and M3 done
+## Status: milestones M1–M4 done
 
 - All of Lean 4.36.0 core decodes: 2,588 modules, 419,741 function bodies, 1,029 extern declarations, in about 11 s.
 - M1: pure `Init` functions run from their IR (`Nat.toDigits`, `Nat.reprFast`, `String.intercalate`,
@@ -38,8 +38,23 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
   application in core's `.olean` files; `Expr.eqv`/`equal`; `Level` data and equality) and the shell's build constants.
 - Errors carry the Lean call stack (`IrInterpreter.LeanStackOf(exception)`).
 
-Next (M4): the rest of the `Expr` helpers (instantiate, abstract, loose bound variables, `instantiateMVars`), the
-Tenet kernel bridge (`lean_add_decl`), then elaborating `def x := 1`.
+- M4: whole files elaborate. `LeanSession.RunFrontend(source, fileName)` runs `Lean.Elab.runFrontend` as
+  `lean file.lean` does (header, imports, every command, `Elab.async` on, messages printed by Lean's own reporter) and
+  returns what `lean` would print plus the final environment; `ElaborateFile` and `Elaborate` give messages and
+  environment without the printing. Behind it:
+  - the C++ `Expr` helpers ported to C# (`Exprs` factory with cached data, `instantiate*`, `abstract*`, loose bound
+    variables, `replace`/`find`, `Expr.lt`, `instantiateMVars` with delayed assignments);
+  - the kernel bridge (`Kernel/KernelBridge.cs`): `lean_add_decl`, `lean_elab_add_decl`, `lean_kernel_whnf`/`is_def_eq`/
+    `check` are answered by **Tenet**, converting terms between runtime objects and Tenet's; `casesOn` is built by a
+    C# port of `mkCasesOn` (`Kernel/CasesOn.cs`);
+  - IR for declarations compiled during the session (`Lean.IR.findEnvDecl`), so `#eval` runs what the file defines;
+  - green-thread tasks: Lean's tasks and promises run on their own threads, one at a time, handing over at waits;
+    promises nothing references are dropped (Lean frees them; the GC finds them) so waiting snapshots resolve;
+  - per-thread std streams (`IO.setStdout` captures in one task don't leak into others), as the C runtime keeps them;
+  - reference counts that match Lean's, including freeing a dead object's fields: arrays and hash maps update in
+    place, which made importing `Init` 2× and tactic-heavy files up to 9× faster.
+- Checked against the real `lean` 4.36.0: the output of `tests/elab` files is compared byte for byte
+  (`FilesElaborateAsLeanDoes`, opt-in with `LEAN_DIFF_DIR`); see "Differential results" below.
 
 ```bash
 export LEAN_SYSROOT=~/.elan/toolchains/leanprover--lean4---v4.36.0   # any 4.35+ toolchain; tests skip without it

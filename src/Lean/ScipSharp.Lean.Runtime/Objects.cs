@@ -18,6 +18,29 @@ public abstract class LeanObject
 
     /// <summary>The constructor tag <c>case</c> dispatches on (<c>lean_obj_tag</c>).</summary>
     public abstract int ObjTag { get; }
+
+    private uint _id;
+    private static int s_lastId;
+
+    /// <summary>
+    /// What <c>ptrAddrUnsafe</c> answers: unique among objects asked (an id given on first request, times 8, so it is even
+    /// as an aligned address is and never collides with a boxed scalar's odd one). Lean decides pointer equality
+    /// (<c>ptrEq</c>, used by <c>Expr.update*</c> to keep an unchanged node) by comparing these, so a hash code, which can
+    /// collide, would silently keep a stale subterm.
+    /// </summary>
+    public ulong Address
+    {
+        get
+        {
+            uint id = _id;
+            if (id == 0)
+            {
+                uint fresh = (uint)Interlocked.Increment(ref s_lastId);
+                id = Interlocked.CompareExchange(ref _id, fresh, 0) is var prior && prior != 0 ? prior : fresh;
+            }
+            return (ulong)id << 3;
+        }
+    }
 }
 
 /// <summary>

@@ -1,6 +1,6 @@
 # Plan: elaborating Lean 4 source in C# (Lean elaborator + interpreter)
 
-Status: plan only, nothing implemented. Written 2026-12-13 against the Lean **4.36.0** toolchain (sources, `lib/lean`)
+Status: M1–M4 implemented (see `src/Lean/README.md`); M5–M7 open. Written 2026-12-13 against the Lean **4.36.0** toolchain (sources, `lib/lean`)
 and the upstream C++ runtime at tag `v4.36.0`; Mathlib numbers are from the GRH project's prebuilt cache, which is on
 **4.35.0** (`grh-compact/lean-toolchain`). Every number below was measured on those files; the method is given
 next to it so it can be re-run.

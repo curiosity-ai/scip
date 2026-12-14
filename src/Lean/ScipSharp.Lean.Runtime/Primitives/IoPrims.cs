@@ -333,9 +333,9 @@ internal static class IoPrims
         return a[1];
     }
 
-    /// <summary><c>ptrAddrUnsafe</c>: a stable identity per object (scalars: their bits).</summary>
+    /// <summary><c>ptrAddrUnsafe</c>: a unique, stable address per object (see <see cref="LeanObject.Address"/>).</summary>
     [LeanExtern("lean_ptr_addr")]
-    private static Value PtrAddr(ReadOnlySpan<Value> a) => Value.Box(a[^1].Obj is { } o ? (ulong)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o) << 3 : a[^1].Bits);
+    private static Value PtrAddr(ReadOnlySpan<Value> a) => Value.Box(a[^1].Obj is { } o ? o.Address : a[^1].Bits << 1 | 1); // a boxed scalar is odd, as lean_box makes it
 
     [LeanExtern("lean_runtime_mark_persistent")]
     private static Value MarkPersistent(ReadOnlySpan<Value> a)

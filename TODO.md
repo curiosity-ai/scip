@@ -95,7 +95,8 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [ ] M2 leftovers: `IO.Process.spawn` and child processes, `Std.Time` (`lean_get_current_time`), heartbeats counted by the interpreter's allocations (only settable now), file locks are per-process flags, hard links are copies; differential tests against `lean --run`
 - [x] M3: module initialization (5,173 builtin initializers in 5 s), `.olean` import into runtime objects (`lean_compacted_region_read`), `importModules #[Init]` = Tenet's 66,150 constants, `Lean.Parser` round-trips a file (`LeanSession`, `FrontendTests`)
 - [ ] M3 follow-ups: importing costs ~2 GB for `Init` (eager materialization of every part; lazy views are M6); `lean_eval_const` only for declarations in the loaded IR (imported user modules' `.ir` must be added for `[init]`/macros they define); `lean_compacted_region_save` (writing `.olean`)
-- [ ] M4: elaborate `def x := 1` with the Tenet kernel bridge (`lean_add_decl`), then Init-only files
+- [x] M4: whole `.lean` files elaborate (`LeanSession.RunFrontend` = `lean file.lean`): C++ `Expr` helpers in C#, Tenet as the kernel (`lean_add_decl`, `lean_kernel_*`, `mkCasesOn` port), session-compiled IR for `#eval`, green-thread tasks/promises, per-thread std streams, Lean-exact reference counts (dead objects free their fields); differential suite against `lean` over `tests/elab` (`ElaborationTests`, `FilesElaborateAsLeanDoes`)
+- [ ] M4 follow-ups: interpreter is still ~10–30× slower than native on tactic-heavy files (`cbv`, `grind`) and imports cost ~14 s / 2 GB for `Init`; `import Lean` is memory-heavy; `bv_decide` needs CaDiCaL (out of scope); `Std.Internal.UV` (libuv: TCP/timers) not implemented; imported user packages need their `.ir` loaded for `evalConst`
 - [ ] M5: performance tier (IR → CIL for hot functions); M6: Mathlib (lazy `.olean` views, writing `.olean`); M7: real threads
 
 ## 5. Quality
