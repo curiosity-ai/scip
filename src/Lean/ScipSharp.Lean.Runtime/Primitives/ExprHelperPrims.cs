@@ -23,10 +23,17 @@ internal static class ExprHelperPrims
         {
             return e;
         }
-        var cache = new ExprVisitCache();
+        var cache = ExprVisitCache.Rent();
         Func<Value, int, Value>? visit = null;
         visit = Visit; // one delegate for the whole traversal
-        return Visit(e, 0);
+        try
+        {
+            return Visit(e, 0);
+        }
+        finally
+        {
+            ExprVisitCache.Return(cache);
+        }
 
         Value Visit(Value x, int offset)
         {
@@ -70,10 +77,17 @@ internal static class ExprHelperPrims
         {
             return e;
         }
-        var cache = new ExprVisitCache();
+        var cache = ExprVisitCache.Rent();
         Func<Value, int, Value>? visit = null;
         visit = Visit; // one delegate for the whole traversal
-        return Visit(e, 0);
+        try
+        {
+            return Visit(e, 0);
+        }
+        finally
+        {
+            ExprVisitCache.Return(cache);
+        }
 
         Value Visit(Value x, int offset)
         {
@@ -218,10 +232,17 @@ internal static class ExprHelperPrims
             return e;
         }
         Value[] vars = xs[..n].ToArray();
-        var cache = new ExprVisitCache();
+        var cache = ExprVisitCache.Rent();
         Func<Value, int, Value>? visit = null;
         visit = Visit; // one delegate for the whole traversal
-        return Visit(e, 0);
+        try
+        {
+            return Visit(e, 0);
+        }
+        finally
+        {
+            ExprVisitCache.Return(cache);
+        }
 
         Value Visit(Value x, int offset)
         {

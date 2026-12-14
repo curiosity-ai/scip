@@ -9,6 +9,29 @@ internal sealed class ExprVisitCache
 {
     private Dictionary<Key, Value>? _map;
 
+    // Traversals run constantly (every instantiate of a binder body) and nest (instantiate lifts its substitutes), so caches
+    // are kept per thread and reused: a dictionary keeps its storage across Clear, instead of regrowing for every call.
+    [ThreadStatic] private static Stack<ExprVisitCache>? t_pool;
+
+    /// <summary>An empty cache (return it with <see cref="Return"/> when the traversal is done).</summary>
+    public static ExprVisitCache Rent() => (t_pool ??= new()).TryPop(out ExprVisitCache? c) ? c : new ExprVisitCache();
+
+    public static void Return(ExprVisitCache c)
+    {
+        if (c._map is { } m)
+        {
+            if (m.EnsureCapacity(0) > 4096)
+            {
+                c._map = null; // clearing wipes the whole table: keep only small ones, which most traversals need
+            }
+            else
+            {
+                m.Clear();
+            }
+        }
+        (t_pool ??= new()).Push(c);
+    }
+
     private readonly record struct Key(CtorObject Node, int Offset);
 
     private sealed class KeyComparer : IEqualityComparer<Key>
