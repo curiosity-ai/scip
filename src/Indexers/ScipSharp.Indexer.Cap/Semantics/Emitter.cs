@@ -74,7 +74,8 @@ internal sealed partial class Emitter
     // Occurrences
     // ---------------------------------------------------------------------------------------------------------
 
-    private void Reference(TextSpan span, string symbol, object? target) => _doc.Add(span, symbol, SymbolRole.UnspecifiedSymbolRole, target);
+    private void Reference(TextSpan span, string symbol, object? target, SymbolRole access = SymbolRole.UnspecifiedSymbolRole) =>
+        _doc.Add(span, symbol, access, target);
 
     private void Define(TextSpan span, string symbol, object target, TextSpan enclosing)
     {
@@ -109,15 +110,20 @@ internal sealed partial class Emitter
         }
     }
 
-    private void References(List<ResolvedPart> parts)
+    private void References(List<ResolvedPart> parts, object? read = null)
     {
         foreach (var p in parts)
         {
-            Reference(p.Span, p.Symbol, p.Target);
+            Reference(p.Span, p.Symbol, p.Target, read is not null && ReferenceEquals(p.Target, read) ? SymbolRole.ReadAccess : SymbolRole.UnspecifiedSymbolRole);
         }
     }
 
-    private object? EmitName(Name? name, Scope scope)
+    /// <summary>
+    /// Emits the parts of <paramref name="name"/>. With <paramref name="source"/> (the <c>from</c> of a query or <c>projection on</c>)
+    /// the entity the whole name resolves to is read: the part naming it gets <see cref="SymbolRole.ReadAccess"/>. A path to an
+    /// association (<c>Books:author</c>) reads the association's target, which has no occurrence there, so nothing is marked.
+    /// </summary>
+    private object? EmitName(Name? name, Scope scope, bool source = false)
     {
         if (name is null)
         {
@@ -126,7 +132,7 @@ internal sealed partial class Emitter
 
         var parts = new List<ResolvedPart>();
         var target = _model.ResolveName(name, scope, parts);
-        References(parts);
+        References(parts, source && target is Def { Kind: DefinitionKind.Entity } ? target : null);
         if (target is null)
         {
             Unresolved(name.Span, name.ToString());
@@ -687,7 +693,7 @@ internal sealed partial class Emitter
         var qs = _model.QueryScope(def, q, scope, outer);
         foreach (var source in q.Sources)
         {
-            var target = EmitName(source.Entity, scope);
+            var target = EmitName(source.Entity, scope, source: true);
             var container = Container(target, _model);
             if (source.Alias is { } alias && target is Def td)
             {

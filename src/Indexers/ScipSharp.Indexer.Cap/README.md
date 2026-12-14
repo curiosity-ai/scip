@@ -164,6 +164,22 @@ includes/projections/types/`using`, random token soup, truncated files, malforme
 compares definitions with `cds compile --to csn` when `cds` is on the PATH (skipped otherwise). See
 `testdata/SOURCES.md` for origins and licences.
 
+## Occurrence roles
+
+Besides `Definition`, references carry upstream's `ReadAccess` where a query reads an entity (`Semantics/Emitter.cs`,
+`EmitSelect`). It is added to the occurrence the emitter records anyway; no occurrence is added for it.
+
+| Role | On | From |
+|---|---|---|
+| `ReadAccess` | the entity a query reads: `projection on X`, `as select from X`, every source of a `from` (joins, the queries of a `union`, a sub-query in `exists`/`in`/a `from`), on the name part that resolves to the entity (not its namespace qualifier) | the query's sources |
+
+Not marked: an association path source (`select from Books:author` reads the association's target, which has no occurrence
+there), a source alias, `Association to X` / `Composition of X`, `type of X:e`, `redirected to X`, `annotate`/`extend X`, an
+entity named in an expression (`Books.ID`) and every element. The ScipSharp `OccurrenceRole`s
+([`Occurrence.occurrence_roles`](../../ScipSharp/OccurrenceRoleExtensions.cs)) are not set: the indexer reads CDS models only,
+where actions and functions are declared, never called, and service handlers (JavaScript/TypeScript, where `SELECT.from(X)`,
+`INSERT.into(X)` and `srv.send` would be) are not indexed. Nothing is written by a model, so there is no `WriteAccess` either.
+
 ## Known gaps
 
 * Enum symbols (`#Accepted`) of CDS enums resolve only against the element last compared with in the same expression
