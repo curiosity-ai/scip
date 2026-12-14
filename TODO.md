@@ -85,7 +85,7 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [x] lean4export port: `LeanExporter` writes the NDJSON export from `.olean` files, byte-identical with Lean's `leanexport`
 - [x] GRH/RH proof subset: `tools/lean-kernel/grh/build-subset.sh` + opt-in `OleanProjectTests` (any built project under a budget)
 - [x] Whole GRH proof checked (794 modules, 51,767 declarations, 8 GB budget, 3,270 s): 2 hit `MaxUnfolds`, `riemannHypothesis` uses only propext/choice/Quot.sound (tools/lean-kernel/grh/README.md)
-- [ ] Kernel: `TorsionCoeff.mulClass_naturality` and `hasLineFormula_tiltTheory` (GRH, `Lib.Cohomology.ProjectiveLine`) exceed 100M unfoldings where Lean's kernel is fast: compare lazy delta reduction heuristics with Lean's `lazy_delta_reduction_step`
+- [x] Kernel: `TorsionCoeff.mulClass_naturality` and `hasLineFormula_tiltTheory` (GRH) exceeded 100M unfoldings: the lazy-delta "arguments did not match" set doubled as the not-defeq cache, so pairs proved equal by unfolding were later rejected. Split (`_failure` / `_notDefEq`): 3.0 s and 7.9 s, unfold counts equal to Lean's diagnostics (regression test `AFailedArgumentMatchDoesNotMakeThePairUnequal`)
 - [ ] Decode a module lazily per declaration under a tight budget (today a module's constants are all decoded before its check)
 - [ ] Lean indexer: per-file import closures; signatures for external symbols (the kernel's `ExprPrinter` on the constant's type); scoped notations/instances of dependencies
 

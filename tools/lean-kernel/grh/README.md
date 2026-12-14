@@ -44,8 +44,14 @@ demand), Release build, 4 workers, an 8 GB hard budget:
 
 Both failures are the kernel's own per-declaration limit (`TypeChecker.MaxUnfolds`, 100,000,000 definition unfoldings,
 `LEAN_KERNEL_MAX_UNFOLDS` to raise it), not rejections: `TorsionCoeff.mulClass_naturality` (887 s before the limit hit) and
-`hasLineFormula_tiltTheory` (721 s), both in `Lib.Cohomology.ProjectiveLine`. Lean's kernel accepts them; ours
-lazy delta reduction unfolds far more on these two than Lean's does. The next slowest took 75 s.
+`hasLineFormula_tiltTheory` (721 s), both in `Lib.Cohomology.ProjectiveLine`. The next slowest took 75 s.
+
+**Fixed since.** The cause was a cache bug, not the algorithm: the type checker kept Lean's lazy-delta record "the
+arguments of `f a⃗ =?= f b⃗` did not match" and its own "these terms are not definitionally equal" in one set, so a pair
+that lazy delta had *proved* equal by unfolding was answered "not equal" the next time it was asked. Split, the two
+declarations check in 3.0 s (655,897 unfoldings; Lean 4.35's kernel diagnostics count 655,902) and 7.9 s. Per
+declaration, unfolding counts on both `ProjectiveLine` modules (220 declarations) now equal Lean's, or are lower where
+the extra failure cache saves work.
 
 `riemannHypothesis` (`Main.lean`) depends on 207,754 constants and on the axioms `propext`, `Classical.choice` and
 `Quot.sound` only (`OleanChecker.AxiomsOf`, 78 s, 2 GB GC heap). An earlier run that computed the axioms right after the

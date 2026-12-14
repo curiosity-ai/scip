@@ -81,6 +81,11 @@ kernel's own docs and changelog keep the name Tenet where they describe its hist
   `Primitives.Validate` switch. The Lean frontend's kernel bridge (`src/Lean`) sets it: the sampled checks of the
   well-founded bitwise operations could fail there and `Nat.land`/`Nat.shiftRight` were unfolded, so `decide` proofs Lean
   accepts were rejected.
+- **Failure cache split.** `TypeChecker` kept Lean's `m_failure` (lazy delta: the arguments of `f a⃗ =?= f b⃗` did not
+  match) and Tenet's own not-definitionally-equal cache (`CacheFailures`) in one set, so `IsDefEq` answered "not equal"
+  for pairs lazy delta had just proved equal by unfolding. Never unsound (it only rejects more, and a rejection is
+  re-checked faithfully), but it sent checks down far longer routes: 100M+ unfoldings on two GRH theorems Lean checks with
+  656K. Now `_failure` and `_notDefEq`; the latter is not used in eager-reduce mode. Worth sending upstream.
 - **Structured kernel errors.** `KernelException.Error` (`KernelError`: kind, declaration name, terms, local context)
   is set where Tenet's errors correspond to Lean's `Kernel.Exception` constructors (unknown constant, already
   declared, declaration type mismatch, free variables, function/type expected, let/application type mismatch, invalid

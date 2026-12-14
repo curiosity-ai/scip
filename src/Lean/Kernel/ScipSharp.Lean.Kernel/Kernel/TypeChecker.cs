@@ -152,7 +152,16 @@ public sealed class TypeChecker
     private Dictionary<Expr, Expr> _whnfCache = new();
     private Dictionary<Expr, Expr> _unfoldCache = new();
     private HashSet<(Expr, Expr)> _success = new();
+    /// <summary>
+    /// Lean's <c>m_failure</c>: pairs <c>f a⃗ =?= f b⃗</c> whose <em>arguments</em> lazy delta reduction already failed to
+    /// match. It does not say the terms differ (unfolding <c>f</c> may still make them equal), so it is kept apart from
+    /// <see cref="_notDefEq"/>: sharing one set made <see cref="IsDefEq"/> reject such pairs outright, which sent the
+    /// checker down far longer routes (GRH's <c>TorsionCoeff.mulClass_naturality</c>: over 100M unfoldings against
+    /// Lean's 656K).
+    /// </summary>
     private HashSet<(Expr, Expr)> _failure = new();
+    /// <summary>Pairs <see cref="IsDefEq"/> found not definitionally equal (outside eager-reduce mode); see <see cref="CacheFailures"/>.</summary>
+    private HashSet<(Expr, Expr)> _notDefEq = new();
     private int _epoch = MemoryPressure.Epoch;
 
     /// <summary>
@@ -169,6 +178,7 @@ public sealed class TypeChecker
         _unfoldCache = new();
         _success = new();
         _failure = new();
+        _notDefEq = new();
     }
 
     private static readonly Name NatZero = Name.Of("Nat", "zero");
@@ -1412,6 +1422,9 @@ public sealed class TypeChecker
 
     private void CacheFailure(Expr t, Expr s) => _failure.Add(OrderPair(t, s));
 
+    private bool KnownNotDefEq(Expr t, Expr s) =>
+        t.Hash == s.Hash ? _notDefEq.Contains((t, s)) || _notDefEq.Contains((s, t)) : _notDefEq.Contains(OrderPair(t, s));
+
     private bool SucceededBefore(Expr t, Expr s) =>
         t.Hash == s.Hash ? _success.Contains((t, s)) || _success.Contains((s, t)) : _success.Contains(OrderPair(t, s));
 
@@ -1898,7 +1911,9 @@ public sealed class TypeChecker
         {
             ShedCaches();
         }
-        if (_cacheFailures && FailedBefore(t, s))
+        // Eager-reduce mode reduces more, so a failure found outside it says nothing there (and the mode is rare).
+        bool useNotDefEq = _cacheFailures && !_eagerReduce;
+        if (useNotDefEq && KnownNotDefEq(t, s))
         {
             return false;
         }
@@ -1907,9 +1922,9 @@ public sealed class TypeChecker
         {
             CacheSuccess(t, s);
         }
-        else if (_cacheFailures)
+        else if (useNotDefEq)
         {
-            CacheFailure(t, s);
+            _notDefEq.Add(OrderPair(t, s));
         }
         return r;
     }

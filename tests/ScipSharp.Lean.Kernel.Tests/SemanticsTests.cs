@@ -207,4 +207,28 @@ public class SemanticsTests
         Assert.Null(Replay.PathTo(env.Find, Name.Of("unrelated"), Name.Of("hole")));
         Assert.Equal([Name.Of("hole")], Replay.PathTo(env.Find, Name.Of("hole"), Name.Of("hole")));
     }
+
+    /// <summary>
+    /// Lazy delta reduction records <c>f 1 =?= f 2</c> as a pair whose arguments did not match, then unfolds both sides
+    /// and finds them equal. That record does not say the terms differ: asking the same question again must still
+    /// succeed. When it shared a set with the not-definitionally-equal cache, the second question was answered "no"
+    /// at once, which on GRH's <c>TorsionCoeff.mulClass_naturality</c> turned 656K unfoldings (Lean's count) into
+    /// more than 100M.
+    /// </summary>
+    [Fact]
+    public void AFailedArgumentMatchDoesNotMakeThePairUnequal()
+    {
+        Environment env = LoadFixture();
+        Name f = Name.Of("constZero");
+        env.Add(new DefinitionDecl(f, [], Expr.Arrow(NatE, NatE), Expr.Lam(Name.Of("x"), NatE, Expr.NatLit(0)),
+            ReducibilityHints.Regular(1), DefinitionSafety.Safe));
+        var tc = new TypeChecker(env);
+        Expr f1 = Expr.App(Expr.Const(f, []), Expr.NatLit(1));
+        Expr f2 = Expr.App(Expr.Const(f, []), Expr.NatLit(2));
+        Assert.True(tc.IsDefEq(f1, f2));
+        Assert.True(tc.IsDefEq(f1, f2));
+        Assert.True(tc.IsDefEq(f2, f1));
+        Assert.False(tc.IsDefEq(f1, Expr.NatLit(1)));
+        Assert.False(tc.IsDefEq(f1, Expr.NatLit(1)));
+    }
 }
