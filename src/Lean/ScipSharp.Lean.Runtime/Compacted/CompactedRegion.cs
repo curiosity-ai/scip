@@ -321,7 +321,37 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
         public int GetHashCode(NameKey k) => (int)(k.Hash ^ (k.Hash >> 32));
     }
 
+    /// <summary>Names by their stored hash; <see cref="s_names"/> holds the rare ones whose hash another name took first.</summary>
+    private static readonly Dictionary<ulong, CtorObject> s_namesByHash = new(1 << 18);
+
     [ThreadStatic] private static List<ulong>? t_chain;
+
+    /// <summary>Whether <paramref name="name"/> is the name with this tag, prefix and component (the component compared as bytes in the file).</summary>
+    private bool SameName(CtorObject name, int tag, LeanObject? prefix, ulong c)
+    {
+        if (name.Tag != tag || !ReferenceEquals(name.Objs[0].Obj, prefix))
+        {
+            return false;
+        }
+        if (tag == 2)
+        {
+            return name.Objs[1].Obj is null && name.Objs[1].Bits == Unbox(c);
+        }
+        long size = (long)*(ulong*)At(c + 8);
+        return name.Objs[1].Obj is StringObject so && so.ByteSize == size - 1
+            && so.Utf8.AsSpan(0, so.ByteSize).SequenceEqual(new ReadOnlySpan<byte>(At(c + 32, size), (int)(size - 1)));
+    }
+
+    private CtorObject NewName(ulong n, int tag, LeanObject? prefix, ulong c)
+    {
+        Value component = tag == 1 ? Value.Of(Shell(c, null!)) : Value.Box(Unbox(c));
+        if (component.Obj is { } co)
+        {
+            co.Rc = 0;
+        }
+        ObjectsMaterialized++;
+        return new CtorObject(tag, [prefix is null ? Value.Box(0) : Value.Of(prefix), component], new ReadOnlySpan<byte>(At(n + 24, 8), 8).ToArray()) { Rc = 0 };
+    }
 
     /// <summary>
     /// A <c>Name.str</c>/<c>Name.num</c>-shaped constructor: tag 1 (a string component) or 2 (a small number), two object
@@ -377,32 +407,29 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
         {
             ulong n = chain[i];
             ulong c = Field(n, 1);
-            bool str = Tag(n) == 1;
-            string? text = null;
-            if (str)
-            {
-                long size = (long)*(ulong*)At(c + 8);
-                text = Encoding.UTF8.GetString(At(c + 32, size), (int)(size - 1));
-            }
-            var key = new NameKey(prefix, text, str ? 0 : Unbox(c), *(ulong*)At(n + 24));
+            int tag = Tag(n);
+            ulong hash = *(ulong*)At(n + 24);
             CtorObject? obj;
             lock (s_names)
             {
-                if (!s_names.TryGetValue(key, out obj))
+                // by the hash Lean stored (distinct for all of core's names), confirmed against the bytes in the file
+                if (s_namesByHash.TryGetValue(hash, out obj) && !SameName(obj, tag, prefix, c))
                 {
-                    Value component = str ? Value.Of(Shell(c, null!)) : Value.Box(Unbox(c));
-                    if (component.Obj is { } co)
+                    var key = new NameKey(prefix, tag == 1 ? ReadString(c) : null, tag == 1 ? 0 : Unbox(c), hash);
+                    if (!s_names.TryGetValue(key, out obj))
                     {
-                        co.Rc = 0;
+                        obj = NewName(n, tag, prefix, c);
+                        s_names.Add(key, obj);
                     }
-                    obj = new CtorObject(Tag(n), [prefix is null ? Value.Box(0) : Value.Of(prefix), component],
-                        new ReadOnlySpan<byte>(At(n + 24, 8), 8).ToArray()) { Rc = 0 };
-                    s_names.Add(key, obj);
-                    ObjectsMaterialized++;
+                }
+                else if (obj is null)
+                {
+                    obj = NewName(n, tag, prefix, c);
+                    s_namesByHash.Add(hash, obj);
                 }
             }
             PartOf(n).Objects.TryAdd(n, obj);
-            if (str)
+            if (tag == 1)
             {
                 PartOf(c).Objects.TryAdd(c, obj.Objs[1].Obj!);
             }
