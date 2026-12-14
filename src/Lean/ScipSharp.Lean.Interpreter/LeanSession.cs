@@ -203,7 +203,10 @@ public sealed class LeanSession : IDisposable
     /// Elaborate <paramref name="source"/> (commands only, no header) in <paramref name="env"/> with <c>Lean.Elab.process</c>:
     /// the resulting environment and the messages, each as <c>Message.toString</c> prints it (<c>file:line:col: severity: text</c>).
     /// </summary>
-    public (Value Env, List<string> Messages) Elaborate(Value env, string source, string fileName = "<input>")
+    public (Value Env, List<string> Messages) Elaborate(Value env, string source, string fileName = "<input>") =>
+        Guarded(() => ElaborateCore(env, source, fileName));
+
+    private (Value Env, List<string> Messages) ElaborateCore(Value env, string source, string fileName)
     {
         Interpreter.Activate();
         Rc.Inc(env);
@@ -211,6 +214,23 @@ public sealed class LeanSession : IDisposable
         var r = Io(Interpreter.Call("Lean.Elab.process", Marshal.Str(source), env, ElabOptions(), some, Value.Unit)).As<CtorObject>();
         Runtime.Primitives.TaskScheduler.Drain();
         return (r.Objs[0], Messages(r.Objs[1]));
+    }
+
+    /// <summary>
+    /// Run one elaboration; if it fails, the tasks it left behind are abandoned (<c>TaskScheduler.Reset</c>), so the
+    /// session can go on with the next file as a fresh <c>lean</c> process would.
+    /// </summary>
+    private static T Guarded<T>(Func<T> run)
+    {
+        try
+        {
+            return run();
+        }
+        catch
+        {
+            Runtime.Primitives.TaskScheduler.Reset();
+            throw;
+        }
     }
 
     /// <summary>
@@ -224,7 +244,10 @@ public sealed class LeanSession : IDisposable
     /// elaboration, the shell's trust level and main module name), and return what it prints: the messages, in the order
     /// and format <c>lean</c> prints them. The working directory is taken as the file's directory, as for <c>lean</c>.
     /// </summary>
-    public (string Output, Value? Env) RunFrontend(string source, string fileName)
+    public (string Output, Value? Env) RunFrontend(string source, string fileName) =>
+        Guarded(() => RunFrontendCore(source, fileName));
+
+    private (string Output, Value? Env) RunFrontendCore(string source, string fileName)
     {
         Interpreter.Activate();
         EnableInitializers();
@@ -281,7 +304,10 @@ public sealed class LeanSession : IDisposable
     /// imported with <c>processHeaderCore</c>, then every command is elaborated with <c>IO.processCommands</c>. Returns the
     /// final environment and all messages (header errors included).
     /// </summary>
-    public (Value Env, List<string> Messages) ElaborateFile(string source, string fileName = "<input>")
+    public (Value Env, List<string> Messages) ElaborateFile(string source, string fileName = "<input>") =>
+        Guarded(() => ElaborateFileCore(source, fileName));
+
+    private (Value Env, List<string> Messages) ElaborateFileCore(string source, string fileName)
     {
         Interpreter.Activate();
         Value input = Marshal.Str(source);

@@ -256,6 +256,7 @@ public static class TaskScheduler
         public readonly TaskObject Task = task;
         public readonly SemaphoreSlim Resume = new(0);
         public Exception? Error;
+        public bool Abandoned;
 
         public void Dispose() => Resume.Dispose();
     }
@@ -264,6 +265,34 @@ public static class TaskScheduler
     private static readonly Queue<TaskObject> s_queue = new();
     private static readonly List<Waiter> s_blocked = [];
     private static System.Runtime.ExceptionServices.ExceptionDispatchInfo? s_fault;
+
+    /// <summary>Unwinds a thread whose run was abandoned by <see cref="Reset"/>; never recorded as a fault.</summary>
+    private sealed class AbandonedException() : Exception("the run this task belonged to was abandoned");
+
+    private static int s_generation;
+
+    /// <summary>
+    /// Forget a run that ended in an error (as a crashed process would take its threads with it): queued jobs are
+    /// dropped, threads still blocked are woken to unwind without running anything more, and a pending fault is cleared,
+    /// so the next run starts clean.
+    /// </summary>
+    public static void Reset()
+    {
+        List<Waiter> abandoned;
+        lock (s_lock)
+        {
+            s_generation++;
+            s_queue.Clear();
+            abandoned = [.. s_blocked];
+            s_blocked.Clear();
+            s_fault = null;
+        }
+        foreach (Waiter w in abandoned)
+        {
+            w.Abandoned = true;
+            w.Resume.Release();
+        }
+    }
 
     /// <summary>Rethrow (once) the first runtime error a task raised.</summary>
     private static void ThrowFault()
@@ -308,6 +337,9 @@ public static class TaskScheduler
         {
             job();
         }
+        catch (AbandonedException)
+        {
+        }
         catch (Exception e)
         {
             // a runtime error inside a task (not a Lean exception, which a task returns as a value): it ends the run, and is
@@ -337,6 +369,10 @@ public static class TaskScheduler
             }
             HandOff(exclude: w);
             w.Resume.Wait();
+            if (w.Abandoned)
+            {
+                throw new AbandonedException();
+            }
             ThrowFault();
             if (w.Error is { } e)
             {
@@ -400,10 +436,14 @@ public static class TaskScheduler
             if (next is not null)
             {
                 TaskObject job = next;
+                int generation = s_generation;
                 var thread = new Thread(() =>
                 {
                     RunInline(job);
-                    HandOff(exclude: null);
+                    if (generation == s_generation)
+                    {
+                        HandOff(exclude: null);
+                    }
                 }, ThreadStackSize) { IsBackground = true, Name = "lean task" };
                 thread.Start();
                 return;

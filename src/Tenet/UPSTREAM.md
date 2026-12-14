@@ -66,5 +66,10 @@ them.
   (lean4export, merged into core in 4.35) that writes the NDJSON format from `.olean` files; `LeanHash` ports Lean's
   `String.hash`/`Name.hash`/`Name.quickCmp`, which decide recursor order. Tests: `LeanExporterTests` (byte-identical with
   `leanexport` when `TENET_LEAN_LIB` names a toolchain that has it).
+- **Primitive shortcuts by name, per environment.** `Environment.TrustPrimitiveNames` (inherited by children) takes
+  every `Nat`/`String` primitive shortcut on the name alone, as Lean's kernel does, without the global
+  `Primitives.Validate` switch. The Lean frontend's kernel bridge (`src/Lean`) sets it: the sampled checks of the
+  well-founded bitwise operations could fail there and `Nat.land`/`Nat.shiftRight` were unfolded, so `decide` proofs Lean
+  accepts were rejected.
 - Upstream CI steps that are not tests (the negative corpus through the CLI, the arena build, the nightly Mathlib run)
   are not part of the ScipSharp pipeline; `NegativeCorpusTests` covers the negative corpus in process.

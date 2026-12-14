@@ -43,6 +43,7 @@ public sealed class Environment
         _hidden = hidden;
         NativeReductionRemoved = parent.NativeReductionRemoved;
         Eta437 = parent.Eta437;
+        TrustPrimitiveNames = parent.TrustPrimitiveNames;
         _quotInitialized = parent._quotInitialized && (hidden is null || !hidden.Contains(Quot.QuotName));
     }
 
@@ -125,6 +126,13 @@ public sealed class Environment
     /// </summary>
     public Name StringLiteralConstructor => Contains(StringOfList) ? StringOfList : StringMk;
 
+    /// <summary>
+    /// Take every primitive shortcut on the name alone, as Lean's kernel does (inherited by child environments). For a
+    /// kernel standing in for Lean's while Lean elaborates, where the constants come from Lean's own library and its
+    /// verdicts have to be Lean's; the per-environment form of <see cref="Primitives.Validate"/>.
+    /// </summary>
+    public bool TrustPrimitiveNames { get; set; }
+
     // 0 not yet decided, 1 may be shortcut, 2 must be unfolded. Decided once per environment and remembered,
     // because the check runs the kernel and the answer cannot change: constants are never redefined.
     private readonly int[] _primitives = new int[System.Enum.GetValues<Primitive>().Length];
@@ -135,7 +143,7 @@ public sealed class Environment
     /// </summary>
     public bool PrimitiveOk(Primitive p)
     {
-        if (!Primitives.Validate)
+        if (!Primitives.Validate || TrustPrimitiveNames)
         {
             return true;
         }

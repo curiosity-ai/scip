@@ -73,6 +73,9 @@ public sealed class IrInterpreter
     internal sealed class Function(FDecl decl) : Callable(decl.Name, decl.Params.Length)
     {
         public FDecl Decl { get; } = decl;
+
+        /// <summary>The value of a closed term compiled during the session (library closed terms are cached by name).</summary>
+        public Value? Closed;
     }
 
     internal sealed class Primitive(ExternDecl decl, Extern impl) : Callable(decl.Name, decl.Params.Length)
@@ -158,26 +161,27 @@ public sealed class IrInterpreter
     /// </summary>
     public Value EvalConst(Name name, Value? env = null)
     {
+        LeanObject? saved = t_env;
         if (env is { } e)
         {
-            // declarations from an earlier environment may have been redefined (`#eval` reuses `_eval`)
-            foreach (Name n in _dynamic)
-            {
-                _callables.Remove(n);
-                _closedTerms.Remove(n);
-            }
-            _dynamic.Clear();
             Rc.MarkPersistent(e);
             _evalEnv = e;
+            t_env = e.Obj;
         }
-        if (!_callables.ContainsKey(name) && FindDecl(name) is null)
+        try
         {
-            return Value.Of(new CtorObject(0, [Marshal.Str($"unknown declaration '{name}' (no IR for it is loaded)")]));
+            if (TryResolve(name) is not { } c)
+            {
+                return Value.Of(new CtorObject(0, [Marshal.Str($"unknown declaration '{name}' (no IR for it is loaded)")]));
+            }
+            Value v = c.Arity == 0 ? Invoke(c, []) : Value.Of(new ClosureObject(c, c.Arity, []));
+            Rc.Inc(v);
+            return Value.Of(new CtorObject(1, [v]));
         }
-        Callable c = Resolve(name);
-        Value v = c.Arity == 0 ? Invoke(c, []) : Value.Of(new ClosureObject(c, c.Arity, []));
-        Rc.Inc(v);
-        return Value.Of(new CtorObject(1, [v]));
+        finally
+        {
+            t_env = saved;
+        }
     }
 
     /// <summary>
@@ -259,51 +263,100 @@ public sealed class IrInterpreter
         public Param[] Params { get; } = ps;
     }
 
-    internal Callable Resolve(Name name)
+    internal Callable Resolve(Name name) =>
+        TryResolve(name) ?? throw new MissingFunctionException($"unknown function '{name}' (not in the IR of {library.ModuleCount} modules{(DynamicEnv is null ? "" : " nor compiled in the session")})");
+
+    /// <summary>
+    /// A callable for <paramref name="name"/>: from the loaded library (cached by name), else compiled during the session
+    /// in the environment of the running code (<see cref="DynamicEnv"/>), cached per environment: <c>#eval</c> reuses the
+    /// name <c>_eval</c> in each environment, and asynchronous elaboration runs code of several environments at once.
+    /// </summary>
+    private Callable? TryResolve(Name name)
     {
         if (_callables.TryGetValue(name, out Callable? c))
         {
             return c;
         }
-        c = Build(name);
-        _callables[name] = c;
+        Name baseName = name.LastString == "_boxed" ? name.Prefix : name;
+        if (library.Find(baseName) is not null || DynamicEnv is not { } env)
+        {
+            c = BuildOrNull(name, null);
+            if (c is not null)
+            {
+                _callables[name] = c;
+            }
+            return c;
+        }
+        Dictionary<Name, Callable> cache = _dynamicByEnv.GetValue(env, _ => new Dictionary<Name, Callable>());
+        lock (cache)
+        {
+            if (cache.TryGetValue(name, out c))
+            {
+                return c;
+            }
+        }
+        c = BuildOrNull(name, env);
+        if (c is not null)
+        {
+            lock (cache)
+            {
+                cache[name] = c;
+            }
+        }
         return c;
     }
 
+    /// <summary>The environment whose session-compiled IR the current thread's code comes from, else the latest <c>evalConst</c>'s.</summary>
+    private LeanObject? DynamicEnv => t_env ?? _evalEnv?.Obj;
+
+    [ThreadStatic] private static LeanObject? t_env;
+
     private Value? _evalEnv;
-    private readonly HashSet<Name> _dynamic = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<LeanObject, Dictionary<Name, Callable>> _dynamicByEnv = new();
 
     /// <summary>
-    /// A declaration's IR: from the loaded <c>.ir</c> files, else from the environment of the latest <c>evalConst</c>
+    /// A declaration's IR: from the loaded <c>.ir</c> files, else (with <paramref name="env"/>) from that environment
     /// (declarations compiled in this session: <c>#eval</c>'s auxiliary definitions, macros and elaborators a file
     /// defines), decoded from its runtime <c>Lean.IR.Decl</c> object (<c>Lean.IR.findEnvDecl</c>).
     /// </summary>
-    private Decl? FindDecl(Name name)
+    private Decl? FindDecl(Name name, LeanObject? env)
     {
         if (library.Find(name) is { } d)
         {
             return d;
         }
-        if (_evalEnv is not { } env)
+        if (env is null)
         {
             return null;
         }
-        Rc.Inc(env);
-        if (Call("Lean.IR.findEnvDecl", env, Marshal.FromName(name)).Obj is CtorObject { Tag: 1 } some)
+        Value envValue = Value.Of(env);
+        Rc.Inc(envValue);
+        if (Call("Lean.IR.findEnvDecl", envValue, Marshal.FromName(name)).Obj is CtorObject { Tag: 1 } some)
         {
             var graph = new ScipSharp.Lean.Runtime.Compacted.RuntimeObjectGraph();
-            _dynamic.Add(name);
-            return new IrDecoder(graph).DecodeDecl(graph.Handle(some.Objs[0]));
+            Decl decl = new IrDecoder(graph).DecodeDecl(graph.Handle(some.Objs[0]));
+            if (decl is FDecl f)
+            {
+                f.Origin = env;
+            }
+            return decl;
         }
         return null;
     }
 
-    private Callable Build(Name name)
+    private Callable Build(Name name) =>
+        BuildOrNull(name, DynamicEnv) ?? throw new MissingFunctionException($"unknown function '{name}' (not in the IR of {library.ModuleCount} modules)");
+
+    /// <summary>A callable for a declaration of the library or of <paramref name="env"/>; null when neither has it.</summary>
+    private Callable? BuildOrNull(Name name, LeanObject? env)
     {
-        Decl? d = FindDecl(name);
+        Decl? d = FindDecl(name, env);
         if (d is null && name.LastString == "_boxed")
         {
-            Callable inner = Resolve(name.Prefix);
+            if (TryResolve(name.Prefix) is not { } inner)
+            {
+                return null;
+            }
             Param[] ps = inner switch
             {
                 Function f => f.Decl.Params,
@@ -334,7 +387,7 @@ public sealed class IrInterpreter
                 }
                 throw new MissingFunctionException($"no C# implementation of the primitive {sym ?? "(inline)"} for '{e.Name}' ({string.Join("; ", e.Entries.Select(x => $"{x.Kind} {x.Backend} {x.Text}"))})");
             default:
-                throw new MissingFunctionException($"unknown function '{name}' (not in the IR of {library.ModuleCount} modules)");
+                return null;
         }
     }
 
@@ -399,6 +452,16 @@ public sealed class IrInterpreter
     /// <summary>A nullary function: a closed term, evaluated once and kept as a persistent object.</summary>
     private Value ClosedTerm(Function f)
     {
+        if (f.Decl.Origin is not null)
+        {
+            if (f.Closed is not { } known)
+            {
+                known = Run(f.Decl, []);
+                Rc.MarkPersistent(known);
+                f.Closed = known;
+            }
+            return known;
+        }
         if (_closedTerms.TryGetValue(f.Name, out Value v))
         {
             return v;
@@ -463,6 +526,25 @@ public sealed class IrInterpreter
     public static IReadOnlyList<Name> CurrentFrames => t_frames ?? [];
 
     private Value Run(FDecl decl, Value[] args)
+    {
+        if (decl.Origin is LeanObject origin && !ReferenceEquals(origin, t_env))
+        {
+            // session-compiled code: its callees are looked up in the environment it was compiled in
+            LeanObject? saved = t_env;
+            t_env = origin;
+            try
+            {
+                return RunIn(decl, args);
+            }
+            finally
+            {
+                t_env = saved;
+            }
+        }
+        return RunIn(decl, args);
+    }
+
+    private Value RunIn(FDecl decl, Value[] args)
     {
         if (s_profile)
         {

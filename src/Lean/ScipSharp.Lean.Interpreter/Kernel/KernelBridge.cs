@@ -356,7 +356,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
 
     private T.Environment TenetEnv(Value kenv)
     {
-        var env = new T.Environment();
+        var env = new T.Environment { TrustPrimitiveNames = true }; // Lean's kernel shortcuts Nat/String primitives by name
         env.UseRulesOf(_version);
         Rc.Inc(kenv);
         if (interpreter.Call("_private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit", kenv).AsBool)

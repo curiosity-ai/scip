@@ -79,7 +79,11 @@ public sealed record Alt(CtorInfo? Info, FnBody Body);
 public abstract record Decl(Name Name, Param[] Params, IrType Type);
 
 /// <summary>A function with a body. Frame sizes are computed from the body (4.35 stores no <c>maxVar</c>).</summary>
-public sealed record FDecl(Name Name, Param[] Params, IrType Type, FnBody Body, int MaxVar, int MaxJp) : Decl(Name, Params, Type);
+public sealed record FDecl(Name Name, Param[] Params, IrType Type, FnBody Body, int MaxVar, int MaxJp) : Decl(Name, Params, Type)
+{
+    /// <summary>For a declaration compiled during the session: the environment its IR was found in (its callees are looked up there).</summary>
+    public object? Origin { get; set; }
+}
 
 /// <summary>An <c>@[extern]</c> declaration: its C implementation is a runtime primitive.</summary>
 public sealed record ExternDecl(Name Name, Param[] Params, IrType Type, IReadOnlyList<ExternEntry> Entries) : Decl(Name, Params, Type)
