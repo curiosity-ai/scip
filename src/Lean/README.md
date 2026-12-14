@@ -52,9 +52,12 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
   - per-thread std streams (`IO.setStdout` captures in one task don't leak into others), as the C runtime keeps them;
   - reference counts that match Lean's, including freeing a dead object's fields: arrays and hash maps update in
     place, which made importing `Init` 2× and tactic-heavy files up to 9× faster;
-  - lazy `.olean` data: definition bodies, theorem proofs and the record-shaped entries of environment extensions (the
-    compiler's per-module declaration tables) stay in the mapped file until first read (`DeferredObject`), so
-    `import Lean` costs 2.9 GB of heap and 27 s instead of 8 GB and 52 s, and `Init` 0.8 GB;
+  - lazy `.olean` data: every constant's type, definition bodies, theorem proofs and environment extension entries with
+    two or more object fields (the compiler's per-module declaration tables, declaration ranges, the specialization
+    cache) stay in the mapped file until first read (`DeferredObject`); names are shared process-wide, as each file
+    repeats its own copy of every prefix. `import Lean` materializes 4.6M objects instead of 11.9M (first versions: 8 GB
+    of heap and 52 s; now about 2.9 GB and 10 s once a session is started, about 4.5 s of it reading files), and a
+    second import in the same process reuses everything (0.1 s);
   - kernel errors returned as Lean's `Kernel.Exception` constructors, so Lean prints them itself;
   - imports from a user's packages (`LeanSession.Start(sysroot, searchPath)` / `SetSearchPath`, as `LEAN_PATH`): their
     macros, elaborators and `initialize` run from the IR their `.olean` files carry;

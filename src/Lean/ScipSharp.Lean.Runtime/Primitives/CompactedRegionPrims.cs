@@ -30,6 +30,9 @@ public static class CompactedRegionPrims
         }
     }
 
+    /// <summary>Time spent mapping and materializing files read (diagnostics).</summary>
+    public static readonly System.Diagnostics.Stopwatch ReadTime = new();
+
     /// <summary><c>CompactedRegion.read fname depRegions</c>: <c>IO (α × CompactedRegion)</c>.</summary>
     [LeanExtern("lean_compacted_region_read")]
     private static Value Read(ReadOnlySpan<Value> a)
@@ -66,7 +69,16 @@ public static class CompactedRegionPrims
         {
             return IoPrims.UserError($"failed to read file '{path}', invalid header: {e.Message}");
         }
-        Value data = read.MaterializeModule(read.Root);
+        ReadTime.Start();
+        Value data;
+        try
+        {
+            data = read.MaterializeModule(read.Root);
+        }
+        finally
+        {
+            ReadTime.Stop();
+        }
         if (data.Obj is { } obj)
         {
             s_regions.AddOrUpdate(obj, read);

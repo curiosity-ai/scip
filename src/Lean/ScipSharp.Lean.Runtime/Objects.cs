@@ -198,15 +198,22 @@ public sealed class RefObject(Value value) : LeanObject
 }
 
 /// <summary>
-/// A value of an imported module not materialized yet: a definition body or theorem proof (<c>ConstantInfo</c> values make
-/// up most of an <c>.olean</c>, and the elaborator reads few of them), or an environment extension entry (the compiler's
+/// A value of an imported module not materialized yet: a definition body, theorem proof or constant's type (<c>ConstantInfo</c>
+/// values make up most of an <c>.olean</c>, and the elaborator reads few of them), or an environment extension entry (the compiler's
 /// per-module declaration tables are binary-searched, so few entries are read), read from the mapped file on first access
 /// through <see cref="CtorObject.Get"/>/<see cref="ArrayObject.Get"/>. Native Lean maps the file and touches the same pages lazily.
 /// </summary>
-public sealed class DeferredObject(Func<Value> force) : LeanObject
+public sealed class DeferredObject : LeanObject
 {
-    private Func<Value>? _force = force;
+    private IDeferredSource? _source;
+    private readonly ulong _address;
     private Value _value;
+
+    public DeferredObject(IDeferredSource source, ulong address)
+    {
+        _source = source;
+        _address = address;
+    }
 
     public override int ObjTag => Force().Obj?.ObjTag ?? throw new InvalidOperationException("a deferred scalar has no tag");
 
@@ -214,12 +221,18 @@ public sealed class DeferredObject(Func<Value> force) : LeanObject
     {
         lock (this)
         {
-            if (_force is { } f)
+            if (_source is { } s)
             {
-                _value = f();
-                _force = null;
+                _value = s.Force(_address);
+                _source = null;
             }
             return _value;
         }
     }
+}
+
+/// <summary>Where a <see cref="DeferredObject"/> is read from: a mapped file, by address.</summary>
+public interface IDeferredSource
+{
+    Value Force(ulong address);
 }

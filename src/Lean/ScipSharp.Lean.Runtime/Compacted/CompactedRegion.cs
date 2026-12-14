@@ -1,5 +1,6 @@
 using System.IO.MemoryMappedFiles;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace ScipSharp.Lean.Runtime.Compacted;
@@ -14,7 +15,7 @@ public sealed class CompactedFormatException(string path, string message) : Exce
 /// C object layout (8-byte header: rc, cs_sz, number of object fields, tag; then fields), the same layout Tenet's
 /// <c>.olean</c> reader decodes. The header follows format versions 2 to 4 (Lean 4.13 and later).
 /// </summary>
-public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
+public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferredSource
 {
     public const int TagMaxCtor = 244;
     public const int TagClosure = 245;
@@ -239,23 +240,32 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
         {
             return Value.Of(done);
         }
-        var todo = new Stack<ulong>();
-        var shells = new List<(ulong Addr, LeanObject Obj)>();
+        // reused between reads (a read can be re-entered only through another region's lock, never on this list's thread)
+        Stack<ulong> todo = t_todo ??= new Stack<ulong>();
+        List<(ulong Addr, LeanObject Obj)> shells = t_shells ??= [];
+        int todoBottom = todo.Count, shellsBottom = shells.Count;
         todo.Push(v);
-        while (todo.Count > 0)
+        while (todo.Count > todoBottom)
         {
             ulong a = todo.Pop();
-            if (IsScalar(a) || Cached(a) is not null)
+            if (IsScalar(a) || (NameShaped(a) && InternName(a) is not null))
+            {
+                continue;
+            }
+            ref LeanObject? slot = ref CollectionsMarshal.GetValueRefOrAddDefault(PartOf(a).Objects, a, out bool exists);
+            if (exists)
             {
                 continue;
             }
             LeanObject o = Shell(a, todo);
             o.Rc = 0;
-            PartOf(a).Objects[a] = o;
+            slot = o;
             shells.Add((a, o));
+            ObjectsMaterialized++;
         }
-        foreach (var (a, o) in shells)
+        for (int k = shellsBottom; k < shells.Count; k++)
         {
+            var (a, o) = shells[k];
             switch (o)
             {
                 case CtorObject c:
@@ -277,8 +287,129 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
                     break;
             }
         }
+        CollectionsMarshal.SetCount(shells, shellsBottom);
         return Value.Of(PartOf(v).Objects[v]);
     }
+
+    /// <summary>Objects created from mapped files so far (diagnostics).</summary>
+    public static long ObjectsMaterialized;
+
+    /// <summary>Deferred values created so far (diagnostics).</summary>
+    public static long PlaceholdersMade;
+
+    // ------------------------------------------------------------------ names shared across modules
+
+    /// <summary>
+    /// Every name materialized so far, process-wide. Each <c>.olean</c> keeps its own copy of the names it mentions (every
+    /// module repeats <c>Lean.Meta</c>, <c>_private.Lean.Elab…</c>), so importing <c>Lean</c> would otherwise build millions of
+    /// equal name objects. Objects read from files are persistent and never updated, so equal ones can be one object (Lean
+    /// compares names structurally after a pointer test, which sharing only makes succeed sooner).
+    /// </summary>
+    private static readonly Dictionary<NameKey, CtorObject> s_names = new(new NameKeyComparer());
+
+    /// <summary>A name by its prefix (the shared object), its component, and the hash Lean stored with it (a function of both).</summary>
+    private readonly record struct NameKey(LeanObject? Prefix, string? Str, ulong Num, ulong Hash);
+
+    private sealed class NameKeyComparer : IEqualityComparer<NameKey>
+    {
+        public bool Equals(NameKey x, NameKey y) =>
+            x.Hash == y.Hash && ReferenceEquals(x.Prefix, y.Prefix) && x.Num == y.Num && string.Equals(x.Str, y.Str, StringComparison.Ordinal);
+
+        public int GetHashCode(NameKey k) => (int)(k.Hash ^ (k.Hash >> 32));
+    }
+
+    [ThreadStatic] private static List<ulong>? t_chain;
+
+    /// <summary>
+    /// A <c>Name.str</c>/<c>Name.num</c>-shaped constructor: tag 1 (a string component) or 2 (a small number), two object
+    /// fields (the prefix, the component) and the 8-byte hash. Anything with exactly this content is equal to the name with
+    /// it whatever its type, so sharing never conflates different values.
+    /// </summary>
+    private bool NameShaped(ulong a)
+    {
+        byte* h = At(a);
+        int tag = h[7];
+        if ((tag != 1 && tag != 2) || h[6] != 2 || *(ushort*)(h + 4) != 32)
+        {
+            return false;
+        }
+        ulong p = Field(a, 0), c = Field(a, 1);
+        if (IsScalar(p) && Unbox(p) != 0)
+        {
+            return false;
+        }
+        return tag == 1 ? !IsScalar(c) && Tag(c) == TagString : IsScalar(c);
+    }
+
+    /// <summary>The shared object for the name at <paramref name="a"/> (and each prefix), registered at their addresses; null if part of the chain is not name-shaped.</summary>
+    private LeanObject? InternName(ulong a)
+    {
+        List<ulong> chain = t_chain ??= [];
+        chain.Clear();
+        LeanObject? prefix = null;
+        for (ulong x = a; ;)
+        {
+            if (Cached(x) is { } known)
+            {
+                if (x == a)
+                {
+                    return known;
+                }
+                prefix = known;
+                break;
+            }
+            if (x != a && !NameShaped(x))
+            {
+                return null;
+            }
+            chain.Add(x);
+            ulong p = Field(x, 0);
+            if (IsScalar(p))
+            {
+                break;
+            }
+            x = p;
+        }
+        for (int i = chain.Count - 1; i >= 0; i--)
+        {
+            ulong n = chain[i];
+            ulong c = Field(n, 1);
+            bool str = Tag(n) == 1;
+            string? text = null;
+            if (str)
+            {
+                long size = (long)*(ulong*)At(c + 8);
+                text = Encoding.UTF8.GetString(At(c + 32, size), (int)(size - 1));
+            }
+            var key = new NameKey(prefix, text, str ? 0 : Unbox(c), *(ulong*)At(n + 24));
+            CtorObject? obj;
+            lock (s_names)
+            {
+                if (!s_names.TryGetValue(key, out obj))
+                {
+                    Value component = str ? Value.Of(Shell(c, null!)) : Value.Box(Unbox(c));
+                    if (component.Obj is { } co)
+                    {
+                        co.Rc = 0;
+                    }
+                    obj = new CtorObject(Tag(n), [prefix is null ? Value.Box(0) : Value.Of(prefix), component],
+                        new ReadOnlySpan<byte>(At(n + 24, 8), 8).ToArray()) { Rc = 0 };
+                    s_names.Add(key, obj);
+                    ObjectsMaterialized++;
+                }
+            }
+            PartOf(n).Objects.TryAdd(n, obj);
+            if (str)
+            {
+                PartOf(c).Objects.TryAdd(c, obj.Objs[1].Obj!);
+            }
+            prefix = obj;
+        }
+        return prefix;
+    }
+
+    [ThreadStatic] private static Stack<ulong>? t_todo;
+    [ThreadStatic] private static List<(ulong Addr, LeanObject Obj)>? t_shells;
 
     private Value Resolve(ulong v)
     {
@@ -293,7 +424,7 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
     private Value ResolveField(ulong a, int i)
     {
         ulong v = Field(a, i);
-        if (i == 1 && _defer is { } defer && defer.Contains(a) && !IsScalar(v) && Cached(v) is null)
+        if (i == DeferredField(a) && !IsScalar(v) && Cached(v) is null)
         {
             return Placeholder(v);
         }
@@ -305,19 +436,23 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
         if (!_placeholders!.TryGetValue(v, out DeferredObject? d))
         {
             ulong addr = v;
-            _placeholders[v] = d = new DeferredObject(() => Force(addr)) { Rc = 0 };
+            _placeholders[v] = d = new DeferredObject(this, addr) { Rc = 0 };
+            PlaceholdersMade++;
         }
         return Value.Of(d);
     }
 
     /// <summary>An entry worth deferring: a record (constructor with three or more fields), not a name or a small pair.</summary>
-    private bool Deferrable(ulong e) => !IsScalar(e) && Tag(e) <= TagMaxCtor && NumObjs(e) >= 3;
+    private bool Deferrable(ulong e) => !IsScalar(e) && Tag(e) <= TagMaxCtor && (NumObjs(e) >= 3 || (NumObjs(e) == 2 && !IsScalar(Field(e, 1)) && !IsScalar(Field(e, 0))));
 
     private HashSet<ulong>? _deferArrays;
 
     // ------------------------------------------------------------------ deferred ConstantInfo values
 
-    private HashSet<ulong>? _defer;
+    /// <summary>Constructors with a deferred field, and which one (a value's field 1, a <c>ConstantVal</c>'s type, field 2).</summary>
+    private Dictionary<ulong, int>? _defer;
+
+    private int DeferredField(ulong a) => _defer is { } d && d.TryGetValue(a, out int i) ? i : -1;
     private Dictionary<ulong, DeferredObject>? _placeholders;
 
     /// <summary>
@@ -331,12 +466,15 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
         {
             _defer = DeferredValues(root);
             _deferArrays = _defer is null ? null : EntryArrays(root);
-            _placeholders = _defer is null ? null : [];
+            _placeholders = _defer is null ? null : new Dictionary<ulong, DeferredObject>(_defer.Count + (int)Math.Min(_parts[^1].Length / 256, 1 << 22));
+            // with constants' types and values deferred, about one object per 200 bytes of a module's file is materialized now
+            Part own = _parts[^1];
+            own.Objects.EnsureCapacity((int)Math.Min(own.Length / 192, 1 << 22));
             return Materialize(root);
         }
     }
 
-    private Value Force(ulong addr)
+    Value IDeferredSource.Force(ulong addr)
     {
         lock (this)
         {
@@ -369,7 +507,7 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
     /// (<c>value</c>) is deferred; null when <paramref name="root"/> is not shaped as one
     /// (<c>ModuleData</c>'s object fields: imports, constNames, constants, extraConstNames, entries).
     /// </summary>
-    private HashSet<ulong>? DeferredValues(ulong root)
+    private Dictionary<ulong, int>? DeferredValues(ulong root)
     {
         if (IsScalar(root) || Tag(root) != 0 || NumObjs(root) != 5)
         {
@@ -380,7 +518,7 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
         {
             return null;
         }
-        var defer = new HashSet<ulong>();
+        var defer = new Dictionary<ulong, int>(2 * (int)ArraySize(constants));
         for (long i = 0; i < ArraySize(constants); i++)
         {
             ulong info = ArrayElement(constants, i);
@@ -388,13 +526,19 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
             {
                 return null;
             }
-            if (Tag(info) is 1 or 2 or 3) // defnInfo, thmInfo, opaqueInfo
+            ulong val = Field(info, 0);
+            if (IsScalar(val) || NumObjs(val) < 1)
             {
-                ulong val = Field(info, 0);
-                if (!IsScalar(val) && NumObjs(val) >= 3)
-                {
-                    defer.Add(val);
-                }
+                continue;
+            }
+            if (Tag(info) is 1 or 2 or 3 && NumObjs(val) >= 3) // defnInfo, thmInfo, opaqueInfo: the value
+            {
+                defer[val] = 1;
+            }
+            ulong cv = Field(val, 0); // every kind's ConstantVal: name, levelParams, type
+            if (!IsScalar(cv) && Tag(cv) == 0 && NumObjs(cv) == 3)
+            {
+                defer.TryAdd(cv, 2);
             }
         }
         return defer;
@@ -426,13 +570,14 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
                     int n = h[6];
                     int size = *(ushort*)(h + 4); // m_cs_sz: the object's size in bytes
                     int scalarBytes = size - 8 - 8 * n;
+                    int deferred = DeferredField(a);
                     if (scalarBytes < 0)
                     {
                         throw new CompactedFormatException(Path, $"constructor at 0x{a:x}: size {size} is too small for {n} fields");
                     }
                     for (int i = 0; i < n; i++)
                     {
-                        if (i != 1 || _defer is null || !_defer.Contains(a))
+                        if (i != deferred)
                         {
                             todo.Push(Field(a, i));
                         }
