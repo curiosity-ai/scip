@@ -80,8 +80,12 @@ internal sealed class OccurrenceSink
             ? Add(first.File, new Range(first.Line, first.Column, last.EndLine, last.EndColumn), e, (int)roles, enclosing)
             : Add(first, e, roles, enclosing);
 
+    /// <summary>The occurrence added last (null when it was a duplicate or outside the documents).</summary>
+    public Occurrence? Last { get; set; }
+
     public Occurrence? Add(int fileId, Range range, Entity e, int roles, Range? enclosing)
     {
+        Last = null;
         if (!_docs.TryGetValue(fileId, out var doc))
         {
             return null;
@@ -105,7 +109,7 @@ internal sealed class OccurrenceSink
             }
         }
 
-        return doc.Add(range, symbol, roles, enclosing);
+        return Last = doc.Add(range, symbol, roles, enclosing);
     }
 
     public void AddRelationship(Entity from, Entity to, bool implementation, bool reference)

@@ -9,7 +9,7 @@ namespace ScipSharp.Indexer.Delphi.Semantics;
 /// constant expressions and statement blocks (designator chains <c>A.B(x)[i].C</c>, <c>with</c>, <c>inherited</c>,
 /// inline variables, anonymous methods, <c>on E: Exception do</c>).
 /// </summary>
-internal sealed class Walker
+internal sealed partial class Walker
 {
     private readonly Model _model;
     private readonly Binder _binder;
@@ -57,7 +57,7 @@ internal sealed class Walker
         VisitDecls(fs.ImplementationDecls, implScope);
         foreach (var block in fs.Blocks)
         {
-            Walk(block.Start, block.End, implScope);
+            WalkStatements(block.Start, block.End, implScope);
         }
     }
 
@@ -76,7 +76,36 @@ internal sealed class Walker
     // -------------------------------------------------------------------------------------------------------------
     // Declarations
 
+    /// <summary>Walks a statement block: bare routine names in it may be calls.</summary>
+    private void WalkStatements(int start, int end, Scope scope)
+    {
+        var saved = _inStatements;
+        _inStatements = true;
+        try
+        {
+            Walk(start, end, scope);
+        }
+        finally
+        {
+            _inStatements = saved;
+        }
+    }
+
     private void VisitDecls(List<Decl> decls, Scope scope)
+    {
+        var saved = _inStatements;
+        _inStatements = false;
+        try
+        {
+            VisitDeclList(decls, scope);
+        }
+        finally
+        {
+            _inStatements = saved;
+        }
+    }
+
+    private void VisitDeclList(List<Decl> decls, Scope scope)
     {
         foreach (var d in decls)
         {
@@ -212,7 +241,15 @@ internal sealed class Walker
                 continue;
             }
 
-            Walk(spec.Value.Start, spec.Value.End, scope);
+            _inSpecifier = true;
+            try
+            {
+                Walk(spec.Value.Start, spec.Value.End, scope);
+            }
+            finally
+            {
+                _inSpecifier = false;
+            }
         }
 
         _ = e;
@@ -342,7 +379,7 @@ internal sealed class Walker
         VisitDecls(body.Locals, rs);
         if (!body.IsAsm && !body.Block.IsEmpty)
         {
-            Walk(body.Block.Start, body.Block.End, rs);
+            WalkStatements(body.Block.Start, body.Block.End, rs);
         }
 
         _ = rd;
@@ -577,6 +614,15 @@ internal sealed class Walker
                 {
                     i = WalkOn(i, end, ref scope, stack);
                 }
+                else if (t.IsWord("on") && T(i + 1).IsIdentifier && HandlerTypeEnd(i + 1) is var typeEnd and > 0 && typeEnd < end)
+                {
+                    // on EFoo do <statement>: the class is caught
+                    i = Designator(i + 1, typeEnd, scope, out _);
+                    if (_lastChain is { Ent.IsType: true, Occ: { } caught })
+                    {
+                        caught.Add(OccurrenceRole.Catch);
+                    }
+                }
                 else
                 {
                     i = Designator(i, end, scope, out _);
@@ -673,6 +719,8 @@ internal sealed class Walker
         var typeRef = false;
         var j = i + 1;
 
+        var c = new Chain(i);
+
         // Unit-qualified names: System.SysUtils.Format, Vcl.Forms.TForm.
         var chain = new List<int> { i };
         for (var k = i; T(k + 1).IsSymbol(".") && T(k + 2).IsIdentifier && k + 2 < end; k += 2)
@@ -684,7 +732,7 @@ internal sealed class Walker
         var unit = chain.Count >= 3 ? _model.MatchUnitPrefix(_t, chain, scope, out consumed) : null;
         if (unit is not null)
         {
-            _sink.Add(tok, T(chain[consumed - 1]), unit);
+            c.Named(unit, _sink.Add(tok, T(chain[consumed - 1]), unit));
             ent = unit;
             j = chain[consumed - 1] + 1;
         }
@@ -694,17 +742,17 @@ internal sealed class Walker
             if (found.Count == 0 && (tok.IsWord("Self")))
             {
                 ty = SelfTy(scope);
-                return Postfix(j, end, scope, null, ty, false, out ty);
+                return Postfix(j, end, scope, null, ty, false, out ty, new Chain(i));
             }
 
             if (found.Count == 0 && tok.IsWord("Result") && ResultTy(scope) is { } rt)
             {
-                return Postfix(j, end, scope, null, rt, false, out ty);
+                return Postfix(j, end, scope, null, rt, false, out ty, new Chain(i));
             }
 
             if (found.Count == 0 && _model.MatchSingleUnit(name, scope) is { } single && T(j).IsSymbol("."))
             {
-                _sink.Add(tok, single);
+                c.Named(single, _sink.Add(tok, single));
                 ent = single;
             }
             else
@@ -730,11 +778,19 @@ internal sealed class Walker
 
                 if (e is null)
                 {
-                    return Postfix(j, end, scope, null, null, false, out ty);
+                    return Postfix(j, end, scope, null, null, false, out ty, c);
                 }
 
                 var occ = _sink.Add(tok, e);
-                MarkWrite(occ, j, end);
+                if (e.IsRoutine)
+                {
+                    NamedRoutine(c, e, occ, isCall, null);
+                }
+                else
+                {
+                    Named(c, e, occ);
+                }
+
                 ent = e;
                 if (e.IsType)
                 {
@@ -748,20 +804,13 @@ internal sealed class Walker
             }
         }
 
-        return Postfix(j, end, scope, ent, ty, typeRef, out ty);
-    }
-
-    private void MarkWrite(Occurrence? occ, int next, int end)
-    {
-        if (occ is not null && next < end && T(next).IsSymbol(":="))
-        {
-            occ.SymbolRoles |= (int)SymbolRole.WriteAccess;
-        }
+        return Postfix(j, end, scope, ent, ty, typeRef, out ty, c);
     }
 
     /// <summary>Resolves the postfix part of a designator (<c>.Member</c>, <c>(args)</c>, <c>[index]</c>, <c>^</c>, <c>&lt;T&gt;</c>).</summary>
-    private int Postfix(int j, int end, Scope scope, Entity? ent, Ty? ty, bool typeRef, out Ty? result)
+    private int Postfix(int j, int end, Scope scope, Entity? ent, Ty? ty, bool typeRef, out Ty? result, Chain? c = null)
     {
+        c ??= new Chain(j);
         var guard = 0;
         while (j < end && guard++ < 10_000)
         {
@@ -772,6 +821,8 @@ internal sealed class Walker
                 var name = nameTok.Text;
                 var next = j + 2;
                 var isCall = T(next).IsSymbol("(");
+                var throughClass = typeRef && ent is { Kind: EntityKind.Class } ? c.TypeOcc : null;
+                var shared = ent is { IsUnitLike: true } ? null : Through(c, ty);
                 IReadOnlyList<Entity> found;
                 IReadOnlyDictionary<Entity, Ty> env = Model.EmptyEnv;
                 if (ent is { IsUnitLike: true } u)
@@ -800,6 +851,10 @@ internal sealed class Walker
 
                 if (found.Count == 0)
                 {
+                    // an unknown member: the qualifiers' access is not known
+                    ClearAccess(shared);
+                    c.Unnamed();
+                    c.Shared = null;
                     ent = null;
                     ty = null;
                     typeRef = false;
@@ -809,7 +864,18 @@ internal sealed class Walker
 
                 var m = Model.ChooseOverload(found, isCall ? CountArgs(next) : (found.Any(f => f.IsRoutine) ? 0 : null));
                 var occ = _sink.Add(nameTok, m);
-                MarkWrite(occ, next, end);
+                if (m.IsRoutine)
+                {
+                    // a method of a record may change it: the qualifiers' access is not known
+                    ClearAccess(shared);
+                    c.Shared = null;
+                    NamedRoutine(c, m, occ, isCall, m.RoutineKind == RoutineKind.Constructor ? throughClass : null);
+                }
+                else
+                {
+                    Named(c, m, occ);
+                    c.Shared = shared;
+                }
                 if (m.IsType)
                 {
                     typeRef = true;
@@ -834,7 +900,18 @@ internal sealed class Walker
             if (t.IsSymbol("("))
             {
                 var close = _parser.SkipParens(j);
-                Walk(j + 1, Math.Min(close - 1, end), scope);
+                Called(c); // F<T>(x)
+                if (ent is { IsRoutine: true } routine)
+                {
+                    WalkArgs(j, Math.Min(close - 1, end), scope, routine);
+                }
+                else
+                {
+                    Walk(j + 1, Math.Min(close - 1, end), scope);
+                }
+
+                c.Unnamed();
+                c.Shared = null;
                 if (typeRef && ent is { IsType: true })
                 {
                     ty = NamedTy.Of(ent); // typecast TFoo(x)
@@ -853,7 +930,10 @@ internal sealed class Walker
             if (t.IsSymbol("["))
             {
                 var close = _parser.SkipParens(j);
+                var shared = typeRef ? null : Through(c, ty, index: true);
                 Walk(j + 1, Math.Min(close - 1, end), scope);
+                c.Unnamed();
+                c.Shared = shared;
                 ty = _model.IndexType(ty, out _);
                 typeRef = false;
                 ent = null;
@@ -863,6 +943,9 @@ internal sealed class Walker
 
             if (t.IsSymbol("^"))
             {
+                Through(c, ty, deref: true);
+                c.Unnamed();
+                c.Shared = null;
                 ty = _model.Normalize(ty) is PointerTy p ? p.Target : null;
                 ent = null;
                 j++;
@@ -890,6 +973,7 @@ internal sealed class Walker
             break;
         }
 
+        Finish(c, j, ty);
         result = ty;
         return j;
     }
@@ -949,7 +1033,7 @@ internal sealed class Walker
 
         if (close < end && (T(close).IsSymbol(".") || T(close).IsSymbol("[") || T(close).IsSymbol("^")))
         {
-            return Postfix(close, end, scope, null, ty, false, out ty);
+            return Postfix(close, end, scope, null, ty, false, out ty, new Chain(i));
         }
 
         return close;
@@ -977,19 +1061,29 @@ internal sealed class Walker
         {
             var isCall = T(i + 2).IsSymbol("(");
             var m = _model.InheritedMember(owner, next.Text, isCall ? CountArgs(i + 2) : 0);
+            var c = new Chain(i);
             if (m is null)
             {
-                return Postfix(i + 2, end, scope, null, null, false, out _);
+                return Postfix(i + 2, end, scope, null, null, false, out _, c);
             }
 
-            _sink.Add(next, m);
+            var occ = _sink.Add(next, m);
+            if (m.IsRoutine)
+            {
+                NamedRoutine(c, m, occ, isCall, null);
+            }
+            else
+            {
+                Named(c, m, occ);
+            }
+
             var ty = m.IsType ? NamedTy.Of(m) : _model.TypeOf(m);
             if (m.RoutineKind == RoutineKind.Constructor)
             {
                 ty = Model.SelfType(owner);
             }
 
-            return Postfix(i + 2, end, scope, m, ty, m.IsType, out _);
+            return Postfix(i + 2, end, scope, m, ty, m.IsType, out _, c);
         }
 
         if (rs.Routine is { } routine)
@@ -997,7 +1091,7 @@ internal sealed class Walker
             var m = _model.InheritedMember(owner, routine.Name, routine.Params.Count);
             if (m is not null)
             {
-                _sink.Add(T(i), m);
+                _sink.Add(T(i), m)?.Add(OccurrenceRole.Call); // inherited; calls the inherited method
             }
         }
 
@@ -1083,6 +1177,10 @@ internal sealed class Walker
             if (t.IsIdentifier || t.IsKeyword("string"))
             {
                 j = Designator(j, end, scope, out ty);
+                if (_lastChain is { } subject)
+                {
+                    Through(subject, ty); // the subject itself is not accessed, only its members are (a reference is read)
+                }
             }
             else if (t.IsSymbol("("))
             {
@@ -1327,7 +1425,13 @@ internal sealed class Walker
         _parser.Pos = i + 3;
         var type = _parser.ParseNamedType();
         var j = Math.Max(_parser.Pos, i + 3);
+        _sink.Last = null;
         VisitType(type, scope);
+        if (T(j).IsKeyword("do") && _sink.Last is { } caught)
+        {
+            caught.Add(OccurrenceRole.Catch); // the handler's class: VisitType records its name last
+        }
+
         var e = NewLocal(EntityKind.Var, nameTok, scope, type);
         _sink.Add(T(nameTok), e, SymbolRole.Definition);
         if (!T(j).IsKeyword("do"))
