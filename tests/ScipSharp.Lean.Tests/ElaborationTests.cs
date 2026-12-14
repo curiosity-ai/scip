@@ -199,6 +199,46 @@ public class ElaborationTests
     }
 
     /// <summary>
+    /// Small files whose output (from <c>lean</c> 4.36) once differed: macros and <c>#eval</c> of code the file itself
+    /// compiles (looked up in the environment it was compiled in, also under asynchronous elaboration), and the kernel's
+    /// <c>Nat</c> bitwise shortcuts under <c>decide</c>.
+    /// </summary>
+    [Test]
+    [Arguments("syntax \"twice! \" term : term\nmacro_rules | `(twice! $x) => `($x + $x)\ndef test (n : Nat) := twice! n\n#eval test 21\n"
+        + "macro \"thrice! \" x:term : term => `($x + $x + $x)\n#eval thrice! test 1\n", "42\n6\n")]
+    [Arguments("example : Nat.land 1 (Nat.shiftRight 2 0) ≠ 1 := by decide\nexample : (12 &&& 10) = 8 := by decide\n"
+        + "example : (5 ^^^ 3) ||| 1 = 7 := by decide\nexample : (1 <<< 70) >>> 69 = 2 := by decide\ntheorem bad : (12 &&& 10) = 9 := by decide\n",
+        "t.lean:5:36: error: Tactic `decide` proved that the proposition\n  12 &&& 10 = 9\nis false\n")]
+    public async Task SmallFilesElaborateAsLeanPrintsThem(string source, string expected)
+    {
+        var (s, _, _) = Session();
+        string output = OnBigStack(() => s.RunFrontend(source, "t.lean").Output);
+        await Assert.That(output).IsEqualTo(expected);
+    }
+
+    /// <summary>A file that fails inside the runtime (a primitive that is not implemented) leaves the session usable.</summary>
+    [Test]
+    public async Task AFailedRunDoesNotBreakTheNextOne()
+    {
+        var (s, _, _) = Session();
+        Exception? failure = null;
+        string next = OnBigStack(() =>
+        {
+            try
+            {
+                s.RunFrontend("#eval IO.Process.output { cmd := \"true\" }\n", "fails.lean");
+            }
+            catch (Exception e)
+            {
+                failure = e;
+            }
+            return s.RunFrontend("#eval 1 + 1\n", "next.lean").Output;
+        });
+        await Assert.That(failure).IsNotNull();
+        await Assert.That(next).IsEqualTo("2\n");
+    }
+
+    /// <summary>
     /// Opt-in differential test: every <c>.lean</c> file of <c>LEAN_DIFF_DIR</c> through <c>runFrontend</c> and through the
     /// toolchain's own <c>lean</c>, outputs compared (files whose <c>lean</c> output is not stable, such as timings, belong
     /// elsewhere).
