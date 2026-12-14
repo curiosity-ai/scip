@@ -18,7 +18,12 @@ public static class ExprPrims
     public const ulong LevelZeroData = 2221;
 
     /// <summary>The cached <c>Expr.Data</c> (or <c>Level.Data</c>) of a node; <c>Level.zero</c> is a scalar and has <see cref="LevelZeroData"/>.</summary>
-    public static ulong Data(Value e) => e.Obj is null ? LevelZeroData : BitConverter.ToUInt64(e.As<CtorObject>().Scalars);
+    public static ulong Data(Value e) => e.RawObj switch
+    {
+        null => LevelZeroData,
+        Compacted.MappedPart p => BitConverter.ToUInt64(p.Scalars(e.Bits)), // an imported node, read in place
+        _ => BitConverter.ToUInt64(e.As<CtorObject>().Scalars),
+    };
 
     public static uint Hash(ulong data) => (uint)data;
 

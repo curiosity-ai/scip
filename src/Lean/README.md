@@ -52,12 +52,11 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
   - per-thread std streams (`IO.setStdout` captures in one task don't leak into others), as the C runtime keeps them;
   - reference counts that match Lean's, including freeing a dead object's fields: arrays and hash maps update in
     place, which made importing `Init` 2× and tactic-heavy files up to 9× faster;
-  - lazy `.olean` data: every constant's type, definition bodies, theorem proofs and environment extension entries with
-    two or more object fields (the compiler's per-module declaration tables, declaration ranges, the specialization
-    cache) stay in the mapped file until first read (`DeferredObject`); names are shared process-wide, as each file
-    repeats its own copy of every prefix. `import Lean` materializes 4.6M objects instead of 11.9M (first versions: 8 GB
-    of heap and 52 s; now about 2.9 GB and 10 s once a session is started, about 4.5 s of it reading files), and a
-    second import in the same process reuses everything (0.1 s);
+  - imported data read in place: an `.olean`'s objects are not copied; a value points into the mapped file
+    (`Compacted/MappedPart.cs`), compiled code reads constructors, fields, scalars and arrays there directly, and anything
+    else that asks for the object gets one built on first use, shallow and cached per address (names shared across
+    modules). `import Lean` builds 0.9M objects and holds 0.7 GB; `import Mathlib` 3.0M objects and 2.1 GB (a full copy
+    was 14M objects and 4.8 GB), and a second import in the same process reuses the mappings;
   - kernel errors returned as Lean's `Kernel.Exception` constructors, so Lean prints them itself;
   - imports from a user's packages (`LeanSession.Start(sysroot, searchPath)` / `SetSearchPath`, as `LEAN_PATH`): their
     macros, elaborators and `initialize` run from the IR their `.olean` files carry;
@@ -121,9 +120,9 @@ them (`ProjectFilesElaborateAsLeanDoes`, opt-in with `LEAN_PROJECT_DIFF_DIR` and
 
 | File imports | Uses | `lean` 4.35 | `RunFrontend` (first version) | `RunFrontend` now | heap |
 |---|---|---|---|---|---|
-| `Mathlib.Logic.Function.Basic` | `#check`, a term proof, `simp`, `#print axioms` | 5.2 s | 8.1 s | 5.9 s | 1.3 GB |
-| `Mathlib.Data.Nat.Basic` | `simp`, `omega` | 1.0 s | 3.2 s | 2.8 s | 1.3 GB |
-| `Mathlib.Data.Real.Basic` + `Linarith`, `Ring`, `NormNum`, `Positivity` | each tactic once | 4.5 s | 16.7 s | 6.8 s | 2.5 GB |
+| `Mathlib.Logic.Function.Basic` | `#check`, a term proof, `simp`, `#print axioms` | 5.2 s | 8.1 s | 5.5 s | 0.6 GB |
+| `Mathlib.Data.Nat.Basic` | `simp`, `omega` | 1.0 s | 3.2 s | 2.7 s | 0.9 GB |
+| `Mathlib.Data.Real.Basic` + `Linarith`, `Ring`, `NormNum`, `Positivity` | each tactic once | 4.5 s | 16.7 s | 6.6 s | 1.4 GB |
 
 (Run one after another in one session, after a 3.7 s start.) The one difference between 4.35 and 4.36 the kernel bridge
 met so far is a signature (`updateBaseAfterKernelAdd` takes the declaration in 4.35).
@@ -134,21 +133,20 @@ each printing what `lean` 4.35 prints, with Tenet as the kernel for every declar
 
 | File | `lean` 4.35 (files cached) | `RunFrontend` (first version) | `RunFrontend` now | heap after |
 |---|---|---|---|---|
-| `import Mathlib` + `linarith` (first file) | 4.4–6 s (63 s cold) | 88 s | 23 s | 4.8 GB |
-| GRH `Statements.lean` (the theorems stated in Mathlib's terms) | 11 s | 42 s | 27 s | 4.8 GB |
-| GRH `Lib/General/Algebra/DisjointUnions.lean` (Ext groups, category theory), after the above | 7.2 s | 36 s | 27 s (10 s warm) | 6.2 GB |
-| GRH `Lib/General/Algebra/FaithfulChar.lean` (Witt vectors, Teichmüller lift), after the above | 12 s | 51 s | 38 s | 7.4 GB |
+| `import Mathlib` + `linarith` (first file) | 4.4–6 s (63 s cold) | 88 s | 18 s | 2.2 GB |
+| GRH `Statements.lean` (the theorems stated in Mathlib's terms) | 11 s | 42 s | 20 s | 2.1 GB |
+| GRH `Lib/General/Algebra/DisjointUnions.lean` (Ext groups, category theory), after the above | 7.2 s | 36 s | 26 s (10.6 s warm) | 3.4 GB |
+| GRH `Lib/General/Algebra/FaithfulChar.lean` (Witt vectors, Teichmüller lift), after the above | 12 s | 51 s | 34 s | 4.9 GB |
 
-`DOTNET_GCHeapHardLimit` caps the heap (12 GB here). Importing Mathlib materializes 14M objects; most of what remains of
-its cost is garbage collection of that long-lived graph (marking and promoting it), see "Performance work" below.
+`DOTNET_GCHeapHardLimit` caps the heap (12 GB here).
 
 ### Performance work
 
 What made the difference, measured with `perf` (`DOTNET_PerfMapEnabled=1`, `DOTNET_EnableWriteXorExecute=0`, and
 `libcoreclr` symbols from `dotnet-symbol`) and Memory.Introspect's allocation reports:
-- imports: names interned across modules, constant types and two-field extension entries deferred, the reader's
-  tables freed after use, imported modules read ahead on the other cores (`ImportPrefetch`), `Init` read while a session
-  starts, no exception per missing path in the module search;
+- imports: imported data read in place from the mapped files instead of copied into objects (most of the import's
+  cost had been the GC marking and promoting 14M long-lived objects), names shared across modules, no exception per
+  missing path in the module search;
 - one .NET object per constructor (`CtorObject` keeps up to 3 fields and 16 scalar bytes inline; `Objs`/`Scalars` are
   spans), built by fixed-arity helpers from compiled code; small field copies done one by one (the runtime's GC-safe
   memmove helper was 8% of a proof's elaboration);

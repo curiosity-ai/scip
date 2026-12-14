@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using ScipSharp.Lean.Interpreter.IR;
 using ScipSharp.Lean.Runtime;
+using ScipSharp.Lean.Runtime.Compacted;
 
 namespace ScipSharp.Lean.Interpreter.Compiler;
 
@@ -42,10 +43,15 @@ public static class CompiledOps
         return Value.Of(c);
     }
 
-    public static Value Proj(Value x, int i) => x.As<CtorObject>().Get(i);
+    // values into mapped modules are read in place (MappedPart): no object is built for them
+    public static Value Proj(Value x, int i) => x.RawObj is MappedPart p ? p.Field(x.Bits, i) : x.As<CtorObject>().Get(i);
 
     public static Value UProj(Value x, int i)
     {
+        if (x.RawObj is MappedPart p)
+        {
+            return Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(p.Scalars(x.Bits)[(8 * (i - p.NumObjs(x.Bits)))..]));
+        }
         var o = x.As<CtorObject>();
         return Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(o.Scalars.Slice(8 * (i - o.Objs.Length))));
     }
@@ -106,19 +112,29 @@ public static class CompiledOps
     }
 
     // scalar fields by width, chosen when compiling (no switch on the type at run time)
+    private static ReadOnlySpan<byte> ScalarRead(Value x, int n, int offset)
+    {
+        if (x.RawObj is MappedPart p)
+        {
+            return p.Scalars(x.Bits)[(8 * (n - p.NumObjs(x.Bits)) + offset)..];
+        }
+        var o = x.As<CtorObject>();
+        return o.Scalars.Slice(8 * (n - o.NumObjs) + offset);
+    }
+
     private static Span<byte> ScalarAt(Value x, int n, int offset)
     {
         var o = x.As<CtorObject>();
         return o.Scalars.Slice(8 * (n - o.NumObjs) + offset);
     }
 
-    public static Value SProj8(Value x, int n, int offset) => Value.Box(ScalarAt(x, n, offset)[0]);
+    public static Value SProj8(Value x, int n, int offset) => Value.Box(ScalarRead(x, n, offset)[0]);
 
-    public static Value SProj16(Value x, int n, int offset) => Value.Box(BinaryPrimitives.ReadUInt16LittleEndian(ScalarAt(x, n, offset)));
+    public static Value SProj16(Value x, int n, int offset) => Value.Box(BinaryPrimitives.ReadUInt16LittleEndian(ScalarRead(x, n, offset)));
 
-    public static Value SProj32(Value x, int n, int offset) => Value.Box(BinaryPrimitives.ReadUInt32LittleEndian(ScalarAt(x, n, offset)));
+    public static Value SProj32(Value x, int n, int offset) => Value.Box(BinaryPrimitives.ReadUInt32LittleEndian(ScalarRead(x, n, offset)));
 
-    public static Value SProj64(Value x, int n, int offset) => Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(ScalarAt(x, n, offset)));
+    public static Value SProj64(Value x, int n, int offset) => Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(ScalarRead(x, n, offset)));
 
     public static void SSet8(Value x, int i, int offset, Value y) => ScalarAt(x, i, offset)[0] = (byte)y.Bits;
 
@@ -151,7 +167,10 @@ public static class CompiledOps
 
     /// <summary>The tag a <c>case</c> dispatches on: a scalar's value, else the object's constructor tag.</summary>
     public static int Tag(Value s, bool scalarType) =>
-        scalarType || s.Obj is null ? (int)s.Bits : s.Obj is CtorObject c ? c.Tag : s.Obj.ObjTag; // a type test, not a virtual call, for the common case
+        scalarType || s.RawObj is null ? (int)s.Bits
+        : s.RawObj is CtorObject c ? c.Tag // a type test, not a virtual call, for the common case
+        : s.RawObj is MappedPart p ? p.Tag(s.Bits)
+        : s.Obj!.ObjTag;
 
     public static Exception NoAlternative(string fn, int tag, string type) =>
         new InvalidOperationException($"{fn}: no case alternative for tag {tag} of {type}");

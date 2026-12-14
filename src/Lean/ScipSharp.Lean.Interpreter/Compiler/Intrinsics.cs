@@ -1,5 +1,6 @@
 using System.Reflection;
 using ScipSharp.Lean.Runtime;
+using ScipSharp.Lean.Runtime.Compacted;
 using ScipSharp.Lean.Runtime.Primitives;
 
 namespace ScipSharp.Lean.Interpreter.Compiler;
@@ -141,17 +142,17 @@ public static class Intrinsics
 
     [Intrinsic("lean_array_get_size")]
     [Intrinsic("lean_array_size")]
-    public static Value ArraySize(Value a) => Value.Box((ulong)a.As<ArrayObject>().Size);
+    public static Value ArraySize(Value a) => Value.Box(a.RawObj is MappedPart p ? (ulong)p.ArraySize(a.Bits) : (ulong)a.As<ArrayObject>().Size);
 
     [Intrinsic("lean_array_uget_borrowed")]
     [Intrinsic("lean_array_fget_borrowed")]
-    public static Value ArrayGetBorrowed(Value a, Value i) => a.As<ArrayObject>().Get((int)i.Bits);
+    public static Value ArrayGetBorrowed(Value a, Value i) => a.RawObj is MappedPart p ? p.ArrayElement(a.Bits, (long)i.Bits) : a.As<ArrayObject>().Get((int)i.Bits);
 
     [Intrinsic("lean_array_uget")]
     [Intrinsic("lean_array_fget")]
     public static Value ArrayGet(Value a, Value i)
     {
-        Value v = a.As<ArrayObject>().Get((int)i.Bits);
+        Value v = ArrayGetBorrowed(a, i);
         Rc.Inc(v);
         return v;
     }
@@ -160,6 +161,10 @@ public static class Intrinsics
     [Intrinsic("lean_array_get_borrowed")]
     public static Value ArrayGetOrDefaultBorrowed(Value dflt, Value a, Value i)
     {
+        if (a.RawObj is MappedPart p)
+        {
+            return i.RawObj is null && i.Bits < (ulong)p.ArraySize(a.Bits) ? p.ArrayElement(a.Bits, (long)i.Bits) : dflt;
+        }
         ArrayObject arr = a.As<ArrayObject>();
         return i.Obj is null && i.Bits < (ulong)arr.Size ? arr.Get((int)i.Bits) : dflt;
     }

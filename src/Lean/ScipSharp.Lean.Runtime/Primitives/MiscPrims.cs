@@ -73,7 +73,12 @@ public static class Panics
 /// <summary>Runtime <c>Lean.Name</c> objects: <c>anonymous</c> is the scalar 0; <c>str p s</c> (tag 1) and <c>num p n</c> (tag 2) carry their hash as a 64-bit scalar field (<c>Name.hash</c> is a computed field).</summary>
 public static class Names
 {
-    public static ulong Hash(Value n) => n.Obj is CtorObject c ? BitConverter.ToUInt64(c.Scalars) : 1723UL;
+    public static ulong Hash(Value n) => n.RawObj switch
+    {
+        Compacted.MappedPart p => BitConverter.ToUInt64(p.Scalars(n.Bits)),
+        CtorObject c => BitConverter.ToUInt64(c.Scalars),
+        _ => n.Obj is CtorObject d ? BitConverter.ToUInt64(d.Scalars) : 1723UL,
+    };
 
     public static Value Str(Value pre, string s)
     {
@@ -99,9 +104,13 @@ public static class Names
     {
         while (true)
         {
-            if (ReferenceEquals(a.Obj, b.Obj) && a.Bits == b.Bits)
+            if (a.Equals(b))
             {
                 return true;
+            }
+            if (a.IsScalar || b.IsScalar || Hash(a) != Hash(b))
+            {
+                return false;
             }
             if (a.Obj is not CtorObject x || b.Obj is not CtorObject y || x.Tag != y.Tag || Hash(a) != Hash(b))
             {

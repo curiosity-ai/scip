@@ -5,7 +5,7 @@ public static class Rc
 {
     public static void Inc(Value v, int n = 1)
     {
-        if (v.Obj is { } o && o.Rc > 0)
+        if (v.RawObj is { } o && o.Rc > 0)
         {
             o.Rc += n;
         }
@@ -20,7 +20,7 @@ public static class Rc
     /// </summary>
     public static void Dec(Value v)
     {
-        if (v.Obj is { } o && o.Rc > 0 && --o.Rc == 0)
+        if (v.RawObj is { } o && o.Rc > 0 && --o.Rc == 0)
         {
             Free(o);
         }
@@ -80,28 +80,28 @@ public static class Rc
 
     private static void DecOne(Value v, Stack<Dead> dead)
     {
-        if (v.Obj is { } o && o.Rc > 0 && --o.Rc == 0)
+        if (v.RawObj is { } o && o.Rc > 0 && --o.Rc == 0)
         {
             dead.Push(new Dead(o));
         }
     }
 
     /// <summary><c>lean_is_exclusive</c>: one owner, so it may be updated in place.</summary>
-    public static bool IsExclusive(Value v) => v.Obj is { Rc: 1 };
+    public static bool IsExclusive(Value v) => v.RawObj is { Rc: 1 };
 
     /// <summary><c>lean_is_shared</c> as the IR's <c>isShared</c> uses it; scalars and persistent objects count as shared.</summary>
-    public static bool IsShared(Value v) => v.Obj is not { Rc: 1 };
+    public static bool IsShared(Value v) => v.RawObj is not { Rc: 1 };
 
     /// <summary><c>lean_mark_persistent</c>: the object and everything reachable from it become persistent (never exclusive).</summary>
     public static void MarkPersistent(Value v)
     {
-        if (v.Obj is not { Rc: not 0 })
+        if (v.RawObj is not { Rc: not 0 })
         {
             return; // a scalar, or already persistent (so is everything it reaches)
         }
         Stack<LeanObject> stack = t_mark ??= new Stack<LeanObject>();
         stack.Clear();
-        if (v.Obj is { } root)
+        if (v.RawObj is { } root)
         {
             stack.Push(root);
         }
@@ -118,7 +118,7 @@ public static class Rc
                 case CtorObject c:
                     foreach (Value f in c.Objs)
                     {
-                        if (f.Obj is { } x)
+                        if (f.RawObj is { } x)
                         {
                             stack.Push(x);
                         }
@@ -127,7 +127,7 @@ public static class Rc
                 case ClosureObject cl:
                     foreach (Value f in cl.Fixed)
                     {
-                        if (f.Obj is { } x)
+                        if (f.RawObj is { } x)
                         {
                             stack.Push(x);
                         }
@@ -136,23 +136,23 @@ public static class Rc
                 case ArrayObject a:
                     foreach (Value f in a.Items)
                     {
-                        if (f.Obj is { } x)
+                        if (f.RawObj is { } x)
                         {
                             stack.Push(x);
                         }
                     }
                     break;
                 case ThunkObject t:
-                    if (t.Closure.Obj is { } tc)
+                    if (t.Closure.RawObj is { } tc)
                     {
                         stack.Push(tc);
                     }
-                    if (t.Result is { Obj: { } tr })
+                    if (t.Result is { RawObj: { } tr })
                     {
                         stack.Push(tr);
                     }
                     break;
-                case RefObject r when r.Value.Obj is { } rv:
+                case RefObject r when r.Value.RawObj is { } rv:
                     stack.Push(rv);
                     break;
             }

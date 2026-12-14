@@ -4,8 +4,9 @@ using ScipSharp.Lean.Runtime.Compacted;
 namespace ScipSharp.Lean.Runtime.Primitives;
 
 /// <summary>
-/// <c>Lean.CompactedRegion.read</c>/<c>free</c>: how <c>importModules</c> loads <c>.olean</c> files. A read maps the file,
-/// materializes its root as persistent runtime objects, and returns it with a <c>CompactedRegion</c> structure:
+/// <c>Lean.CompactedRegion.read</c>/<c>free</c>: how <c>importModules</c> loads <c>.olean</c> files. A read maps the file
+/// and returns its root as a value into the mapping (<see cref="Compacted.MappedPart"/>: nothing is copied; objects are
+/// built only where something asks for them), with a <c>CompactedRegion</c> structure:
 /// objects <c>[filePath, root]</c>, then the <c>USize</c> fields <c>size</c>, <c>baseAddr</c>, <c>bufferOffset</c>, then
 /// the <c>Bool</c> <c>isMemoryMapped</c> (Lean/CompactedRegion.lean, laid out as Lean's compiler does).
 /// </summary>
@@ -15,9 +16,9 @@ public static class CompactedRegionPrims
     private static readonly ConditionalWeakTable<LeanObject, CompactedRegion> s_regions = new();
 
     /// <summary>
-    /// Regions already read, by path (and the file's size and time, so a rebuilt file is read again). Materialized objects
-    /// are persistent and never updated in place, so every import of a module can share them, as processes share a
-    /// mapped <c>.olean</c>: importing <c>Std</c> after <c>Init</c> reuses <c>Init</c>'s objects instead of a second copy.
+    /// Regions already read, by path (and the file's size and time, so a rebuilt file is read again). Imported data is
+    /// persistent and never updated in place, so every import of a module shares one mapping, as processes share a mapped
+    /// <c>.olean</c>: importing <c>Std</c> after <c>Init</c> reuses <c>Init</c>'s mapping and objects.
     /// </summary>
     private static readonly Dictionary<string, (long Length, DateTime Time, CompactedRegion Region, Value Data)> s_byPath = new(StringComparer.Ordinal);
 
@@ -28,7 +29,6 @@ public static class CompactedRegionPrims
         {
             s_byPath.Clear();
         }
-        ImportPrefetch.Clear();
     }
 
     /// <summary>Time spent mapping and materializing files read (diagnostics).</summary>
@@ -44,15 +44,6 @@ public static class CompactedRegionPrims
         if (s_traceReads)
         {
             Console.Error.WriteLine($"[read] {path} deps={a[^2].As<ArrayObject>().Size}");
-        }
-        ReadTime.Start();
-        try
-        {
-            ImportPrefetch.BeforeRead(path);
-        }
-        finally
-        {
-            ReadTime.Stop();
         }
         var info = new FileInfo(path);
         (long Length, DateTime Time) stamp = info.Exists ? (info.Length, info.LastWriteTimeUtc) : (-1, default);
@@ -99,7 +90,7 @@ public static class CompactedRegionPrims
         return Result(a[^3], read, data);
     }
 
-    /// <summary>Remember a region read from <paramref name="path"/> (by Lean's thread or by <see cref="ImportPrefetch"/>).</summary>
+    /// <summary>Remember a region read from <paramref name="path"/> .</summary>
     internal static void Store(string path, CompactedRegion read, Value data, (long Length, DateTime Time)? stamp = null)
     {
         if (stamp is null)

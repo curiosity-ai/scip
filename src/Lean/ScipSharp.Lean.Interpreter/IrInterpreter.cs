@@ -807,7 +807,7 @@ public sealed class IrInterpreter
                 case CaseBody c:
                     {
                         Value s = x[c.X];
-                        int tag = c.XType.IsScalar() || s.Obj is null ? (int)s.Bits : s.Obj.ObjTag;
+                        int tag = Compiler.CompiledOps.Tag(s, c.XType.IsScalar());
                         FnBody? chosen = null;
                         foreach (Alt alt in c.Alts)
                         {
@@ -1077,7 +1077,7 @@ public sealed class IrInterpreter
                     return Value.Of(new CtorObject(c.Info.Cidx, ArgValues(c.Args, x), scalarBytes));
                 }
             case ProjExpr p:
-                return x[p.X].As<CtorObject>().Get(p.I);
+                return Compiler.CompiledOps.Proj(x[p.X], p.I);
             case PapExpr p:
                 {
                     var target = (Callable)(p.Target ??= Resolve(p.Fn));
@@ -1101,13 +1101,17 @@ public sealed class IrInterpreter
                 return Value.Bool(Rc.IsShared(x[s.X]));
             case SProjExpr sp:
                 {
-                    var o = x[sp.X].As<CtorObject>();
+                    Value sx = x[sp.X];
+                    if (sx.RawObj is Runtime.Compacted.MappedPart mp)
+                    {
+                        return Value.Box(ReadScalar(mp.Scalars(sx.Bits)[(8 * (sp.N - mp.NumObjs(sx.Bits)) + sp.Offset)..], v.Ty));
+                    }
+                    var o = sx.As<CtorObject>();
                     return Value.Box(ReadScalar(o.Scalars.Slice(8 * (sp.N - o.Objs.Length) + sp.Offset), v.Ty));
                 }
             case UProjExpr up:
                 {
-                    var o = x[up.X].As<CtorObject>();
-                    return Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(o.Scalars.Slice(8 * (up.I - o.Objs.Length))));
+                    return Compiler.CompiledOps.UProj(x[up.X], up.I);
                 }
             case ResetExpr r:
                 {

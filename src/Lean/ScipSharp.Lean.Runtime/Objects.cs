@@ -161,21 +161,8 @@ public sealed class CtorObject : LeanObject
 
     public int NumScalarBytes => _numScalars;
 
-    /// <summary>
-    /// Field <paramref name="i"/>, materializing it first if it was deferred (a definition's or theorem's value read from
-    /// an <c>.olean</c>: see <see cref="DeferredObject"/>). Code that may meet a <c>ConstantInfo</c> value reads through this.
-    /// </summary>
-    public Value Get(int i)
-    {
-        ref Value slot = ref Objs[i];
-        Value v = slot;
-        if (v.Obj is DeferredObject d)
-        {
-            v = d.Force();
-            slot = v; // the same persistent object for every reader
-        }
-        return v;
-    }
+    /// <summary>Field <paramref name="i"/>.</summary>
+    public Value Get(int i) => Objs[i];
 
     public override int ObjTag => Tag;
 
@@ -218,17 +205,8 @@ public sealed class ArrayObject : LeanObject
 
     public override string ToString() => $"#[{string.Join(", ", Items.ToArray())}]";
 
-    /// <summary>Element <paramref name="i"/>, materializing it first if it was deferred (see <see cref="DeferredObject"/>).</summary>
-    public Value Get(int i)
-    {
-        Value v = Data[i];
-        if (v.Obj is DeferredObject d)
-        {
-            v = d.Force();
-            Data[i] = v;
-        }
-        return v;
-    }
+    /// <summary>Element <paramref name="i"/>.</summary>
+    public Value Get(int i) => Data[i];
 }
 
 /// <summary><c>ByteArray</c>.</summary>
@@ -306,42 +284,3 @@ public sealed class RefObject(Value value) : LeanObject
     public override int ObjTag => 253; // LeanRef
 }
 
-/// <summary>
-/// A value of an imported module not materialized yet: a definition body, theorem proof or constant's type (<c>ConstantInfo</c>
-/// values make up most of an <c>.olean</c>, and the elaborator reads few of them), or an environment extension entry (the compiler's
-/// per-module declaration tables are binary-searched, so few entries are read), read from the mapped file on first access
-/// through <see cref="CtorObject.Get"/>/<see cref="ArrayObject.Get"/>. Native Lean maps the file and touches the same pages lazily.
-/// </summary>
-public sealed class DeferredObject : LeanObject
-{
-    private IDeferredSource? _source;
-    private readonly ulong _address;
-    private Value _value;
-
-    public DeferredObject(IDeferredSource source, ulong address)
-    {
-        _source = source;
-        _address = address;
-    }
-
-    public override int ObjTag => Force().Obj?.ObjTag ?? throw new InvalidOperationException("a deferred scalar has no tag");
-
-    public Value Force()
-    {
-        lock (this)
-        {
-            if (_source is { } s)
-            {
-                _value = s.Force(_address);
-                _source = null;
-            }
-            return _value;
-        }
-    }
-}
-
-/// <summary>Where a <see cref="DeferredObject"/> is read from: a mapped file, by address.</summary>
-public interface IDeferredSource
-{
-    Value Force(ulong address);
-}
