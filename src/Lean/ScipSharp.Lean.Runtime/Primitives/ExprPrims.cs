@@ -184,9 +184,17 @@ public static class ExprPrims
     {
         private HashSet<(LeanObject, LeanObject)>? _equal;
 
+        [ThreadStatic] private static Stack<(Value, Value)>? t_stack;
+
         public bool Equal(Value a, Value b)
         {
-            var stack = new Stack<(Value, Value)>();
+            if (ReferenceEquals(a.Obj, b.Obj) && (a.Obj is not null || a.Bits == b.Bits))
+            {
+                return true;
+            }
+            // one work stack per thread, reused: a fresh one per comparison spent most of its time growing
+            Stack<(Value, Value)> stack = t_stack ??= new Stack<(Value, Value)>(64);
+            stack.Clear();
             stack.Push((a, b));
             while (stack.Count > 0)
             {

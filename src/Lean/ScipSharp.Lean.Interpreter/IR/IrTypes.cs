@@ -47,7 +47,7 @@ public sealed class UProjExpr(int i, int x) : IrExpr { public readonly int I = i
 public sealed class SProjExpr(int n, int offset, int x) : IrExpr { public readonly int N = n; public readonly int Offset = offset; public readonly int X = x; }
 
 /// <summary>Full application of a function; <see cref="Target"/> caches what it resolved to.</summary>
-public sealed class FapExpr(Name fn, int[] args) : IrExpr { public readonly Name Fn = fn; public readonly int[] Args = args; public object? Target; }
+public sealed class FapExpr(Name fn, int[] args) : IrExpr { public readonly Name Fn = fn; public readonly int[] Args = args; public object? Target; public object? Owner; public int Epoch; public object? Resolved; }
 
 /// <summary>Partial application: a closure of <see cref="Fn"/> with these arguments.</summary>
 public sealed class PapExpr(Name fn, int[] args) : IrExpr { public readonly Name Fn = fn; public readonly int[] Args = args; public object? Target; }

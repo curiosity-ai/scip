@@ -421,6 +421,25 @@ public class ElaborationTests
     }
 
     /// <summary>
+    /// The IR compiler (tier 1) with every function compiled on its first call: the corpus file elaborates exactly as
+    /// <c>lean</c> printed it, as it does interpreted.
+    /// </summary>
+    [Test]
+    public async Task CompiledCodeElaboratesAsLeanPrintsIt()
+    {
+        string lib = RequireLib("4.36.0");
+        var (output, compiled) = OnBigStack(() =>
+        {
+            using var s = LeanSession.Start(Path.GetFullPath(Path.Combine(lib, "..", "..")));
+            s.Interpreter.CompileThreshold = 1;
+            string o = s.RunFrontend(Corpus.Basic, "basic.lean").Output;
+            return (o, s.Interpreter.CompiledCount);
+        });
+        await Assert.That(compiled).IsGreaterThan(1_000);
+        await Assert.That(output).IsEqualTo(Corpus.BasicExpected);
+    }
+
+    /// <summary>
     /// Opt-in differential test: every <c>.lean</c> file of <c>LEAN_DIFF_DIR</c> through <c>runFrontend</c> and through the
     /// toolchain's own <c>lean</c>, outputs compared (files whose <c>lean</c> output is not stable, such as timings, belong
     /// elsewhere).

@@ -76,6 +76,16 @@ public sealed class IrInterpreter
 
         /// <summary>The value of a closed term compiled during the session (library closed terms are cached by name).</summary>
         public Value? Closed;
+
+        /// <summary>The compiled body (tier 1), valid for <see cref="CompiledFor"/> only (it calls back into that interpreter).</summary>
+        public Func<Value[], Value>? Compiled;
+        public IrInterpreter? CompiledFor;
+
+        /// <summary>The compiled body's typed entry (<c>LeanFn<i>n</i></c>), when it has one.</summary>
+        public Delegate? Typed;
+
+        /// <summary>Calls made while interpreted (counted towards compiling it); negative once compiling failed.</summary>
+        public int Hits;
     }
 
     internal sealed class Primitive(ExternDecl decl, Extern impl) : Callable(decl.Name, decl.Params.Length)
@@ -250,6 +260,15 @@ public sealed class IrInterpreter
         var h = new HostFunction(name, orig.Arity, wrap(callOriginal));
         _overrides[name] = h;
         _callables[name] = h;
+        _epoch++;
+        foreach (var (fn, stub) in _stubs)
+        {
+            if (fn.Name.Equals(name))
+            {
+                stub.Target = h; // compiled callers must reach the override too
+                stub.Direct = Compiler.Arity.Thunk(stub, stub.Arity);
+            }
+        }
     }
 
     /// <summary>A declaration whose value an initializer set (<c>builtin_initialize x : T ← act</c>, <c>lean_run_init</c>).</summary>
@@ -267,6 +286,7 @@ public sealed class IrInterpreter
         Rc.MarkPersistent(value);
         _closedTerms[name] = value;
         _callables[name] = new Constant(name, value);
+        _epoch++;
     }
 
     /// <summary>The value an initializer gave <paramref name="name"/>, if any.</summary>
@@ -419,7 +439,19 @@ public sealed class IrInterpreter
         switch (c)
         {
             case Function f:
-                return f.Decl.Params.Length == 0 ? ClosedTerm(f) : Run(f.Decl, args);
+                if (f.Decl.Params.Length == 0)
+                {
+                    return ClosedTerm(f);
+                }
+                if (ReferenceEquals(f.CompiledFor, this))
+                {
+                    return f.Compiled!(args);
+                }
+                if (f.Hits >= 0 && ++f.Hits >= CompileThreshold && TryCompile(f))
+                {
+                    return f.Compiled!(args);
+                }
+                return Run(f.Decl, args);
             case Primitive p:
                 Calls++;
                 return p.Call(args);
@@ -512,18 +544,50 @@ public sealed class IrInterpreter
                 }
                 return Value.Of(new ClosureObject(c.Function, c.Arity, fixedArgs));
             }
-            var callArgs = new Value[c.Arity];
-            c.Fixed.CopyTo(callArgs, 0);
-            args[..need].CopyTo(callArgs.AsSpan(have));
-            if (!exclusive)
+            Value r;
+            if (DirectTarget(c.Function) is var (direct, boxed) && direct is not null)
             {
-                foreach (Value v in c.Fixed)
+                // a compiled target: its typed entry, the arguments gathered on the stack instead of in an array
+                Compiler.Buffer16 buf = default;
+                Span<Value> all = buf[..c.Arity];
+                c.Fixed.CopyTo(all);
+                args[..need].CopyTo(all[have..]);
+                if (!exclusive)
                 {
-                    Rc.Inc(v);
+                    foreach (Value v in c.Fixed)
+                    {
+                        Rc.Inc(v);
+                    }
+                    Rc.Dec(fn);
                 }
-                Rc.Dec(fn);
+                r = Compiler.Arity.InvokeTyped(direct.Typed!, c.Arity, all);
+                if (boxed is not null)
+                {
+                    // `f._boxed` releases what `f` only borrows
+                    for (int i = 0; i < boxed.Params.Length && i < all.Length; i++)
+                    {
+                        if (boxed.Params[i].Borrow)
+                        {
+                            Rc.Dec(all[i]);
+                        }
+                    }
+                }
             }
-            Value r = Invoke((Callable)c.Function, callArgs);
+            else
+            {
+                var callArgs = new Value[c.Arity];
+                c.Fixed.CopyTo(callArgs, 0);
+                args[..need].CopyTo(callArgs.AsSpan(have));
+                if (!exclusive)
+                {
+                    foreach (Value v in c.Fixed)
+                    {
+                        Rc.Inc(v);
+                    }
+                    Rc.Dec(fn);
+                }
+                r = Invoke((Callable)c.Function, callArgs);
+            }
             if (args.Length == need)
             {
                 return r;
@@ -531,6 +595,18 @@ public sealed class IrInterpreter
             fn = r;
             args = args[need..];
         }
+    }
+
+    /// <summary>A closure's target when it is (the boxed wrapper of) a function compiled with a typed entry for this interpreter.</summary>
+    private (Function? Fn, Boxed? Wrapper) DirectTarget(object target)
+    {
+        Function? f = target as Function;
+        Boxed? b = null;
+        if (f is null && target is Boxed bx && bx.Inner is Function inner)
+        {
+            (f, b) = (inner, bx);
+        }
+        return f is { Typed: not null } && ReferenceEquals(f.CompiledFor, this) && f.Decl.Params.Length <= Compiler.Arity.MaxDirect ? (f, b) : (null, null);
     }
 
     // ------------------------------------------------------------------ execution
@@ -673,9 +749,16 @@ public sealed class IrInterpreter
             {
                 case VDecl v:
                     // a call in tail position replaces this frame
-                    if (v.E is FapExpr tail && v.B is RetBody ret && ret.X == v.X && ResolveFap(tail) is Function { Decl.Params.Length: > 0 } next)
+                    if (v.E is FapExpr tail && v.B is RetBody ret && ret.X == v.X && ResolveFap(tail) is Function { Decl.Params.Length: > 0 } next
+                        && next.Decl.Origin == decl.Origin)
                     {
                         args = ArgValues(tail.Args, x);
+                        // a loop (tail recursion) counts towards compiling its function too, and continues compiled
+                        if (ReferenceEquals(next.CompiledFor, this)
+                            || (next.Hits >= 0 && ++next.Hits >= CompileThreshold && TryCompile(next)))
+                        {
+                            return next.Compiled!(args);
+                        }
                         decl = next.Decl;
                         goto restart;
                     }
@@ -773,6 +856,19 @@ public sealed class IrInterpreter
     /// </summary>
     private Callable ResolveFap(FapExpr f)
     {
+        if (ReferenceEquals(f.Owner, this) && f.Epoch == _epoch)
+        {
+            return (Callable)f.Resolved!;
+        }
+        Callable r = ResolveFapSlow(f);
+        f.Owner = this;
+        f.Epoch = _epoch;
+        f.Resolved = r;
+        return r;
+    }
+
+    private Callable ResolveFapSlow(FapExpr f)
+    {
         if (f.Target is Callable c)
         {
             if (_overrides.Count > 0 && _overrides.TryGetValue(c.Name, out HostFunction? h))
@@ -788,6 +884,115 @@ public sealed class IrInterpreter
         }
         return c;
     }
+
+    /// <summary>Bumped when what a name resolves to changes (an override, an initializer's constant): call-site caches are then stale.</summary>
+    private int _epoch;
+
+    // ------------------------------------------------------------------ tier 1 (compiled IR)
+
+    /// <summary>Calls after which a function is compiled to IL (<c>SCIP_LEAN_JIT_THRESHOLD</c>); <c>SCIP_LEAN_JIT=0</c> keeps everything interpreted.</summary>
+    public int CompileThreshold { get; set; } = s_jitDisabled ? int.MaxValue
+        : int.TryParse(System.Environment.GetEnvironmentVariable("SCIP_LEAN_JIT_THRESHOLD"), out int t) ? t : 500;
+
+    private static readonly bool s_jitDisabled = System.Environment.GetEnvironmentVariable("SCIP_LEAN_JIT") == "0" || s_profile || s_traceFrames;
+
+    /// <summary>Statistics: functions compiled, and those that could not be.</summary>
+    public int CompiledCount { get; private set; }
+
+    public int CompileFailures { get; private set; }
+
+    /// <summary>Statistics: time spent compiling (IL generation; the JIT itself runs on the first call).</summary>
+    public System.Diagnostics.Stopwatch CompileTime { get; } = new();
+
+    private bool TryCompile(Function f)
+    {
+        // session-compiled code needs its environment set around each call, and overridden functions must go through
+        // the override even when they call themselves: both stay interpreted
+        if (f.Decl.Origin is not null || _overrides.ContainsKey(f.Name))
+        {
+            f.Hits = -1;
+            return false;
+        }
+        CompileTime.Start();
+        var code = Compiler.IrCompiler.Compile(this, f.Decl, allowSelfLoop: true);
+        CompileTime.Stop();
+        if (code is not { } c)
+        {
+            f.Hits = -1;
+            CompileFailures++;
+            return false;
+        }
+        f.Compiled = c.Array;
+        f.CompiledFor = this;
+        if (c.Typed is { } typed)
+        {
+            f.Typed = typed;
+            StubFor(f).Direct = typed; // callers compiled earlier now call the compiled body directly
+        }
+        CompiledCount++;
+        return true;
+    }
+
+    private readonly Dictionary<Function, Compiler.FuncStub> _stubs = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The entry compiled code calls <paramref name="f"/> through: its compiled body once there is one, else the interpreter.</summary>
+    private Compiler.FuncStub StubFor(Function f)
+    {
+        if (!_stubs.TryGetValue(f, out Compiler.FuncStub? stub))
+        {
+            _stubs[f] = stub = new Compiler.FuncStub(this, f, f.Decl.Params.Length);
+        }
+        return stub;
+    }
+
+    /// <summary>
+    /// For the compiler: what a call site will call, decided at compile time. A <see cref="Compiler.FuncStub"/> for a function
+    /// with 1 to <see cref="Compiler.Arity.MaxDirect"/> parameters (library code, not overridden); <c>(Extern, int[] kept)</c>
+    /// for a primitive (the argument positions its C implementation takes); <c>"closed"</c> for a closed term; null for
+    /// anything else (resolved per call).
+    /// </summary>
+    internal object? ResolveForCompiler(FapExpr f)
+    {
+        Callable c;
+        try
+        {
+            c = ResolveFap(f);
+        }
+        catch (MissingFunctionException)
+        {
+            return null; // fails when called, as interpreted code would
+        }
+        switch (c)
+        {
+            case Function fn when fn.Decl.Params.Length == 0:
+                return "closed";
+            case Function fn when fn.Decl.Params.Length <= Compiler.Arity.MaxDirect && fn.Decl.Origin is null && !_overrides.ContainsKey(fn.Name):
+                return StubFor(fn);
+            case Primitive p:
+                return (p.Impl, p.Kept ?? Enumerable.Range(0, p.Decl.Params.Length).ToArray());
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>A closed term from compiled code (its value is cached per interpreter, or set by an initializer).</summary>
+    public Value InvokeNullary(FapExpr f) => Invoke(ResolveFap(f), []);
+
+    /// <summary>A call through a stub's thunk.</summary>
+    internal Value InvokeObject(object callable, Value[] args) => Invoke((Callable)callable, args);
+
+    /// <summary>A full application from compiled code (<c>let x := f ys</c>): resolve the call site, then call.</summary>
+    public Value InvokeFap(FapExpr f, Value[] args) => Invoke(ResolveFap(f), args);
+
+    /// <summary>A partial application from compiled code: a closure over the call site's target.</summary>
+    public Value MakePap(PapExpr p, Value[] args)
+    {
+        var target = (Callable)(p.Target ??= Resolve(p.Fn));
+        return Value.Of(new ClosureObject(target, target.Arity, args));
+    }
+
+    /// <summary><see cref="Apply"/> for compiled code.</summary>
+    public Value ApplyArray(Value fn, Value[] args) => Apply(fn, args);
 
     private Value Eval(VDecl v, Value[] x)
     {
