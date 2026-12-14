@@ -1,3 +1,4 @@
+using System.Text;
 namespace ScipSharp.Lean.Runtime.Primitives;
 
 /// <summary><c>ByteArray</c> primitives (in-place when exclusive, like <see cref="ArrayPrims"/>).</summary>
@@ -99,6 +100,19 @@ internal static class ByteArrayPrims
 
     [LeanExtern("lean_string_validate_utf8")]
     private static Value ValidateUtf8(ReadOnlySpan<Value> a) => Value.Bool(System.Text.Unicode.Utf8.IsValid(B(a[0]).Data.AsSpan(0, B(a[0]).Size)));
+
+    /// <summary>
+    /// <c>Lean.decodeLossyUTF8</c> (4.35's shell): invalid sequences become U+FFFD, as .NET's decoder replaces them.
+    /// The byte array is borrowed.
+    /// </summary>
+    [LeanExtern("lean_decode_lossy_utf8")]
+    private static Value DecodeLossyUtf8(ReadOnlySpan<Value> a)
+    {
+        ByteArrayObject b = B(a[0]);
+        string s = Encoding.UTF8.GetString(b.Data, 0, b.Size);
+        byte[] bytes = Encoding.UTF8.GetBytes(s);
+        return Value.Of(new StringObject(bytes, bytes.Length, s.EnumerateRunes().Count()));
+    }
 
     [LeanExtern("lean_string_from_utf8_unchecked")]
     private static Value FromUtf8(ReadOnlySpan<Value> a)

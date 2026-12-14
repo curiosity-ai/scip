@@ -40,9 +40,11 @@ internal static class SystemPrims
     private static Value ClosureMaxArgs(ReadOnlySpan<Value> a) => Value.Box(16);
 
     [LeanExtern("lean_get_max_ctor_tag")]
-    private static Value MaxCtorTag(ReadOnlySpan<Value> a) => Value.Box(244);
+    private static Value MaxCtorTag(ReadOnlySpan<Value> a) => Value.Box(243);
 
+    /// <summary>4.36 calls it <c>lean_get_max_ctor_num_objs</c>; 4.35 <c>lean_get_max_ctor_fields</c>.</summary>
     [LeanExtern("lean_get_max_ctor_num_objs")]
+    [LeanExtern("lean_get_max_ctor_fields")]
     private static Value MaxCtorObjs(ReadOnlySpan<Value> a) => Value.Box(256);
 
     [LeanExtern("lean_get_max_ctor_scalars_size")]

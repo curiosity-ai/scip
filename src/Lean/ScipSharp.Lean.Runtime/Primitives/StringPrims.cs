@@ -57,6 +57,25 @@ internal static class StringPrims
     }
 
     /// <summary><c>String.mk</c> / <c>List.asString</c>: from a <c>List Char</c> (consumed).</summary>
+    /// <summary><c>String.toList</c> (Lean 4.35's <c>lean_string_data</c>; 4.36 has a Lean body): the string is consumed.</summary>
+    [LeanExtern("lean_string_data")]
+    private static Value Data(ReadOnlySpan<Value> a)
+    {
+        StringObject str = S(a[0]);
+        var runes = new List<int>(str.Length);
+        foreach (Rune r in Encoding.UTF8.GetString(str.Utf8, 0, str.ByteSize).EnumerateRunes())
+        {
+            runes.Add(r.Value);
+        }
+        Value list = Value.Box(0); // List.nil
+        for (int i = runes.Count - 1; i >= 0; i--)
+        {
+            list = Value.Of(new CtorObject(1, [Value.Box((uint)runes[i]), list]));
+        }
+        Rc.Dec(a[0]);
+        return list;
+    }
+
     [LeanExtern("lean_string_mk")]
     private static Value Mk(ReadOnlySpan<Value> a)
     {
