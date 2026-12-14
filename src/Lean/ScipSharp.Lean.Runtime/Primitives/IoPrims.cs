@@ -9,7 +9,7 @@ namespace ScipSharp.Lean.Runtime.Primitives;
 internal static class IoPrims
 {
     /// <summary>A handle: a std stream (following <see cref="Host"/>'s writers) or a file.</summary>
-    internal sealed class HandleData(string? std, FileStream? file) : IDisposable
+    internal sealed class HandleData(string? std, Stream? file) : IDisposable
     {
         public void Dispose()
         {
@@ -19,7 +19,7 @@ internal static class IoPrims
 
         public string? Std { get; } = std;
 
-        public FileStream? File { get; set; } = file;
+        public Stream? File { get; set; } = file; // a file, or a pipe to a child process
 
         /// <summary>The lock this handle holds: null none, true exclusive, false shared.</summary>
         public bool? Lock { get; set; }
@@ -218,7 +218,7 @@ internal static class IoPrims
         if (h.File is { } f)
         {
             var buf = new byte[n];
-            int got = f.Read(buf, 0, n);
+            int got = f.ReadAtLeast(buf, n, throwOnEndOfStream: false); // fread: n bytes unless the stream ends first
             return Ok(Value.Of(new ByteArrayObject(buf, got)));
         }
         if (h.Std == "stdin")
@@ -260,7 +260,7 @@ internal static class IoPrims
     [LeanExtern("lean_io_prim_handle_rewind")]
     private static Value Rewind(ReadOnlySpan<Value> a)
     {
-        if (H(a[0]).File is { } f)
+        if (H(a[0]).File is { CanSeek: true } f)
         {
             f.Seek(0, SeekOrigin.Begin);
         }
@@ -270,7 +270,7 @@ internal static class IoPrims
     [LeanExtern("lean_io_prim_handle_truncate")]
     private static Value Truncate(ReadOnlySpan<Value> a)
     {
-        if (H(a[0]).File is { } f)
+        if (H(a[0]).File is { CanSeek: true } f)
         {
             f.SetLength(f.Position);
         }
@@ -282,7 +282,7 @@ internal static class IoPrims
 
     private static readonly Dictionary<string, List<HandleData>> s_locks = new(StringComparer.Ordinal);
 
-    private static string? LockKey(HandleData h) => h.File is { } f ? Path.GetFullPath(f.Name) : null;
+    private static string? LockKey(HandleData h) => h.File is FileStream f ? Path.GetFullPath(f.Name) : null;
 
     /// <summary>Take (or convert) <paramref name="h"/>'s lock if no other handle's lock conflicts; whether it was taken.</summary>
     private static bool TryTake(HandleData h, bool exclusive)

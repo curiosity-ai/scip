@@ -290,6 +290,52 @@ public class ElaborationTests
         await Assert.That(output).IsEqualTo(expected + "\n");
     }
 
+    /// <summary>
+    /// Child processes (<c>IO.Process.output</c>, a piped <c>cat</c> whose stdin closes when its handle is dropped, exit codes,
+    /// environment) and the wall clock (<c>Std.Time</c>); expected output from <c>lean</c> 4.36. Needs a Unix shell.
+    /// </summary>
+    [Test]
+    public async Task ProcessesAndClocksWork()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Skip.Test("uses sh, cat and echo");
+            return;
+        }
+        const string processes = """
+            #eval do
+              let out ← IO.Process.output { cmd := "echo", args := #["hello", "world"] }
+              IO.println s!"{out.exitCode} {out.stdout.trimAscii.copy}"
+            #eval do
+              let child ← IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .piped }
+              let (stdin, child) ← child.takeStdin
+              stdin.putStr "piped text\n"
+              stdin.flush
+              let _ ← (pure () : IO Unit)
+              let child := child
+              -- dropping stdin closes it
+              let out ← child.stdout.readToEnd
+              let code ← child.wait
+              IO.println s!"{code} {out.trimAscii.copy}"
+            #eval do
+              let out ← IO.Process.output { cmd := "sh", args := #["-c", "exit 3"] }
+              IO.println out.exitCode
+            #eval do
+              let out ← IO.Process.output { cmd := "sh", args := #["-c", "echo $FOO"], env := #[("FOO", some "bar")] }
+              IO.println out.stdout.trimAscii.copy
+            """;
+        const string clock = """
+            import Std.Time
+            #eval do
+              let t ← Std.Time.Timestamp.now
+              IO.println (decide (t.toSecondsSinceUnixEpoch.val > 1700000000))
+            """;
+        var (s, _, _) = Session();
+        var (p, c) = OnBigStack(() => (s.RunFrontend(processes + "\n", "e.lean").Output, s.RunFrontend(clock + "\n", "f.lean").Output));
+        await Assert.That(p).IsEqualTo("0 hello world\n0 piped text\n3\nbar\n");
+        await Assert.That(c).IsEqualTo("true\n");
+    }
+
     /// <summary>A file that fails inside the runtime (a primitive that is not implemented) leaves the session usable.</summary>
     [Test]
     public async Task AFailedRunDoesNotBreakTheNextOne()
@@ -300,7 +346,7 @@ public class ElaborationTests
         {
             try
             {
-                s.RunFrontend("#eval IO.Process.output { cmd := \"true\" }\n", "fails.lean");
+                s.RunFrontend("import Std.Internal.UV.TCP\n#eval (Std.Internal.UV.TCP.Socket.new : IO _) *> pure ()\n", "fails.lean");
             }
             catch (Exception e)
             {
