@@ -42,6 +42,31 @@ CLI flags accepted (`scip index typescript -- ...`): `--cwd`, `--output`, `--inf
   and npm packages from the expectation); regenerate with `SCIP_TS_BASELINE_OUT=file dotnet run`. `SCIP_TS_DIFF_DIR=dir`
   dumps expected/obtained for non-matching documents.
 
+## Occurrence roles
+
+Besides `Definition`, references carry the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the
+[root README](../../../README.md#occurrence-roles-beyond-upstream-scip)), which upstream consumers ignore, and upstream's
+`ReadAccess` / `WriteAccess` in `symbol_roles`, which upstream scip-typescript never sets. They are added to the references the
+visitor records; no occurrence is added for them (`Semantics/FileIndexer.Roles.cs`).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the callee name of `f()`, `x.m()`, `x?.m()`, `f<T>()` and a tagged template `` tag`…` ``, when it resolves to a function, a method (also a lib method such as `console.log`) or a variable/property holding a function or arrow expression | the call's syntax and the resolved declaration |
+| `Instantiation` | the class of `new X()` / `new ns.X()`: a class, a variable holding a class expression, or the interface of a declared class (`interface Error` + `declare var Error`, as in the lib files; the `var` is not marked). When the class declares a constructor the only occurrence there names the constructor (`X#<constructor>().`), and that one carries the role | the `new` expression |
+| `Raise` | the class of `throw new X()` (also `Instantiation`) | the `throw` statement |
+| `WriteAccess` | a variable, parameter, property or enum member that is the target of `=`; with `+=`, `??=`, … and `++` / `--` also `ReadAccess` | the assignment |
+| `ReadAccess` | such a data symbol used as a value: operands, arguments, initializers, conditions, returns, template spans, the object of `x.y` / `x[i]`, the value of `{ a }` | the parent expression |
+
+Not marked: declarations; imports and exports; type positions (annotations, `extends`, `implements`, `typeof x` in a type);
+a function or method used as a value (`const cb = helper`); the callee of a call through a parameter or a property of
+function type (it is data, and a call of it says nothing about which function runs); `super(...)` (no occurrence);
+`throw Error('x')` without `new` (`Error` is called, not resolved to a class) and `throw e` (a value raised again); the
+targets of a destructuring assignment (`[a, b] = …`, `({ a } = …)`) and of `for (x of …)` without a declaration; `delete x.p`;
+a property named in an object literal (`{ level: 1 }`, a reference to the contextual type's property); string-literal
+element access (`o['p']`); JSX tag names. `Catch` is not set: TypeScript has no typed catch. `Submit` and `Include` do not
+apply.
+
 ## Coverage and honest gaps
 
 Covered: definitions/references for everything lexically or declaratively resolvable in TS/JS; imports, re-exports,

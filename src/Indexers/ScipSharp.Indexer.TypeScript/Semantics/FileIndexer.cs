@@ -10,7 +10,7 @@ namespace ScipSharp.Indexer.TypeScript.Semantics;
 /// <see cref="Checker"/> provides the declarations instead. Symbol naming, definition/reference roles, enclosing ranges,
 /// relationships and symbol kinds follow upstream exactly; type text in signature documentation is approximated.
 /// </summary>
-public sealed class FileIndexer(
+public sealed partial class FileIndexer(
     Checker checker,
     string cwd,
     long maxFileByteSize,
@@ -171,7 +171,8 @@ public sealed class FileIndexer(
             }
 
             if (scipSymbol.IsEmpty) { continue; }
-            PushOccurrence(range, scipSymbol.Value, role, enclosing, DiagnosticsFor(symbolDecls, isDefinitionNode));
+            var (accessRoles, occurrenceRoles) = isDefinitionNode ? (0, OccurrenceRole.UnspecifiedOccurrenceRole) : ReferenceRoles(node, declaration, declarations);
+            PushOccurrence(range, scipSymbol.Value, role | accessRoles, enclosing, DiagnosticsFor(symbolDecls, isDefinitionNode), occurrenceRoles);
             if (isDefinitionNode)
             {
                 AddSymbolInformation(node, symbolDecls, declaration, scipSymbol);
@@ -227,7 +228,7 @@ public sealed class FileIndexer(
         {
             var scipSymbol = ScipSymbolOf(symbol);
             if (scipSymbol.IsEmpty) { continue; }
-            PushOccurrence(range, scipSymbol.Value, 0, null, null);
+            PushOccurrence(range, scipSymbol.Value, ShorthandValueAccess(declaration, symbol), null, null);
         }
     }
 
@@ -288,11 +289,17 @@ public sealed class FileIndexer(
         }
     }
 
-    private void PushOccurrence((int, int, int, int) range, string symbol, int roles, (int, int, int, int)? enclosing, List<Diagnostic>? diagnostics)
+    private void PushOccurrence(
+        (int, int, int, int)  range,
+        string                symbol,
+        int                   roles,
+        (int, int, int, int)? enclosing,
+        List<Diagnostic>?     diagnostics,
+        OccurrenceRole        occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
-        var key = $"{range.Item1}:{range.Item2}:{range.Item3}:{range.Item4} {roles} {symbol}";
+        var key = $"{range.Item1}:{range.Item2}:{range.Item3}:{range.Item4} {roles} {occurrenceRoles} {symbol}";
         if (!_occurrenceKeys.Add(key)) { return; }
-        var o = new Occurrence { Symbol = symbol, SymbolRoles = roles };
+        var o = new Occurrence { Symbol = symbol, SymbolRoles = roles, OccurrenceRoles = (int)occurrenceRoles };
         if (range.Item1 == range.Item3) { o.SingleLineRange = new SingleLineRange { Line = range.Item1, StartCharacter = range.Item2, EndCharacter = range.Item4 }; }
         else { o.MultiLineRange = new MultiLineRange { StartLine = range.Item1, StartCharacter = range.Item2, EndLine = range.Item3, EndCharacter = range.Item4 }; }
         if (enclosing is { } e)
