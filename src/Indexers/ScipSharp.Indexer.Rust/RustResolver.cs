@@ -104,7 +104,7 @@ internal sealed class UseParser(SourceFileResult file)
 /// items, std) and emits reference occurrences. Method calls and field accesses are resolved on a best-effort
 /// type model of locals, <c>self</c> and fields (see <see cref="RustWorld"/>).
 /// </summary>
-internal sealed class RustResolver(RustWorld world, FileInfo fi, Dictionary<string, Item> externals)
+internal sealed partial class RustResolver(RustWorld world, FileInfo fi, Dictionary<string, Item> externals)
 {
     private readonly SourceFileResult _file = fi.File;
     private readonly List<RustToken> _t = fi.File.Tokens;
@@ -192,11 +192,17 @@ internal sealed class RustResolver(RustWorld world, FileInfo fi, Dictionary<stri
 
     // ---- emission ------------------------------------------------------------------------------------
 
-    private void Emit(int tok, Item item)
+    private void Emit(int tok, Item item, bool fieldInBraces = false)
     {
         if (!_emitted.Add(tok))
         {
             return;
+        }
+
+        _emittedItems[tok] = item;
+        if (fieldInBraces)
+        {
+            _fieldsInBraces.Add(tok);
         }
 
         var t = _t[tok];
@@ -322,6 +328,8 @@ internal sealed class RustResolver(RustWorld world, FileInfo fi, Dictionary<stri
 
             EvalExpr(i, emit: true, out _);
         }
+
+        ApplyRoles();
     }
 
     /// <summary>
@@ -714,7 +722,7 @@ internal sealed class RustResolver(RustWorld world, FileInfo fi, Dictionary<stri
 
             if (structItem.Members.TryGetValue(Text(k), out var l) && l.FirstOrDefault(x => x.Kind == Kind.Field) is { } field)
             {
-                Emit(k, field);
+                Emit(k, field, fieldInBraces: true);
             }
         }
     }
