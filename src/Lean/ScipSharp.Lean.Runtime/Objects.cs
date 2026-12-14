@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace ScipSharp.Lean.Runtime;
@@ -47,10 +49,97 @@ public abstract class LeanObject
 /// A constructor object: <see cref="Objs"/> are its boxed fields; <see cref="Scalars"/> holds the <c>USize</c> fields
 /// (8 bytes each) followed by the other scalar fields, laid out as Lean's compiler does (by decreasing size).
 /// </summary>
-public sealed class CtorObject(int tag, Value[] objs, byte[]? scalars = null) : LeanObject
+/// <remarks>
+/// One .NET object, as Lean's is one allocation: up to <see cref="InlineFields"/> fields and
+/// <see cref="InlineScalarBytes"/> scalar bytes live in the object itself (names, expression nodes, list cells, pairs and
+/// most structures), larger ones in arrays. <see cref="Objs"/> and <see cref="Scalars"/> are spans over that storage.
+/// </remarks>
+public sealed class CtorObject : LeanObject
 {
-    public int Tag = tag;
-    public readonly Value[] Objs = objs;
+    public const int InlineFields = 3;
+    public const int InlineScalarBytes = 16;
+
+    public int Tag;
+    private readonly ushort _numObjs;
+    private readonly ushort _numScalars;
+    private readonly Value[]? _objsBig;
+    private readonly byte[]? _scalarsBig;
+    private InlineValues _objs;
+    private InlineScalars _scalars;
+
+    [InlineArray(InlineFields)]
+    private struct InlineValues
+    {
+        private Value _first;
+    }
+
+    [InlineArray(InlineScalarBytes / 8)]
+    private struct InlineScalars
+    {
+        private ulong _first;
+    }
+
+    /// <summary>A constructor with <paramref name="numObjs"/> fields (unset: scalar 0) and <paramref name="numScalarBytes"/> zeroed scalar bytes.</summary>
+    public CtorObject(int tag, int numObjs, int numScalarBytes = 0)
+    {
+        Tag = tag;
+        _numObjs = checked((ushort)numObjs);
+        _numScalars = checked((ushort)numScalarBytes);
+        if (numObjs > InlineFields)
+        {
+            _objsBig = new Value[numObjs];
+        }
+        if (numScalarBytes > InlineScalarBytes)
+        {
+            _scalarsBig = new byte[numScalarBytes];
+        }
+    }
+
+    public CtorObject(int tag, ReadOnlySpan<Value> objs, ReadOnlySpan<byte> scalars = default) : this(tag, objs.Length, scalars.Length)
+    {
+        objs.CopyTo(Objs);
+        scalars.CopyTo(Scalars);
+    }
+
+    /// <summary>A constructor with these fields and <paramref name="numScalarBytes"/> zeroed scalar bytes.</summary>
+    public CtorObject(int tag, ReadOnlySpan<Value> objs, int numScalarBytes) : this(tag, objs.Length, numScalarBytes)
+    {
+        objs.CopyTo(Objs);
+    }
+
+    private CtorObject(int tag, Value[] adopted, int numScalarBytes)
+    {
+        Tag = tag;
+        _numObjs = checked((ushort)adopted.Length);
+        _numScalars = checked((ushort)numScalarBytes);
+        _objsBig = adopted;
+        if (numScalarBytes > InlineScalarBytes)
+        {
+            _scalarsBig = new byte[numScalarBytes];
+        }
+    }
+
+    /// <summary>A constructor over <paramref name="objs"/>: an array too big to inline becomes its storage (the caller hands it over).</summary>
+    public static CtorObject Adopt(int tag, Value[] objs, int numScalarBytes) =>
+        objs.Length > InlineFields ? new CtorObject(tag, objs, numScalarBytes) : new CtorObject(tag, (ReadOnlySpan<Value>)objs, numScalarBytes);
+
+    /// <summary>The boxed fields.</summary>
+    public Span<Value> Objs
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _objsBig ?? MemoryMarshal.CreateSpan(ref Unsafe.As<InlineValues, Value>(ref _objs), _numObjs);
+    }
+
+    /// <summary>The scalar fields' bytes (empty when there are none).</summary>
+    public Span<byte> Scalars
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _scalarsBig ?? MemoryMarshal.CreateSpan(ref Unsafe.As<InlineScalars, byte>(ref _scalars), _numScalars);
+    }
+
+    public int NumObjs => _numObjs;
+
+    public int NumScalarBytes => _numScalars;
 
     /// <summary>
     /// Field <paramref name="i"/>, materializing it first if it was deferred (a definition's or theorem's value read from
@@ -58,19 +147,19 @@ public sealed class CtorObject(int tag, Value[] objs, byte[]? scalars = null) : 
     /// </summary>
     public Value Get(int i)
     {
-        Value v = Objs[i];
+        ref Value slot = ref Objs[i];
+        Value v = slot;
         if (v.Obj is DeferredObject d)
         {
             v = d.Force();
-            Objs[i] = v; // the same persistent object for every reader
+            slot = v; // the same persistent object for every reader
         }
         return v;
     }
-    public readonly byte[]? Scalars = scalars;
 
     public override int ObjTag => Tag;
 
-    public override string ToString() => $"ctor{Tag}({string.Join(", ", Objs)})";
+    public override string ToString() => $"ctor{Tag}({string.Join(", ", Objs.ToArray())})";
 }
 
 /// <summary>A closure (<c>pap</c>): a function, its arity, and the arguments fixed so far.</summary>

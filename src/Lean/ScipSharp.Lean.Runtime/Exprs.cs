@@ -39,19 +39,20 @@ public static class Exprs
     /// child is then counted once too many, which only keeps it from being updated in place; too few would let a shared
     /// object look exclusive to Lean code that reuses exclusive objects in place.
     /// </remarks>
-    private static Value Node(int tag, Value[] objs, ulong data, int extraScalarBytes = 0, byte extra = 0)
+    private static Value Node(int tag, ReadOnlySpan<Value> objs, ulong data, int extraScalarBytes = 0, byte extra = 0)
     {
         foreach (Value child in objs)
         {
             Rc.Inc(child);
         }
-        var scalars = new byte[8 + extraScalarBytes];
+        var node = new CtorObject(tag, objs, 8 + extraScalarBytes);
+        Span<byte> scalars = node.Scalars;
         BitConverter.TryWriteBytes(scalars, data);
         if (extraScalarBytes > 0)
         {
             scalars[8] = extra;
         }
-        return Value.Of(new CtorObject(tag, objs, scalars));
+        return Value.Of(node);
     }
 
     /// <summary><c>Level.zero</c>: a nullary constructor, so the scalar <c>box(0)</c> (its data is computed on access).</summary>
@@ -240,7 +241,7 @@ public static class Exprs
     /// </summary>
     public static Value Rebuild(Value x, CtorObject c, int offset, Func<Value, int, Value> visit)
     {
-        Value[] o = c.Objs;
+        Span<Value> o = c.Objs;
         switch (c.Tag)
         {
             case ExprPrims.App:

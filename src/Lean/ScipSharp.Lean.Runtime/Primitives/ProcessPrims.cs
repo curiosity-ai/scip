@@ -24,7 +24,7 @@ internal static class ProcessPrims
     private static Value Spawn(ReadOnlySpan<Value> a)
     {
         var args = a[0].As<CtorObject>();
-        byte[] stdio = args.Objs[0].Obj is CtorObject cfg ? cfg.Scalars! : [(byte)args.Objs[0].Bits, 0, 0];
+        byte[] stdio = args.Objs[0].Obj is CtorObject cfg ? cfg.Scalars.ToArray() : [(byte)args.Objs[0].Bits, 0, 0];
         int stdin = stdio[0], stdout = stdio[1], stderr = stdio[2];
         string cmd = args.Objs[1].As<StringObject>().ToString();
         var start = new ProcessStartInfo(cmd)
@@ -138,7 +138,7 @@ internal static class ProcessPrims
         return IoPrims.Ok(Value.Of(new CtorObject(0, [childStdin, childStdout, childStderr], scalars)));
     }
 
-    private static int Pid(Value child) => (int)BitConverter.ToUInt32(child.As<CtorObject>().Scalars!, 0);
+    private static int Pid(Value child) => (int)BitConverter.ToUInt32(child.As<CtorObject>().Scalars);
 
     /// <summary>The exit status, or 128 + the signal for a killed child (bash's convention, which .NET follows on Unix too).</summary>
     private static uint ExitCode(Process p) => (uint)p.ExitCode;
@@ -202,7 +202,7 @@ internal static class ProcessPrims
         Rc.Inc(stdin);
         Rc.Inc(child.Objs[1]);
         Rc.Inc(child.Objs[2]);
-        var rest = new CtorObject(0, [Value.Box(0), child.Objs[1], child.Objs[2]], (byte[])child.Scalars!.Clone());
+        var rest = new CtorObject(0, [Value.Box(0), child.Objs[1], child.Objs[2]], child.Scalars);
         Rc.Dec(a[1]);
         return IoPrims.Ok(Value.Of(new CtorObject(0, [stdin, Value.Of(rest)])));
     }

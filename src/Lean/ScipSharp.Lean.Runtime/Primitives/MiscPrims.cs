@@ -73,7 +73,7 @@ public static class Panics
 /// <summary>Runtime <c>Lean.Name</c> objects: <c>anonymous</c> is the scalar 0; <c>str p s</c> (tag 1) and <c>num p n</c> (tag 2) carry their hash as a 64-bit scalar field (<c>Name.hash</c> is a computed field).</summary>
 public static class Names
 {
-    public static ulong Hash(Value n) => n.Obj is CtorObject c ? BitConverter.ToUInt64(c.Scalars!, 0) : 1723UL;
+    public static ulong Hash(Value n) => n.Obj is CtorObject c ? BitConverter.ToUInt64(c.Scalars) : 1723UL;
 
     public static Value Str(Value pre, string s)
     {

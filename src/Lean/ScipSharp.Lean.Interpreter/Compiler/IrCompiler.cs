@@ -394,6 +394,17 @@ public static class IrCompiler
                     break;
                 case CtorExpr c:
                     _il.Emit(OpCodes.Ldc_I4, c.Info.Cidx);
+                    if (c.Args.Length <= CtorObject.InlineFields)
+                    {
+                        // the fields go straight into the object's inline storage, no array
+                        foreach (int y in c.Args)
+                        {
+                            LoadVar(y);
+                        }
+                        _il.Emit(OpCodes.Ldc_I4, 8 * c.Info.USize + c.Info.SSize);
+                        _il.Emit(OpCodes.Call, Op("Ctor" + c.Args.Length));
+                        break;
+                    }
                     LoadArray(c.Args);
                     _il.Emit(OpCodes.Ldc_I4, 8 * c.Info.USize + c.Info.SSize);
                     _il.Emit(OpCodes.Call, Op(nameof(CompiledOps.Ctor)));

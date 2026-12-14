@@ -12,21 +12,48 @@ public static class CompiledOps
 {
     public static Value Box0() => Value.Box(0);
 
-    public static Value Ctor(int tag, Value[] objs, int scalarBytes) =>
-        Value.Of(new CtorObject(tag, objs, scalarBytes == 0 ? null : new byte[scalarBytes]));
+    public static Value Ctor(int tag, Value[] objs, int scalarBytes) => Value.Of(CtorObject.Adopt(tag, objs, scalarBytes));
+
+    public static Value Ctor0(int tag, int scalarBytes) => Value.Of(new CtorObject(tag, 0, scalarBytes));
+
+    public static Value Ctor1(int tag, Value a0, int scalarBytes)
+    {
+        var c = new CtorObject(tag, 1, scalarBytes);
+        c.Objs[0] = a0;
+        return Value.Of(c);
+    }
+
+    public static Value Ctor2(int tag, Value a0, Value a1, int scalarBytes)
+    {
+        var c = new CtorObject(tag, 2, scalarBytes);
+        Span<Value> o = c.Objs;
+        o[0] = a0;
+        o[1] = a1;
+        return Value.Of(c);
+    }
+
+    public static Value Ctor3(int tag, Value a0, Value a1, Value a2, int scalarBytes)
+    {
+        var c = new CtorObject(tag, 3, scalarBytes);
+        Span<Value> o = c.Objs;
+        o[0] = a0;
+        o[1] = a1;
+        o[2] = a2;
+        return Value.Of(c);
+    }
 
     public static Value Proj(Value x, int i) => x.As<CtorObject>().Get(i);
 
     public static Value UProj(Value x, int i)
     {
         var o = x.As<CtorObject>();
-        return Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(o.Scalars.AsSpan(8 * (i - o.Objs.Length))));
+        return Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(o.Scalars.Slice(8 * (i - o.Objs.Length))));
     }
 
     public static Value SProj(Value x, int n, int offset, int ty)
     {
         var o = x.As<CtorObject>();
-        ReadOnlySpan<byte> s = o.Scalars.AsSpan(8 * (n - o.Objs.Length) + offset);
+        ReadOnlySpan<byte> s = o.Scalars.Slice(8 * (n - o.Objs.Length) + offset);
         return Value.Box((IrType)ty switch
         {
             IrType.UInt8 => s[0],
@@ -58,14 +85,14 @@ public static class CompiledOps
     {
         if (o.Obj is CtorObject reused && reused.Objs.Length == fields.Length)
         {
-            fields.CopyTo(reused.Objs, 0);
+            fields.CopyTo(reused.Objs);
             if (updtHeader)
             {
                 reused.Tag = cidx;
             }
             return o;
         }
-        return Value.Of(new CtorObject(cidx, fields, scalarBytes == 0 ? null : new byte[scalarBytes]));
+        return Value.Of(new CtorObject(cidx, fields, scalarBytes));
     }
 
     public static void Set(Value x, int i, Value y) => x.As<CtorObject>().Objs[i] = y;
@@ -75,13 +102,13 @@ public static class CompiledOps
     public static void USet(Value x, int i, Value y)
     {
         var o = x.As<CtorObject>();
-        BinaryPrimitives.WriteUInt64LittleEndian(o.Scalars.AsSpan(8 * (i - o.Objs.Length)), y.Bits);
+        BinaryPrimitives.WriteUInt64LittleEndian(o.Scalars.Slice(8 * (i - o.Objs.Length)), y.Bits);
     }
 
     public static void SSet(Value x, int i, int offset, int ty, Value y)
     {
         var o = x.As<CtorObject>();
-        Span<byte> s = o.Scalars.AsSpan(8 * (i - o.Objs.Length) + offset);
+        Span<byte> s = o.Scalars.Slice(8 * (i - o.Objs.Length) + offset);
         switch ((IrType)ty)
         {
             case IrType.UInt8:

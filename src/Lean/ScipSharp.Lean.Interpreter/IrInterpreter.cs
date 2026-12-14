@@ -842,14 +842,14 @@ public sealed class IrInterpreter
                 case USetBody us:
                     {
                         var o = x[us.X].As<CtorObject>();
-                        BinaryPrimitives.WriteUInt64LittleEndian(o.Scalars.AsSpan(8 * (us.I - o.Objs.Length)), x[us.Y].Bits);
+                        BinaryPrimitives.WriteUInt64LittleEndian(o.Scalars.Slice(8 * (us.I - o.Objs.Length)), x[us.Y].Bits);
                         b = us.B;
                         break;
                     }
                 case SSetBody ss:
                     {
                         var o = x[ss.X].As<CtorObject>();
-                        WriteScalar(o.Scalars.AsSpan(8 * (ss.I - o.Objs.Length) + ss.Offset), ss.Ty, x[ss.Y].Bits);
+                        WriteScalar(o.Scalars.Slice(8 * (ss.I - o.Objs.Length) + ss.Offset), ss.Ty, x[ss.Y].Bits);
                         b = ss.B;
                         break;
                     }
@@ -997,7 +997,15 @@ public sealed class IrInterpreter
     }
 
     /// <summary>A closed term from compiled code (its value is cached per interpreter, or set by an initializer).</summary>
-    public Value InvokeNullary(FapExpr f) => Invoke(ResolveFap(f), []);
+    public Value InvokeNullary(FapExpr f)
+    {
+        // a constant already evaluated by this interpreter: its value, without resolving the call site again
+        if (ReferenceEquals(f.Owner, this) && f.Epoch == _epoch && f.Resolved is Function fn && ReferenceEquals(fn.ClosedFor, this) && fn.ClosedEpoch == _epoch)
+        {
+            return fn.ClosedValue;
+        }
+        return Invoke(ResolveFap(f), []);
+    }
 
     /// <summary>A call through a stub's thunk.</summary>
     internal Value InvokeObject(object callable, Value[] args) => Invoke((Callable)callable, args);
@@ -1066,7 +1074,7 @@ public sealed class IrInterpreter
                         return Value.Box((ulong)c.Info.Cidx);
                     }
                     int scalarBytes = 8 * c.Info.USize + c.Info.SSize;
-                    return Value.Of(new CtorObject(c.Info.Cidx, ArgValues(c.Args, x), scalarBytes == 0 ? null : new byte[scalarBytes]));
+                    return Value.Of(new CtorObject(c.Info.Cidx, ArgValues(c.Args, x), scalarBytes));
                 }
             case ProjExpr p:
                 return x[p.X].As<CtorObject>().Get(p.I);
@@ -1094,12 +1102,12 @@ public sealed class IrInterpreter
             case SProjExpr sp:
                 {
                     var o = x[sp.X].As<CtorObject>();
-                    return Value.Box(ReadScalar(o.Scalars.AsSpan(8 * (sp.N - o.Objs.Length) + sp.Offset), v.Ty));
+                    return Value.Box(ReadScalar(o.Scalars.Slice(8 * (sp.N - o.Objs.Length) + sp.Offset), v.Ty));
                 }
             case UProjExpr up:
                 {
                     var o = x[up.X].As<CtorObject>();
-                    return Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(o.Scalars.AsSpan(8 * (up.I - o.Objs.Length))));
+                    return Value.Box(BinaryPrimitives.ReadUInt64LittleEndian(o.Scalars.Slice(8 * (up.I - o.Objs.Length))));
                 }
             case ResetExpr r:
                 {
@@ -1121,7 +1129,7 @@ public sealed class IrInterpreter
                     Value[] fields = ArgValues(ru.Args, x);
                     if (o.Obj is CtorObject reused && reused.Objs.Length == fields.Length)
                     {
-                        fields.CopyTo(reused.Objs, 0);
+                        fields.CopyTo(reused.Objs);
                         if (ru.UpdtHeader)
                         {
                             reused.Tag = ru.Info.Cidx;
@@ -1129,7 +1137,7 @@ public sealed class IrInterpreter
                         return o;
                     }
                     int scalarBytes = 8 * ru.Info.USize + ru.Info.SSize;
-                    return Value.Of(new CtorObject(ru.Info.Cidx, fields, scalarBytes == 0 ? null : new byte[scalarBytes]));
+                    return Value.Of(new CtorObject(ru.Info.Cidx, fields, scalarBytes));
                 }
             default:
                 throw new InvalidOperationException($"unknown expression {v.E.GetType().Name}");

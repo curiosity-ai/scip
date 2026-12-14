@@ -18,7 +18,7 @@ public static class ExprPrims
     public const ulong LevelZeroData = 2221;
 
     /// <summary>The cached <c>Expr.Data</c> (or <c>Level.Data</c>) of a node; <c>Level.zero</c> is a scalar and has <see cref="LevelZeroData"/>.</summary>
-    public static ulong Data(Value e) => e.Obj is null ? LevelZeroData : BitConverter.ToUInt64(e.As<CtorObject>().Scalars!, 0);
+    public static ulong Data(Value e) => e.Obj is null ? LevelZeroData : BitConverter.ToUInt64(e.As<CtorObject>().Scalars);
 
     public static uint Hash(ulong data) => (uint)data;
 
@@ -168,9 +168,8 @@ public static class ExprPrims
     /// Scalar areas compared up to padding: objects read from files are padded to 8 bytes, objects the interpreter builds
     /// hold exactly the declared scalar bytes; padding is zero.
     /// </summary>
-    private static bool ScalarsEqual(byte[]? x, byte[]? y)
+    private static bool ScalarsEqual(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b)
     {
-        ReadOnlySpan<byte> a = x ?? [], b = y ?? [];
         int n = Math.Min(a.Length, b.Length);
         return a[..n].SequenceEqual(b[..n]) && !a[n..].ContainsAnyExcept((byte)0) && !b[n..].ContainsAnyExcept((byte)0);
     }

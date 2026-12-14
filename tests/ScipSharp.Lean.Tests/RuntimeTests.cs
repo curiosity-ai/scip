@@ -217,7 +217,7 @@ public class FileSystemTests
             var entries = Ok(i.Call("System.FilePath.readDir", Marshal.Str(sub), Value.Unit)).As<ArrayObject>().Items.ToArray()
                 .Select(e => Marshal.ToStr(e.As<CtorObject>().Objs[1])).ToList();
             var meta = Ok(i.Call("System.FilePath.metadata", Marshal.Str(file), Value.Unit)).As<CtorObject>();
-            ulong size = BitConverter.ToUInt64(meta.Scalars!, 0);
+            ulong size = BitConverter.ToUInt64(meta.Scalars);
             byte type = meta.Scalars![16];
             bool isDir = i.Call("System.FilePath.isDir", Marshal.Str(sub), Value.Unit).AsBool;
             Ok(i.Call("IO.FS.removeDirAll", Marshal.Str(root), Value.Unit));

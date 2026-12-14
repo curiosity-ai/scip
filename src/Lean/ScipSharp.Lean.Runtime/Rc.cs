@@ -26,18 +26,21 @@ public static class Rc
         }
     }
 
-    [ThreadStatic] private static Stack<LeanObject>? t_dead;
+    /// <summary>A stack slot: a struct, so pushing is a plain store (an object array checks covariance on every store).</summary>
+    private readonly record struct Dead(LeanObject Obj);
+
+    [ThreadStatic] private static Stack<Dead>? t_dead;
 
     [ThreadStatic] private static Stack<LeanObject>? t_mark;
 
     private static void Free(LeanObject first)
     {
-        Stack<LeanObject> dead = t_dead ??= new Stack<LeanObject>();
+        Stack<Dead> dead = t_dead ??= new Stack<Dead>();
         int bottom = dead.Count; // Free can be re-entered from an external object's Dispose
-        dead.Push(first);
+        dead.Push(new Dead(first));
         while (dead.Count > bottom)
         {
-            switch (dead.Pop())
+            switch (dead.Pop().Obj)
             {
                 case CtorObject c:
                     DecAll(c.Objs, c.Objs.Length, dead);
@@ -67,7 +70,7 @@ public static class Rc
         }
     }
 
-    private static void DecAll(Value[] items, int count, Stack<LeanObject> dead)
+    private static void DecAll(ReadOnlySpan<Value> items, int count, Stack<Dead> dead)
     {
         for (int i = 0; i < count; i++)
         {
@@ -75,11 +78,11 @@ public static class Rc
         }
     }
 
-    private static void DecOne(Value v, Stack<LeanObject> dead)
+    private static void DecOne(Value v, Stack<Dead> dead)
     {
         if (v.Obj is { } o && o.Rc > 0 && --o.Rc == 0)
         {
-            dead.Push(o);
+            dead.Push(new Dead(o));
         }
     }
 

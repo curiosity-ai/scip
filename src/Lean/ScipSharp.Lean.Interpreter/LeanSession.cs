@@ -41,7 +41,7 @@ public sealed class LeanSession : IDisposable
             // [imports, opts, trustLevel, plugins, leakEnv, loadExts, level, arts, world]
             bool plain = args[3].As<ArrayObject>().Size == 0 && args[7].Obj is null;
             string key = string.Join(" ", args[0].As<ArrayObject>().Items.ToArray()
-                    .Select(i => Marshal.ToName(i.As<CtorObject>().Objs[0]) + "/" + string.Join("", (i.As<CtorObject>().Scalars ?? []).Take(3)))) // importAll, isExported, isMeta
+                    .Select(i => Marshal.ToName(i.As<CtorObject>().Objs[0]) + "/" + string.Join("", i.As<CtorObject>().Scalars.ToArray().Take(3)))) // importAll, isExported, isMeta
                 + $" exts={args[5].Bits} level={args[6].Bits} trust={args[2].Bits}";
             if (CacheImports && plain && _imports.TryGetValue(key, out Value env))
             {

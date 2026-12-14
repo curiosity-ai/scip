@@ -365,7 +365,7 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
         {
             co.Rc = 0;
         }
-        return new CtorObject(tag, [prefix is null ? Value.Box(0) : Value.Of(prefix), component], new ReadOnlySpan<byte>(At(n + 24, 8), 8).ToArray()) { Rc = 0 };
+        return new CtorObject(tag, [prefix is null ? Value.Box(0) : Value.Of(prefix), component], new ReadOnlySpan<byte>(At(n + 24, 8), 8)) { Rc = 0 };
     }
 
     /// <summary>
@@ -642,8 +642,9 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
                             todo.Push(Field(a, i));
                         }
                     }
-                    byte[]? scalars = scalarBytes == 0 ? null : new ReadOnlySpan<byte>(At(a + 8 + 8 * (ulong)n, scalarBytes), scalarBytes).ToArray();
-                    return new CtorObject(tag, new Value[n], scalars);
+                    var ctor = new CtorObject(tag, n, scalarBytes);
+                    new ReadOnlySpan<byte>(At(a + 8 + 8 * (ulong)n, scalarBytes), scalarBytes).CopyTo(ctor.Scalars);
+                    return ctor;
                 }
             case TagArray:
                 {

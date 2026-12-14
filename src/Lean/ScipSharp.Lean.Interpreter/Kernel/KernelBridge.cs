@@ -169,7 +169,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
     private static T.ReducibilityHints Hints(Value h) => h.Obj switch
     {
         null => h.Bits == 0 ? T.ReducibilityHints.Opaque : T.ReducibilityHints.Abbrev,
-        CtorObject c => T.ReducibilityHints.Regular(BitConverter.ToUInt32(c.Scalars!, 0)),
+        CtorObject c => T.ReducibilityHints.Regular(BitConverter.ToUInt32(c.Scalars)),
         _ => throw new InvalidOperationException("not ReducibilityHints"),
     };
 
