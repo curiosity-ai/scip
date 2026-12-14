@@ -14,7 +14,7 @@ public sealed class IrLibrary : IDisposable
     private static readonly Name ExportAttr = Name.Of("Lean", "exportAttr");
 
     private readonly List<IrDecoder> _modules = [];
-    private readonly Dictionary<Name, (IrDecoder Module, ulong Addr)> _index = new();
+    private readonly Dictionary<Name, (IrDecoder Module, ulong Addr)> _index = new(1 << 19); // core has about 420,000 declarations
     private readonly Dictionary<Name, Decl> _decoded = new();
     private readonly object _lock = new();
     private readonly List<string> _irPaths = [];

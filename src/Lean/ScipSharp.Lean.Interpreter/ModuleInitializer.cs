@@ -97,8 +97,9 @@ public sealed class ModuleInitializer(IrInterpreter interpreter)
         string olean = ModuleFiles.PathOf(_libRoot, module, ".olean");
         var result = new List<(Name, Name)>();
         var seen = new HashSet<Name>();
-        foreach (var e in ModuleFiles.NamePairEntries(olean, BuiltinInitAttr)
-            .Concat(ModuleFiles.NamePairEntries(olean, RegularInitAttr))
+        var fromOlean = ModuleFiles.NamePairEntries(olean, [BuiltinInitAttr, RegularInitAttr]);
+        foreach (var e in fromOlean[0]
+            .Concat(fromOlean[1])
             .Concat(interpreter.Library.IrNamePairEntries(module, RegularInitAttr)))
         {
             if (seen.Add(e.Key))

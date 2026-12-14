@@ -10,7 +10,8 @@ namespace ScipSharp.Lean.Interpreter.IR;
 /// </summary>
 public sealed class IrDecoder(IObjectGraph region)
 {
-    private readonly Dictionary<ulong, Name> _names = new();
+    // sized for a module's declaration names (about one per 400 bytes of an .ir file), so indexing does not regrow it
+    private readonly Dictionary<ulong, Name> _names = new(region is CompactedRegion c ? (int)Math.Min(c.Length / 400, 1 << 20) : 0);
     private readonly Dictionary<ulong, CtorInfo> _ctorInfos = new();
     private int _maxVar;
     private int _maxJp;

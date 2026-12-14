@@ -48,15 +48,29 @@ public static class ModuleFiles
     }
 
     /// <summary>The <c>(Name × Name)</c> entries of <paramref name="extension"/> stored in every part of a module's <c>.olean</c>.</summary>
-    public static List<(Name Key, Name Value)> NamePairEntries(string olean, Name extension)
+    public static List<(Name Key, Name Value)> NamePairEntries(string olean, Name extension) => NamePairEntries(olean, [extension])[0];
+
+    /// <summary>
+    /// The <c>(Name × Name)</c> entries of each of <paramref name="extensions"/> stored in every part of a module's
+    /// <c>.olean</c>, the parts mapped once (each has its own root module data; a later part can point into earlier ones).
+    /// </summary>
+    public static List<(Name Key, Name Value)>[] NamePairEntries(string olean, Name[] extensions)
     {
-        var result = new List<(Name, Name)>();
-        List<string> parts = OleanParts(olean);
-        // Each part has its own root module data; a later part can point into the earlier ones.
-        for (int n = 1; n <= parts.Count; n++)
+        var result = new List<(Name, Name)>[extensions.Length];
+        for (int i = 0; i < result.Length; i++)
         {
-            using var region = new CompactedRegion(parts.Take(n));
-            result.AddRange(NamePairEntries(region, extension));
+            result[i] = [];
+        }
+        List<string> parts = OleanParts(olean);
+        if (parts.Count == 0)
+        {
+            return result;
+        }
+        using var region = new CompactedRegion(parts);
+        var decoder = new IrDecoder(region);
+        foreach (ulong root in region.Roots)
+        {
+            Collect(region, decoder, root, extensions, result);
         }
         return result;
     }
@@ -64,13 +78,19 @@ public static class ModuleFiles
     /// <summary>The <c>(Name × Name)</c> entries of <paramref name="extension"/> in a region whose root is module data.</summary>
     public static List<(Name Key, Name Value)> NamePairEntries(CompactedRegion region, Name extension)
     {
-        var decoder = new IrDecoder(region);
-        var result = new List<(Name, Name)>();
-        ulong entries = region.Field(region.Root, 4);
+        List<(Name, Name)>[] result = [[]];
+        Collect(region, new IrDecoder(region), region.Root, [extension], result);
+        return result[0];
+    }
+
+    private static void Collect(CompactedRegion region, IrDecoder decoder, ulong root, Name[] extensions, List<(Name, Name)>[] result)
+    {
+        ulong entries = region.Field(root, 4);
         for (long i = 0; i < region.ArraySize(entries); i++)
         {
             ulong pair = region.ArrayElement(entries, i);
-            if (!decoder.DecodeName(region.Field(pair, 0)).Equals(extension))
+            int which = Array.IndexOf(extensions, decoder.DecodeName(region.Field(pair, 0)));
+            if (which < 0)
             {
                 continue;
             }
@@ -78,9 +98,8 @@ public static class ModuleFiles
             for (long k = 0; k < region.ArraySize(items); k++)
             {
                 ulong e = region.ArrayElement(items, k);
-                result.Add((decoder.DecodeName(region.Field(e, 0)), decoder.DecodeName(region.Field(e, 1))));
+                result[which].Add((decoder.DecodeName(region.Field(e, 0)), decoder.DecodeName(region.Field(e, 1))));
             }
         }
-        return result;
     }
 }

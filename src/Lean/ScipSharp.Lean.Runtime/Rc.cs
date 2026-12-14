@@ -28,6 +28,8 @@ public static class Rc
 
     [ThreadStatic] private static Stack<LeanObject>? t_dead;
 
+    [ThreadStatic] private static Stack<LeanObject>? t_mark;
+
     private static void Free(LeanObject first)
     {
         Stack<LeanObject> dead = t_dead ??= new Stack<LeanObject>();
@@ -90,7 +92,12 @@ public static class Rc
     /// <summary><c>lean_mark_persistent</c>: the object and everything reachable from it become persistent (never exclusive).</summary>
     public static void MarkPersistent(Value v)
     {
-        var stack = new Stack<LeanObject>();
+        if (v.Obj is not { Rc: not 0 })
+        {
+            return; // a scalar, or already persistent (so is everything it reaches)
+        }
+        Stack<LeanObject> stack = t_mark ??= new Stack<LeanObject>();
+        stack.Clear();
         if (v.Obj is { } root)
         {
             stack.Push(root);

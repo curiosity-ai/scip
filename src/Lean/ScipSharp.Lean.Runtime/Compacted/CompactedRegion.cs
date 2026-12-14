@@ -87,6 +87,9 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
     /// <summary>The root object of the last part (for <c>.ir</c>, its <c>ModuleData</c>).</summary>
     public ulong Root => _parts[^1].RootAddr;
 
+    /// <summary>The root object of each part, earlier parts first (each <c>.olean</c> part has its own module data).</summary>
+    public IEnumerable<ulong> Roots => _parts.Select(p => p.RootAddr);
+
     public string LeanVersion => _parts[0].LeanVersion;
 
     public string Path => _parts[^1].Path;
