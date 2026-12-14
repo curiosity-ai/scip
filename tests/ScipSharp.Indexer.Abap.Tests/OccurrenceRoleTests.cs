@@ -1,7 +1,7 @@
 namespace ScipSharp.Indexer.Abap.Tests;
 
 /// <summary>
-/// The <see cref="OccurrenceRoles"/> bits the indexer sets: each test looks at the occurrences spanning exactly one name of a small
+/// The <see cref="OccurrenceRole"/>s the indexer sets in <see cref="Occurrence.OccurrenceRoles"/>: each test looks at the occurrences spanning exactly one name of a small
 /// generated project (classes, an interface, exception classes, programs and an include) and checks which bits they carry, and
 /// which occurrences must not carry them.
 /// </summary>
@@ -252,13 +252,13 @@ public class OccurrenceRoleTests
         return [.. document.Occurrences.Where(o => o.TryGetSourceRange(out var r) && r.Start.Line == row)];
     }
 
-    /// <summary>The roles of the occurrence of <paramref name="symbol"/> at the name; fails when there is none.</summary>
-    private static async Task<int> RolesOf(string file, string line, string text, string symbol, int nth = 0)
+    /// <summary>The occurrence of <paramref name="symbol"/> at the name; fails when there is none.</summary>
+    private static async Task<Occurrence> RolesOf(string file, string line, string text, string symbol, int nth = 0)
     {
         var full = symbol.StartsWith("scip-abap", StringComparison.Ordinal) ? symbol : Package + symbol;
         var found = At(file, line, text, nth).Where(o => o.Symbol == full).ToList();
         await Assert.That(found.Count).IsEqualTo(1);
-        return found[0].SymbolRoles;
+        return found[0];
     }
 
     /// <summary>The line has occurrences and none of them carries a bit.</summary>
@@ -266,25 +266,25 @@ public class OccurrenceRoleTests
     {
         var found = OnLine(file, line);
         await Assert.That(found).IsNotEmpty();
-        await Assert.That(found.Where(o => (o.SymbolRoles & OccurrenceRoles.Mask) != 0).Select(o => o.Symbol)).IsEmpty();
+        await Assert.That(found.Where(o => o.OccurrenceRoles != 0).Select(o => o.Symbol)).IsEmpty();
     }
 
-    private static async Task AssertRoles(string file, string line, string text, string symbol, int expected, int nth = 0)
+    private static async Task AssertRoles(string file, string line, string text, string symbol, OccurrenceRole expected, int nth = 0)
     {
-        var roles = await RolesOf(file, line, text, symbol, nth);
-        await Assert.That(roles & OccurrenceRoles.Mask).IsEqualTo(expected);
+        var occurrence = await RolesOf(file, line, text, symbol, nth);
+        await Assert.That(occurrence.OccurrenceRoles).IsEqualTo((int)expected);
     }
 
     [Test]
     public async Task MethodCallsAreCalls()
     {
-        await AssertRoles("zp.prog.abap", "go = zcl_svc=>create( ).", "create", "ZCL_SVC#CREATE().", OccurrenceRoles.Call);
-        await AssertRoles("zp.prog.abap", "  go->work( ).", "work", "ZCL_SVC#WORK().", OccurrenceRoles.Call);
-        await AssertRoles("zp.prog.abap", "CALL METHOD go->work.", "work", "ZCL_SVC#WORK().", OccurrenceRoles.Call);
-        await AssertRoles("zp.prog.abap", "lo_local->go( ).", "go", "ZP/LCL_LOCAL#GO().", OccurrenceRoles.Call);
-        await AssertRoles("zcl_svc.clas.abap", "work( ).", "work", "ZCL_SVC#WORK().", OccurrenceRoles.Call);
-        await Assert.That(At("zp.prog.abap", "go->zif_i~run( ).", "run").Any(o => OccurrenceRoles.Has(o.SymbolRoles, OccurrenceRoles.Call))).IsTrue();
-        await Assert.That(At("zp.prog.abap", "go->run( ).", "run").Any(o => OccurrenceRoles.Has(o.SymbolRoles, OccurrenceRoles.Call))).IsTrue();
+        await AssertRoles("zp.prog.abap", "go = zcl_svc=>create( ).", "create", "ZCL_SVC#CREATE().", OccurrenceRole.Call);
+        await AssertRoles("zp.prog.abap", "  go->work( ).", "work", "ZCL_SVC#WORK().", OccurrenceRole.Call);
+        await AssertRoles("zp.prog.abap", "CALL METHOD go->work.", "work", "ZCL_SVC#WORK().", OccurrenceRole.Call);
+        await AssertRoles("zp.prog.abap", "lo_local->go( ).", "go", "ZP/LCL_LOCAL#GO().", OccurrenceRole.Call);
+        await AssertRoles("zcl_svc.clas.abap", "work( ).", "work", "ZCL_SVC#WORK().", OccurrenceRole.Call);
+        await Assert.That(At("zp.prog.abap", "go->zif_i~run( ).", "run").Any(o => o.Has(OccurrenceRole.Call))).IsTrue();
+        await Assert.That(At("zp.prog.abap", "go->run( ).", "run").Any(o => o.Has(OccurrenceRole.Call))).IsTrue();
     }
 
     [Test]
@@ -308,25 +308,25 @@ public class OccurrenceRoleTests
     [Test]
     public async Task FormsAndFunctionModulesAreCalled()
     {
-        await AssertRoles("zp.prog.abap", "PERFORM do_it.", "do_it", "ZP/DO_IT().", OccurrenceRoles.Call);
-        await AssertRoles("zp.prog.abap", "PERFORM ('DO_IT').", "DO_IT", "ZP/DO_IT().", OccurrenceRoles.Call);
-        await AssertRoles("zp.prog.abap", "CALL FUNCTION 'Z_REMOTE_FM'.", "Z_REMOTE_FM", External + "Z_REMOTE_FM().", OccurrenceRoles.Call);
+        await AssertRoles("zp.prog.abap", "PERFORM do_it.", "do_it", "ZP/DO_IT().", OccurrenceRole.Call);
+        await AssertRoles("zp.prog.abap", "PERFORM ('DO_IT').", "DO_IT", "ZP/DO_IT().", OccurrenceRole.Call);
+        await AssertRoles("zp.prog.abap", "CALL FUNCTION 'Z_REMOTE_FM'.", "Z_REMOTE_FM", External + "Z_REMOTE_FM().", OccurrenceRole.Call);
     }
 
     [Test]
     public async Task DynamicMethodCallsMarkTheMethodNotTheClass()
     {
-        await AssertRoles("zp.prog.abap", "CALL METHOD ('ZCL_SVC')=>('CREATE').", "CREATE", "ZCL_SVC#CREATE().", OccurrenceRoles.Call);
+        await AssertRoles("zp.prog.abap", "CALL METHOD ('ZCL_SVC')=>('CREATE').", "CREATE", "ZCL_SVC#CREATE().", OccurrenceRole.Call);
         await AssertRoles("zp.prog.abap", "CALL METHOD ('ZCL_SVC')=>('CREATE').", "ZCL_SVC", "ZCL_SVC#", 0);
     }
 
     [Test]
     public async Task CreatedClassesAreInstantiated()
     {
-        await AssertRoles("zcl_svc.clas.abap", "ro = NEW zcl_svc( ).", "zcl_svc", "ZCL_SVC#", OccurrenceRoles.Instantiation);
-        await AssertRoles("zp.prog.abap", "CREATE OBJECT go TYPE zcl_svc.", "zcl_svc", "ZCL_SVC#", OccurrenceRoles.Instantiation);
-        await AssertRoles("zp.prog.abap", "CREATE OBJECT go TYPE ('ZCL_SVC').", "ZCL_SVC", "ZCL_SVC#", OccurrenceRoles.Instantiation);
-        await AssertRoles("zp.prog.abap", "DATA(lo_local) = NEW lcl_local( ).", "lcl_local", "ZP/LCL_LOCAL#", OccurrenceRoles.Instantiation);
+        await AssertRoles("zcl_svc.clas.abap", "ro = NEW zcl_svc( ).", "zcl_svc", "ZCL_SVC#", OccurrenceRole.Instantiation);
+        await AssertRoles("zp.prog.abap", "CREATE OBJECT go TYPE zcl_svc.", "zcl_svc", "ZCL_SVC#", OccurrenceRole.Instantiation);
+        await AssertRoles("zp.prog.abap", "CREATE OBJECT go TYPE ('ZCL_SVC').", "ZCL_SVC", "ZCL_SVC#", OccurrenceRole.Instantiation);
+        await AssertRoles("zp.prog.abap", "DATA(lo_local) = NEW lcl_local( ).", "lcl_local", "ZP/LCL_LOCAL#", OccurrenceRole.Instantiation);
     }
 
     [Test]
@@ -343,9 +343,9 @@ public class OccurrenceRoleTests
     [Test]
     public async Task RaisedExceptionClassesAreRaised()
     {
-        await AssertRoles("zcl_svc.clas.abap", "RAISE EXCEPTION TYPE zcx_err.", "zcx_err", "ZCX_ERR#", OccurrenceRoles.Raise);
-        await AssertRoles("zp.prog.abap", "RAISE RESUMABLE EXCEPTION TYPE zcx_err.", "zcx_err", "ZCX_ERR#", OccurrenceRoles.Raise);
-        await AssertRoles("zp.prog.abap", "RAISE EXCEPTION NEW zcx_other( ).", "zcx_other", "ZCX_OTHER#", OccurrenceRoles.Raise | OccurrenceRoles.Instantiation);
+        await AssertRoles("zcl_svc.clas.abap", "RAISE EXCEPTION TYPE zcx_err.", "zcx_err", "ZCX_ERR#", OccurrenceRole.Raise);
+        await AssertRoles("zp.prog.abap", "RAISE RESUMABLE EXCEPTION TYPE zcx_err.", "zcx_err", "ZCX_ERR#", OccurrenceRole.Raise);
+        await AssertRoles("zp.prog.abap", "RAISE EXCEPTION NEW zcx_other( ).", "zcx_other", "ZCX_OTHER#", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
     }
 
     [Test]
@@ -360,27 +360,27 @@ public class OccurrenceRoleTests
     public async Task ARaisingClauseAndARaisedObjectAreNotRaises()
     {
         // the indexer records the class of a RAISING clause (or none): never as raised
-        await Assert.That(OnLine("zcl_svc.clas.abap", "METHODS work RAISING zcx_err.").All(o => !OccurrenceRoles.Has(o.SymbolRoles, OccurrenceRoles.Raise))).IsTrue();
+        await Assert.That(OnLine("zcl_svc.clas.abap", "METHODS work RAISING zcx_err.").All(o => !o.Has(OccurrenceRole.Raise))).IsTrue();
         await AssertNoBits("zp.prog.abap", "RAISE EXCEPTION lx.");
     }
 
     [Test]
     public async Task CaughtExceptionClassesAreCaught()
     {
-        await AssertRoles("zp.prog.abap", "CATCH zcx_err zcx_other INTO DATA(lx).", "zcx_err", "ZCX_ERR#", OccurrenceRoles.Catch);
-        await AssertRoles("zp.prog.abap", "CATCH zcx_err zcx_other INTO DATA(lx).", "zcx_other", "ZCX_OTHER#", OccurrenceRoles.Catch);
-        await AssertRoles("zp.prog.abap", "CATCH cx_root.", "cx_root", External + "CX_ROOT#", OccurrenceRoles.Catch);
+        await AssertRoles("zp.prog.abap", "CATCH zcx_err zcx_other INTO DATA(lx).", "zcx_err", "ZCX_ERR#", OccurrenceRole.Catch);
+        await AssertRoles("zp.prog.abap", "CATCH zcx_err zcx_other INTO DATA(lx).", "zcx_other", "ZCX_OTHER#", OccurrenceRole.Catch);
+        await AssertRoles("zp.prog.abap", "CATCH cx_root.", "cx_root", External + "CX_ROOT#", OccurrenceRole.Catch);
         // the variable caught into is written, not caught
-        await Assert.That(At("zp.prog.abap", "CATCH zcx_err zcx_other INTO DATA(lx).", "lx").All(o => (o.SymbolRoles & OccurrenceRoles.Mask) == 0)).IsTrue();
+        await Assert.That(At("zp.prog.abap", "CATCH zcx_err zcx_other INTO DATA(lx).", "lx").All(o => o.OccurrenceRoles == 0)).IsTrue();
     }
 
     [Test]
     public async Task SubmittedAndIncludedProgramsAreMarked()
     {
-        await AssertRoles("zp.prog.abap", "SUBMIT zother AND RETURN.", "zother", "ZOTHER/", OccurrenceRoles.Submit);
-        await AssertRoles("zp.prog.abap", "SUBMIT (gc_prog) AND RETURN.", "gc_prog", "ZOTHER/", OccurrenceRoles.Submit);
-        await AssertRoles("zp.prog.abap", "INCLUDE zinc_top.", "zinc_top", "ZINC_TOP/", OccurrenceRoles.Include);
-        await Assert.That(await RolesOf("zp.prog.abap", "INCLUDE zinc_top.", "zinc_top", "ZINC_TOP/") & (int)SymbolRole.Import).IsEqualTo((int)SymbolRole.Import);
+        await AssertRoles("zp.prog.abap", "SUBMIT zother AND RETURN.", "zother", "ZOTHER/", OccurrenceRole.Submit);
+        await AssertRoles("zp.prog.abap", "SUBMIT (gc_prog) AND RETURN.", "gc_prog", "ZOTHER/", OccurrenceRole.Submit);
+        await AssertRoles("zp.prog.abap", "INCLUDE zinc_top.", "zinc_top", "ZINC_TOP/", OccurrenceRole.Include);
+        await Assert.That((await RolesOf("zp.prog.abap", "INCLUDE zinc_top.", "zinc_top", "ZINC_TOP/")).SymbolRoles & (int)SymbolRole.Import).IsEqualTo((int)SymbolRole.Import);
         // the program's own name in REPORT is its definition
         await AssertRoles("zother.prog.abap", "REPORT zother.", "zother", "ZOTHER/", 0);
     }
@@ -390,7 +390,7 @@ public class OccurrenceRoleTests
     {
         var definitions = Built.Value.Index.Documents.SelectMany(d => d.Occurrences).Where(o => SymbolRole.Definition.Matches(o)).ToList();
         await Assert.That(definitions).IsNotEmpty();
-        await Assert.That(definitions.Where(o => (o.SymbolRoles & OccurrenceRoles.Mask) != 0).Select(o => o.Symbol)).IsEmpty();
+        await Assert.That(definitions.Where(o => o.OccurrenceRoles != 0).Select(o => o.Symbol)).IsEmpty();
     }
 
     private const int Read = (int)SymbolRole.ReadAccess;
@@ -398,7 +398,7 @@ public class OccurrenceRoleTests
 
     private static async Task AssertAccess(string line, string text, int expected)
     {
-        var roles = await RolesOf("zdb.prog.abap", line, text, "ZTAB#");
+        var roles = (await RolesOf("zdb.prog.abap", line, text, "ZTAB#")).SymbolRoles;
         await Assert.That(roles & (Read | Write)).IsEqualTo(expected);
     }
 
@@ -420,7 +420,7 @@ public class OccurrenceRoleTests
         await AssertAccess("DELETE FROM ztab WHERE", "ztab", Write);
         await AssertAccess("DELETE ('ZTAB') FROM @ls.", "ZTAB", Write);
         // the table of a subquery is read, not written
-        var roles = await RolesOf("zdb.prog.abap", "DELETE FROM ztab WHERE", "zsrc", "ZSRC#");
+        var roles = (await RolesOf("zdb.prog.abap", "DELETE FROM ztab WHERE", "zsrc", "ZSRC#")).SymbolRoles;
         await Assert.That(roles & (Read | Write)).IsEqualTo(Read);
     }
 

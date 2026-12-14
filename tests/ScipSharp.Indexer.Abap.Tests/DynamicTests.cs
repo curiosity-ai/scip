@@ -480,12 +480,12 @@ public class DynamicTests
         await AssertRefers(index, "PERFORM other", "zext", External + "ZEXT/");
         await AssertRefers(index, "PERFORM ('MINE')", "MINE", "ZP/MINE().");
         var roles = index.Index.Documents.Single(d => d.RelativePath == "src/zp.prog.abap").Occurrences
-            .Where(o => o.Symbol == Package + "ZQ/").Select(o => o.SymbolRoles).ToList();
+            .Where(o => o.Symbol == Package + "ZQ/").ToList();
         await Assert.That(roles.Count).IsGreaterThanOrEqualTo(6);
-        await Assert.That(roles.All(r => (r & ~OccurrenceRoles.Mask) == (int)SymbolRole.Import)).IsTrue();
+        await Assert.That(roles.All(o => o.SymbolRoles == (int)SymbolRole.Import)).IsTrue();
         // the program SUBMIT starts is submitted; the program of PERFORM … IN PROGRAM is only imported
-        await Assert.That(roles.Count(r => r == ((int)SymbolRole.Import | OccurrenceRoles.Submit))).IsEqualTo(2);
-        await Assert.That(roles.Count(r => r == (int)SymbolRole.Import)).IsEqualTo(roles.Count - 2);
+        await Assert.That(roles.Count(o => o.OccurrenceRoles == (int)OccurrenceRole.Submit)).IsEqualTo(2);
+        await Assert.That(roles.Count(o => o.OccurrenceRoles == 0)).IsEqualTo(roles.Count - 2);
     }
 
     [Test]

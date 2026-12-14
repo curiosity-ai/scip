@@ -49,16 +49,17 @@ public class IndexerTests
     public async Task ResolvesReferencesAcrossObjects()
     {
         var occurrences = Built.Value.Documents.SelectMany(d => d.Occurrences.Select(o => (d.RelativePath, o.Symbol, o.SymbolRoles))).ToList();
+        var calls = Built.Value.Documents.SelectMany(d => d.Occurrences.Where(o => o.Has(OccurrenceRole.Call)).Select(o => (d.RelativePath, o.Symbol))).ToList();
 
-        // a form defined in an include, called from the report (a call: OccurrenceRoles.Call)
-        await Assert.That(occurrences).Contains(("src/zshapes.prog.abap", Package + "ZSHAPES_FORMS/PRINT().", OccurrenceRoles.Call));
+        // a form defined in an include, called from the report (a call: OccurrenceRole.Call)
+        await Assert.That(calls).Contains(("src/zshapes.prog.abap", Package + "ZSHAPES_FORMS/PRINT()."));
 
         // an inherited attribute, written in the subclass
         await Assert.That(occurrences.Any(o => o.RelativePath == "src/zcl_circle.clas.abap" && o.Symbol == Package + "ZCL_BASE#MV_NAME."
             && (o.SymbolRoles & (int)SymbolRole.WriteAccess) != 0)).IsTrue();
 
         // a function module called by name, and its parameter used in its body
-        await Assert.That(occurrences).Contains(("src/zshapes.prog.abap", Package + "Z_SHAPE_LOG().", OccurrenceRoles.Call));
+        await Assert.That(calls).Contains(("src/zshapes.prog.abap", Package + "Z_SHAPE_LOG()."));
         await Assert.That(occurrences.Any(o => o.Symbol == Package + "Z_SHAPE_LOG().(IV_TEXT)")).IsTrue();
 
         // the function group's global data belongs to its main program SAPLZSHAPES, not to the report ZSHAPES

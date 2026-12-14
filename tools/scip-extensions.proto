@@ -1,0 +1,25 @@
+// ScipSharp extension, not in upstream SCIP: what the reference at an
+// occurrence does, in `Occurrence.occurrence_roles`. An occurrence with one is
+// still a reference (or a definition) as `symbol_roles` says; ReadAccess and
+// WriteAccess stay in `symbol_roles`.
+enum OccurrenceRole {
+  // This case is not meant to be used; it only exists to avoid an error
+  // from the Protobuf code generator.
+  UnspecifiedOccurrenceRole = 0;
+  // The callee at a call site: a function, method, procedure, form or macro.
+  // Never its declaration, its implementation, nor a reference to it as a
+  // value or a handler registered for an event.
+  Call = 0x1;
+  // The class or type an object is created of by explicit construction
+  // syntax (`new X()`, `X.new`, `CREATE OBJECT ... TYPE x`).
+  Instantiation = 0x2;
+  // The exception class raised (`throw new X()`, `raise X`). Not a `throws`
+  // or `RAISING` clause of a signature, not an object raised again.
+  Raise = 0x4;
+  // An exception class a handler catches (`catch (X e)`, `except X`).
+  Catch = 0x8;
+  // The program started (ABAP `SUBMIT prog`).
+  Submit = 0x10;
+  // The source unit textually included (ABAP `INCLUDE`, COBOL `COPY`).
+  Include = 0x20;
+}

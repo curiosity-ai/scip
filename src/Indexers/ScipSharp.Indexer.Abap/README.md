@@ -302,11 +302,11 @@ external class (the syntax check records nothing there).
 ## Occurrence roles
 
 Besides `Definition`, `Import`, `ReadAccess` and `WriteAccess`, occurrences carry the ScipSharp
-[`OccurrenceRoles`](../../ScipSharp/OccurrenceRoles.cs) bits (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
 which upstream consumers ignore. They are added to occurrences the other passes record; no occurrence is added for them
 (AbapProjectIndexer.Roles.cs, and where the statements are linked).
 
-| Bit | On | From |
+| Role | On | From |
 |---|---|---|
 | `Call` | the method of `x->m( )`, `zcl=>m( )`, `CALL METHOD`, also of a class outside the sources; the form of `PERFORM`; the function module of `CALL FUNCTION`; the statically known dynamic forms (`CALL METHOD ('CLS')=>('M')` on the method, `PERFORM ('F') IN PROGRAM …`, `CALL FUNCTION lc_fm`) | the syntax check's method and form references, the statement otherwise |
 | `Instantiation` | the class of `NEW zcl( )` and `CREATE OBJECT … TYPE zcl` / `TYPE ('ZCL')` | the syntax check's constructor references, and the statements |

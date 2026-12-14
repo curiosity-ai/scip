@@ -1,0 +1,5 @@
+  // ScipSharp extension, not in upstream SCIP: bitset of `OccurrenceRole`s,
+  // what the reference at this occurrence does (calls, instantiates, raises,
+  // ...). Kept out of `symbol_roles`, which holds upstream's `SymbolRole`s only.
+  // An upstream reader skips this field.
+  int32 occurrence_roles = 1000;

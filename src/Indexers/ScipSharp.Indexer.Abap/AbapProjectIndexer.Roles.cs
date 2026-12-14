@@ -7,19 +7,19 @@ using St = ScipSharp.Indexer.Abap.Statements.Statements;
 namespace ScipSharp.Indexer.Abap;
 
 /// <summary>
-/// What a reference does, as <see cref="OccurrenceRoles"/> bits on the occurrences the other passes record (this pass adds none):
+/// What a reference does, as <see cref="OccurrenceRole"/>s in <see cref="Occurrence.OccurrenceRoles"/> of the occurrences the other passes record (this pass adds none):
 /// <list type="bullet">
-/// <item><see cref="OccurrenceRoles.Call"/>: the method references of the syntax check (<c>x-&gt;m( )</c>, <c>zcl=&gt;m( )</c>,
+/// <item><see cref="OccurrenceRole.Call"/>: the method references of the syntax check (<c>x-&gt;m( )</c>, <c>zcl=&gt;m( )</c>,
 /// <c>CALL METHOD</c>, also linked to an external class) except the handler named in <c>SET HANDLER</c>, its form references
 /// (<c>PERFORM</c>), <c>CALL FUNCTION</c>, and the statically known dynamic forms of these (see AbapProjectIndexer.Dynamic.cs).</item>
-/// <item><see cref="OccurrenceRoles.Instantiation"/>: the class at the constructor references of the syntax check, at
+/// <item><see cref="OccurrenceRole.Instantiation"/>: the class at the constructor references of the syntax check, at
 /// <c>NEW zcl( )</c> and <c>CREATE OBJECT … TYPE zcl</c> / <c>TYPE ('ZCL')</c>. <c>CREATE OBJECT x</c> and <c>NEW #( )</c> have
 /// no occurrence of the class to mark.</item>
-/// <item><see cref="OccurrenceRoles.Raise"/>: the class of <c>RAISE [RESUMABLE] EXCEPTION TYPE zcx</c> / <c>NEW zcx( )</c>,
+/// <item><see cref="OccurrenceRole.Raise"/>: the class of <c>RAISE [RESUMABLE] EXCEPTION TYPE zcx</c> / <c>NEW zcx( )</c>,
 /// <c>RAISE SHORTDUMP TYPE zcx</c> / <c>NEW zcx( )</c>, and <c>THROW zcx( )</c> should the class there ever get an occurrence (the syntax
 /// check records none for it today); not the <c>RAISING</c> clause of a signature.</item>
-/// <item><see cref="OccurrenceRoles.Catch"/>: the classes of <c>CATCH zcx_a zcx_b</c>.</item>
-/// <item><see cref="OccurrenceRoles.Submit"/> and <see cref="OccurrenceRoles.Include"/>: the program of <c>SUBMIT</c> and
+/// <item><see cref="OccurrenceRole.Catch"/>: the classes of <c>CATCH zcx_a zcx_b</c>.</item>
+/// <item><see cref="OccurrenceRole.Submit"/> and <see cref="OccurrenceRole.Include"/>: the program of <c>SUBMIT</c> and
 /// <c>INCLUDE</c>, set where they are added.</item>
 /// </list>
 /// </summary>
@@ -38,7 +38,7 @@ internal sealed partial class AbapProjectIndexer
     {
         foreach (var (f, token) in _constructorReferences)
         {
-            MarkClass(f, token, OccurrenceRoles.Instantiation, knownClass: true);
+            MarkClass(f, token, OccurrenceRole.Instantiation, knownClass: true);
         }
     }
 
@@ -51,7 +51,7 @@ internal sealed partial class AbapProjectIndexer
             if (created.FindDirectExpression<Ex.TypeNameOrInfer>()?.GetFirstToken() is { } token && token.GetStr() != "#")
             {
                 // NEW can also create data (NEW ty_row( )): a class only when it is one, or when it is raised
-                MarkClass(f, token, OccurrenceRoles.Instantiation, knownClass: !ReferenceEquals(token, raised));
+                MarkClass(f, token, OccurrenceRole.Instantiation, knownClass: !ReferenceEquals(token, raised));
             }
         }
 
@@ -59,7 +59,7 @@ internal sealed partial class AbapProjectIndexer
         {
             if (thrown.FindDirectExpression<Ex.ClassName>()?.GetFirstToken() is { } token)
             {
-                MarkClass(f, token, OccurrenceRoles.Raise, knownClass: false);
+                MarkClass(f, token, OccurrenceRole.Raise, knownClass: false);
             }
         }
     }
@@ -99,7 +99,7 @@ internal sealed partial class AbapProjectIndexer
             var token = tables[i].GetFirstToken();
             if (token.GetStart() is not VirtualPosition)
             {
-                f.Mark(FileState.RangeOf(token), symbol => symbol.EndsWith('#'), (int)TableAccess(s, i));
+                f.Mark(FileState.RangeOf(token), symbol => symbol.EndsWith('#'), TableAccess(s, i));
             }
         }
     }
@@ -136,7 +136,7 @@ internal sealed partial class AbapProjectIndexer
             if (named && child is ExpressionNode e && e.Get() is Ex.NamespaceSimpleName or Ex.EntityAssociation
                 && e.GetFirstToken() is { } token && token.GetStart() is not VirtualPosition)
             {
-                f.Mark(FileState.RangeOf(token), symbol => symbol.EndsWith('#'), (int)role);
+                f.Mark(FileState.RangeOf(token), symbol => symbol.EndsWith('#'), role);
             }
 
             keywords.Clear();
@@ -162,14 +162,14 @@ internal sealed partial class AbapProjectIndexer
     /// Adds <paramref name="roles"/> to the occurrence of a class (a type, <c>…#</c>) recorded at <paramref name="token"/>; with
     /// <paramref name="knownClass"/> only to one known to be a class or interface (not a data type created with <c>NEW</c>).
     /// </summary>
-    private void MarkClass(FileState f, AbstractToken token, int roles, bool knownClass)
+    private void MarkClass(FileState f, AbstractToken token, OccurrenceRole roles, bool knownClass)
     {
         if (token.GetStart() is VirtualPosition)
         {
             return;
         }
 
-        f.Mark(FileState.RangeOf(token), symbol => symbol.EndsWith('#') && (!knownClass || IsObjectOriented(symbol)), roles);
+        f.Mark(FileState.RangeOf(token), symbol => symbol.EndsWith('#') && (!knownClass || IsObjectOriented(symbol)), SymbolRole.UnspecifiedSymbolRole, roles);
     }
 
     private bool IsObjectOriented(string symbol)
