@@ -22,9 +22,8 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
   `Lean.Meta.whnfImp`), found from each module's `.olean` (`IrLibrary.ExportTarget`). Real library code runs:
   `Std.HashMap`, `Lean.Json.parse`/`compress`, `String.splitOn`, `IO.println`, `IO.FS.writeFile`/`readFile`/`lines`,
   `readDir`, `removeDirAll`.
-- Not implemented: 207 symbols that stay out of scope (libuv, CaDiCaL, LLVM), and 72 for later milestones: the
-  Expr/Level helpers and kernel bridge (M4), compacted regions and module initialization (M3), process spawning,
-  `Std.Time`. `PrimitiveCoverageTests` (opt-in, all of core) fails on any other gap.
+- Not implemented (after M4: 756 of the 980 symbols run): 213 that stay out of scope (libuv, CaDiCaL, LLVM), and 11
+  for later: writing `.olean` (`lean_compacted_region_save`), `lean_eval_main`, process spawning, `Std.Time`. `PrimitiveCoverageTests` (opt-in, all of core) fails on any other gap.
 - Host settings (`Host`): stdout/stderr/stdin writers, `AppPath` (what `IO.appPath` answers, from which the frontend
   finds `lib/lean`), heartbeats, the Lean version. One interpreter is installed at a time.
 
@@ -55,6 +54,34 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
     place, which made importing `Init` 2× and tactic-heavy files up to 9× faster.
 - Checked against the real `lean` 4.36.0: the output of `tests/elab` files is compared byte for byte
   (`FilesElaborateAsLeanDoes`, opt-in with `LEAN_DIFF_DIR`); see "Differential results" below.
+
+### Differential results (M4)
+
+300 files sampled from Lean 4.36's `tests/elab`, minus those needing what is out of scope (`bv_decide` needs the CaDiCaL
+SAT solver; `Std.Internal.UV`/`IO.sleep`-based async needs libuv): 285 files, run one after another in one
+`LeanSession` (as a language server would, which also exercises isolation between files), output compared byte for byte
+with `lean file.lean`:
+
+| | identical | differ | crash | total time | median | p90 | slowest |
+|---|---|---|---|---|---|---|---|
+| `lean` 4.36.0 (native) | — | — | — | 82 s | 0.23 s | 0.42 s | 4.3 s |
+| `LeanSession.RunFrontend` | **285** | 0 | 0 | 1,039 s | 1.2 s | 8.3 s | 201 s (`cbv_annotations3`) |
+
+The time includes importing (`Init` about 14 s once per session, `Std` once). Tactic-heavy files (`cbv`, `grind`) are
+the slowest, 30–50× native; the interpreter is a tree-walker, and compiling hot IR to CIL is M5.
+
+Bugs the differential run found, each with a regression test (`ReferenceCountTests`, `ElaborationTests`):
+- `ptrAddrUnsafe` answered hash codes, which collide; `Expr.update*` then kept stale subterms. Objects now have unique
+  addresses.
+- A dead object did not release its fields, so arrays stayed shared and every `Array.set` copied (357M elements copied
+  while importing `Init`; now 0.27M; `Init` import 24 s → 14 s, a `cbv` file 139 s → 15 s).
+- `IO.setStdout` was global instead of per thread, so one task's output capture swallowed every later message.
+- Session-compiled code (macros, `#eval`) was looked up in whichever environment the last `evalConst` saw, across task
+  threads; now per environment.
+- Tenet unfolded `Nat.land`/`Nat.shiftRight` where Lean's kernel computes them (`decide` proofs rejected).
+- A failed file left blocked tasks behind and every later file deadlocked; promises freed unresolved were only found by
+  forced garbage collections (88 in one file).
+- `IO.Ref.ptrEq` compared contents instead of cells; `FVarId` hashes missed the derived instance's constructor mix.
 
 ```bash
 export LEAN_SYSROOT=~/.elan/toolchains/leanprover--lean4---v4.36.0   # any 4.35+ toolchain; tests skip without it

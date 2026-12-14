@@ -273,8 +273,6 @@ public class PrimitiveCoverageTests
     private static readonly string[] s_laterMilestones =
     [
         "lean_compacted_region_save", "lean_eval_main",                                                            // writing .olean files (M6), running `main`
-        "lean_expr_", "lean_level_", "lean_kernel_", "lean_add_decl", "lean_elab_add_decl", "lean_find_expr", "lean_find_ext_expr",
-        "lean_instantiate_", "lean_replace_expr", "lean_mk_cases_on",                                              // M4: the remaining Expr helpers, the kernel bridge
         "lean_io_process_", "lean_get_current_time", "lean_windows_", "lean_get_windows_",                         // processes, Std.Time: not yet
     ];
 
