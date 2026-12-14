@@ -947,7 +947,7 @@ public sealed class IrInterpreter
 
     /// <summary>
     /// For the compiler: what a call site will call, decided at compile time. A <see cref="Compiler.FuncStub"/> for a function
-    /// with 1 to <see cref="Compiler.Arity.MaxDirect"/> parameters (library code, not overridden); <c>(Extern, int[] kept)</c>
+    /// with 1 to <see cref="Compiler.Arity.MaxDirect"/> parameters (library code, not overridden); <c>(Extern, int[] kept, symbol)</c>
     /// for a primitive (the argument positions its C implementation takes); <c>"closed"</c> for a closed term; null for
     /// anything else (resolved per call).
     /// </summary>
@@ -969,7 +969,7 @@ public sealed class IrInterpreter
             case Function fn when fn.Decl.Params.Length <= Compiler.Arity.MaxDirect && fn.Decl.Origin is null && !_overrides.ContainsKey(fn.Name):
                 return StubFor(fn);
             case Primitive p:
-                return (p.Impl, p.Kept ?? Enumerable.Range(0, p.Decl.Params.Length).ToArray());
+                return (p.Impl, p.Kept ?? Enumerable.Range(0, p.Decl.Params.Length).ToArray(), p.Decl.CSymbol);
             default:
                 return null;
         }

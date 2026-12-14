@@ -302,7 +302,14 @@ public static class IrCompiler
                     }
                     _il.Emit(OpCodes.Callvirt, dt.GetMethod("Invoke")!);
                     return;
-                case (Runtime.Primitives.Extern impl, int[] kept) when kept.Length <= Arity.MaxPrimitive:
+                case (Runtime.Primitives.Extern, int[] kept, string symbol) when Intrinsics.Find(symbol, kept.Length) is { } intrinsic:
+                    foreach (int k in kept)
+                    {
+                        LoadVar(f.Args[k]);
+                    }
+                    _il.Emit(OpCodes.Call, intrinsic);
+                    return;
+                case (Runtime.Primitives.Extern impl, int[] kept, _) when kept.Length <= Arity.MaxPrimitive:
                     LoadConst(impl, typeof(Runtime.Primitives.Extern));
                     foreach (int k in kept)
                     {
