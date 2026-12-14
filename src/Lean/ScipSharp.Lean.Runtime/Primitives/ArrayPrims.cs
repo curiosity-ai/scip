@@ -8,7 +8,6 @@ public static class ArrayPrims
     /// <summary>Copies made because an array was shared (diagnostics).</summary>
     public static long Copies, CopiedElements;
 
-    private static readonly bool s_traceCopies = System.Environment.GetEnvironmentVariable("SCIP_DEBUG_COPIES") is not null;
 
     /// <summary>An exclusive array: <paramref name="a"/> when it has one owner, else a copy whose elements gain a reference.</summary>
     internal static ArrayObject Writable(Value a, int extra = 0)
@@ -24,7 +23,7 @@ public static class ArrayPrims
         }
         Copies++;
         CopiedElements += o.Size;
-        if (o.Size >= 64 && s_traceCopies)
+        if (o.Size >= 64 && Host.Diagnostics.TraceArrayCopies)
         {
             Console.Error.WriteLine($"[copy] {o.Size} rc={o.Rc} " + Host.DescribeStack());
         }

@@ -72,15 +72,15 @@ public sealed class LeanSession : IDisposable
     /// Lean recurses deeply). Throws if an initializer fails, as <c>lean_initialize</c> aborts. <paramref name="searchPath"/>
     /// lists more directories of <c>.olean</c> files (a Lake package's <c>.lake/build/lib/lean</c> and its dependencies'), as
     /// <c>LEAN_PATH</c> does for <c>lean</c>; their code (macros, elaborators, <c>initialize</c>) runs from the IR the
-    /// <c>.olean</c> files carry.
+    /// <c>.olean</c> files carry. <paramref name="options"/> sets the compiler and diagnostics (<see cref="LeanSessionOptions"/>).
     /// </summary>
-    public static LeanSession Start(string sysroot, IEnumerable<string>? searchPath = null)
+    public static LeanSession Start(string sysroot, IEnumerable<string>? searchPath = null, LeanSessionOptions? options = null)
     {
         string lib = Path.Combine(sysroot, "lib", "lean");
         var library = new IrLibrary(lib, "Init", "Std", "Lean");
         try
         {
-            var interpreter = new IrInterpreter(library);
+            var interpreter = new IrInterpreter(library, options);
             Host.AppPath = Path.Combine(sysroot, "bin", OperatingSystem.IsWindows() ? "lean.exe" : "lean");
             var init = new ModuleInitializer(interpreter).Run([Name.Of("Init"), Name.Of("Std"), Name.Of("Lean")]);
             if (init.Failures.Count > 0)

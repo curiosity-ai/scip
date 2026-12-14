@@ -84,8 +84,8 @@ tree-walker; compiled code (below) brings the totals down 2.7× and 3.4×.
 
 Hot functions are compiled from IR to CIL (`Compiler/IrCompiler.cs`, `DynamicMethod`), so the tree-walker only runs
 cold code:
-- a function is compiled after `CompileThreshold` calls or loop iterations (default 500; `SCIP_LEAN_JIT_THRESHOLD`,
-  `SCIP_LEAN_JIT=0` keeps everything interpreted, as do `SCIP_PROFILE` and `SCIP_DEBUG_FRAMES`); code compiled during the
+- a function is compiled after `CompileThreshold` calls or loop iterations (default 500; `LeanSessionOptions.CompileThreshold`,
+  `Compile = false` keeps everything interpreted, as do `Profile` and `TraceFrames`); code compiled during the
   session (`#eval`, macros) and functions replaced by C# overrides stay interpreted;
 - compiled code has typed entries (`LeanFn1`…`LeanFn16`, one `Value` parameter each) and calls other functions through a
   per-function `FuncStub` whose delegate interprets until its target is compiled, then is swapped for the compiled one;

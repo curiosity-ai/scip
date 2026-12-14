@@ -29,6 +29,22 @@ public class InterpreterTests
 
     private static List<ulong> Nats(Value list) => Marshal.FromList(list).Select(v => (ulong)v.AsNat).ToList();
 
+    /// <summary>The interpreter takes its compiler and diagnostic settings from <see cref="LeanSessionOptions"/> (no environment variables).</summary>
+    [Test]
+    public async Task OptionsConfigureTheInterpreterAndTheRuntime()
+    {
+        RequireLib();
+        var traced = new RuntimeDiagnostics { DebugTasks = true };
+        var off = new IrInterpreter(s_init.Value!, new LeanSessionOptions { Compile = false, Runtime = traced });
+        await Assert.That(off.CompileThreshold).IsEqualTo(int.MaxValue);
+        await Assert.That(Host.Diagnostics).IsSameReferenceAs(traced);
+        await Assert.That(new IrInterpreter(s_init.Value!, new LeanSessionOptions { CompileThreshold = 7 }).CompileThreshold).IsEqualTo(7);
+        await Assert.That(new IrInterpreter(s_init.Value!, new LeanSessionOptions { Profile = true }).CompileThreshold).IsEqualTo(int.MaxValue);
+        IrInterpreter plain = New();
+        await Assert.That(plain.CompileThreshold).IsEqualTo(500);
+        await Assert.That(Host.Diagnostics).IsSameReferenceAs(RuntimeDiagnostics.None);
+    }
+
     [Test]
     public async Task NatToDigits()
     {

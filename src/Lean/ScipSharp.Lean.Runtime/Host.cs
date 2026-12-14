@@ -12,6 +12,9 @@ public static class Host
     internal static Value ApplyClosure(Value closure, params Value[] args) =>
         (Apply ?? throw new InvalidOperationException("no interpreter is installed to apply closures (Host.Apply)"))(closure, args);
 
+    /// <summary>Diagnostic output of the primitives, as the active interpreter's session asked for.</summary>
+    public static RuntimeDiagnostics Diagnostics { get; set; } = RuntimeDiagnostics.None;
+
     /// <summary>The Lean call stack of the current thread, for diagnostics (empty unless the interpreter tracks frames).</summary>
     public static Func<string> DescribeStack { get; set; } = () => "";
 

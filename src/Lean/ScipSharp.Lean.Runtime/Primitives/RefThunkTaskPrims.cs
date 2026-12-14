@@ -190,9 +190,8 @@ internal static class RefThunkTaskPrims
     }
 
     [LeanExtern("lean_io_promise_new")]
-    private static Value PromiseNew(ReadOnlySpan<Value> a) => Value.Of(new PromiseObject { Kind = s_debugTasks ? "promise@" + Host.DescribeStack() : "promise" });
+    private static Value PromiseNew(ReadOnlySpan<Value> a) => Value.Of(new PromiseObject { Kind = Host.Diagnostics.DebugTasks ? "promise@" + Host.DescribeStack() : "promise" });
 
-    private static readonly bool s_debugTasks = System.Environment.GetEnvironmentVariable("SCIP_DEBUG_TASKS") is not null;
 
     [LeanExtern("lean_io_promise_resolve")]
     private static Value PromiseResolve(ReadOnlySpan<Value> a)
@@ -459,7 +458,7 @@ public static class TaskScheduler
             {
                 blocked = [.. s_blocked];
             }
-            if (System.Environment.GetEnvironmentVariable("SCIP_DEBUG_TASKS") is not null)
+            if (Host.Diagnostics.DebugTasks)
             {
                 Console.Error.WriteLine($"[tasks] all {blocked.Count} threads blocked, nothing queued:");
                 foreach (Waiter w in blocked)

@@ -34,14 +34,13 @@ public static class CompactedRegionPrims
     /// <summary>Time spent mapping and materializing files read (diagnostics).</summary>
     public static readonly System.Diagnostics.Stopwatch ReadTime = new();
 
-    private static readonly bool s_traceReads = Environment.GetEnvironmentVariable("SCIP_TRACE_READS") is not null;
 
     /// <summary><c>CompactedRegion.read fname depRegions</c>: <c>IO (α × CompactedRegion)</c>.</summary>
     [LeanExtern("lean_compacted_region_read")]
     private static Value Read(ReadOnlySpan<Value> a)
     {
         string path = a[^3].As<StringObject>().ToString();
-        if (s_traceReads)
+        if (Host.Diagnostics.TraceRegionReads)
         {
             Console.Error.WriteLine($"[read] {path} deps={a[^2].As<ArrayObject>().Size}");
         }

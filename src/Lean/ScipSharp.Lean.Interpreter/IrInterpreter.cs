@@ -22,9 +22,13 @@ public sealed class IrInterpreter
     private readonly IrLibrary library;
 
     /// <summary>An interpreter over <paramref name="library"/>; it becomes the <see cref="Host"/> that primitives call back into.</summary>
-    public IrInterpreter(IrLibrary library)
+    public IrInterpreter(IrLibrary library, LeanSessionOptions? options = null)
     {
         this.library = library;
+        Options = options ?? LeanSessionOptions.Default;
+        _profile = Options.Profile;
+        _traceFrames = Options.TraceFrames;
+        CompileThreshold = !Options.Compile || _profile || _traceFrames ? int.MaxValue : Options.CompileThreshold;
         if (Version.TryParse(library.LeanVersion.Split('-', '+')[0], out Version? v))
         {
             _version = v;
@@ -47,6 +51,7 @@ public sealed class IrInterpreter
         Host.State = _state;
         Host.LeanVersion = _version;
         Host.DescribeStack = () => string.Join(" < ", CurrentFrames.Reverse().Take(12));
+        Host.Diagnostics = Options.Runtime;
     }
 
     private readonly Dictionary<Name, Value> _closedTerms = new();
@@ -632,10 +637,14 @@ public sealed class IrInterpreter
 
     // ------------------------------------------------------------------ execution
 
-    private static readonly bool s_traceFrames = System.Environment.GetEnvironmentVariable("SCIP_DEBUG_FRAMES") is not null;
+    /// <summary>How this interpreter runs: compiler, profiling, diagnostics.</summary>
+    public LeanSessionOptions Options { get; }
+
+    private readonly bool _traceFrames;
+    private readonly bool _profile;
     [ThreadStatic] private static List<Name>? t_frames;
 
-    /// <summary>The Lean functions running on this thread, innermost last (only with <c>SCIP_DEBUG_FRAMES</c> set).</summary>
+    /// <summary>The Lean functions running on this thread, innermost last (only with <see cref="LeanSessionOptions.TraceFrames"/>).</summary>
     public static IReadOnlyList<Name> CurrentFrames => t_frames ?? [];
 
     private Value Run(FDecl decl, Value[] args)
@@ -659,11 +668,11 @@ public sealed class IrInterpreter
 
     private Value RunIn(FDecl decl, Value[] args)
     {
-        if (s_profile)
+        if (_profile)
         {
             return Profiled(decl, args);
         }
-        if (s_traceFrames)
+        if (_traceFrames)
         {
             (t_frames ??= []).Add(decl.Name);
             try
@@ -685,7 +694,6 @@ public sealed class IrInterpreter
         }
     }
 
-    private static readonly bool s_profile = System.Environment.GetEnvironmentVariable("SCIP_PROFILE") is not null;
 
     /// <summary>Per Lean function (the frame's entry function; tail calls stay with it): calls, inclusive and exclusive ticks.</summary>
     public static readonly System.Collections.Concurrent.ConcurrentDictionary<Name, long[]> Profile = new();
@@ -911,11 +919,11 @@ public sealed class IrInterpreter
 
     // ------------------------------------------------------------------ tier 1 (compiled IR)
 
-    /// <summary>Calls after which a function is compiled to IL (<c>SCIP_LEAN_JIT_THRESHOLD</c>); <c>SCIP_LEAN_JIT=0</c> keeps everything interpreted.</summary>
-    public int CompileThreshold { get; set; } = s_jitDisabled ? int.MaxValue
-        : int.TryParse(System.Environment.GetEnvironmentVariable("SCIP_LEAN_JIT_THRESHOLD"), out int t) ? t : 500;
-
-    private static readonly bool s_jitDisabled = System.Environment.GetEnvironmentVariable("SCIP_LEAN_JIT") == "0" || s_profile || s_traceFrames;
+    /// <summary>
+    /// Calls after which a function is compiled to IL; <see cref="int.MaxValue"/> keeps everything interpreted. Starts
+    /// from <see cref="LeanSessionOptions.CompileThreshold"/> (or off, when the options turn the compiler off).
+    /// </summary>
+    public int CompileThreshold { get; set; }
 
     /// <summary>Statistics: functions compiled, and those that could not be.</summary>
     public int CompiledCount { get; private set; }
