@@ -5,7 +5,11 @@ namespace ScipSharp.Indexer.Clang;
 /// <summary>Receives definitions and references found by <see cref="CppParser"/>.</summary>
 public interface IOccurrenceSink
 {
-    void Emit(Tok at, Entity entity, bool definition);
+    /// <summary>
+    /// An occurrence of <paramref name="entity"/> at <paramref name="at"/>, with the access bits of a reference to data and what the
+    /// reference does (<see cref="OccurrenceRole"/>).
+    /// </summary>
+    void Emit(Tok at, Entity entity, bool definition, SymbolRole access, OccurrenceRole roles);
 }
 
 /// <summary>
@@ -291,12 +295,26 @@ public sealed partial class CppParser
         return s;
     }
 
-    private void Emit(Tok at, Entity e, bool def)
+    /// <summary>
+    /// Emits an occurrence; a reference also gets the roles its tokens say (<see cref="RolesAt"/>, <see cref="AccessAt"/>) besides
+    /// <paramref name="roles"/>, unless <paramref name="tokenRoles"/> is off: a declaration that is not a definition, or a
+    /// constructor named at a token that is not its call (the variable of <c>D d(1)</c>).
+    /// </summary>
+    private void Emit(Tok at, Entity e, bool def, OccurrenceRole roles = OccurrenceRole.UnspecifiedOccurrenceRole, bool tokenRoles = true)
     {
-        if (!e.Silent)
+        if (e.Silent)
         {
-            _sink.Emit(at, e, def);
+            return;
         }
+
+        var access = SymbolRole.UnspecifiedSymbolRole;
+        if (!def && tokenRoles && IndexOf(at) is var k and >= 0)
+        {
+            roles |= RolesAt(k, e);
+            access = AccessAt(k, e);
+        }
+
+        _sink.Emit(at, e, def, access, roles);
     }
 
     // ---- declarations --------------------------------------------------------------------------------------
@@ -867,7 +885,7 @@ public sealed partial class CppParser
             ent.TemplateScope ??= scope;
         }
 
-        Emit(nameTok, ent, isDef && !(scope.Kind == SKind.Template && scope.ExplicitSpecialization));
+        Emit(nameTok, ent, isDef && !(scope.Kind == SKind.Template && scope.ExplicitSpecialization), tokenRoles: false);
         if (isDef && scope.Kind == SKind.Template && scope.ExplicitSpecialization)
         {
             Emit(nameTok, ent, true);
@@ -925,6 +943,7 @@ public sealed partial class CppParser
                             ent.Bases.Add(br);
                         }
 
+                        NotConstructed(s0, e0);
                         Defer(() => Scan(scope, s0, e0));
                         segStart = k + 1;
                     }
@@ -1389,7 +1408,7 @@ public sealed partial class CppParser
             }
 
             def = !isExtern || hasInit;
-            Emit(nameTok, ent, def || kind == EKind.Typedef);
+            Emit(nameTok, ent, def || kind == EKind.Typedef, tokenRoles: false);
             ent.Defined |= def;
 
             if (typeStart >= 0 && first && typeEnd > typeStart)
@@ -1724,7 +1743,7 @@ public sealed partial class CppParser
             ent.SymbolKind = SymbolInformation.Types.Kind.TypeAlias;
         }
 
-        Emit(nameTokForEmit, ent, isDef && !friend);
+        Emit(nameTokForEmit, ent, isDef && !friend, tokenRoles: false);
         ent.Defined |= isDef;
 
         // --- deferred scanning: qualifiers, return type, params, body
@@ -1827,6 +1846,7 @@ public sealed partial class CppParser
 
                 if (open > i && (P(open, "(") || P(open, "{")) && M(open) > open)
                 {
+                    NotConstructed(i, j + 1);
                     List<Entity>? cands = null;
                     if (i == j && cls is not null)
                     {
@@ -1835,7 +1855,8 @@ public sealed partial class CppParser
 
                     if (cands is { Count: > 0 })
                     {
-                        Emit(_t[i], cands[0], false);
+                        // a member initializer initializes the member: no access role
+                        Emit(_t[i], cands[0], false, tokenRoles: false);
                     }
                     else
                     {

@@ -37,8 +37,11 @@ public sealed record Macro(string Name, List<string>? Params, bool Variadic, Lis
 
 public sealed record IncludeEvent(int File, int Line, int Col, int Len, int TargetFile);
 
-/// <summary>A macro definition (<see cref="Def"/>) or use at the given token.</summary>
-public sealed record MacroEvent(Tok At, Macro Macro, bool Def);
+/// <summary>
+/// A macro definition (<see cref="Def"/>) or use at the given token; <see cref="Expanded"/> when the use was expanded (not a
+/// <c>#ifdef</c> / <c>defined()</c> test).
+/// </summary>
+public sealed record MacroEvent(Tok At, Macro Macro, bool Def, bool Expanded = false);
 
 /// <summary>
 /// Native C/C++ preprocessor: conditional compilation with <c>#if</c> expression evaluation, object- and function-like
@@ -165,7 +168,7 @@ public sealed class Preprocessor(FileTable files, IReadOnlyList<string> includeD
                 var consumed = TryExpand(toks, i, m, [], out var expansion);
                 if (consumed > 0)
                 {
-                    MacroEvents.Add(new MacroEvent(t, m, false));
+                    MacroEvents.Add(new MacroEvent(t, m, false, Expanded: true));
                     Output.AddRange(expansion);
                     i += consumed;
                     continue;
