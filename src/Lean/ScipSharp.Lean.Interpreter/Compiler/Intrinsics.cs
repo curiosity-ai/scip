@@ -156,6 +156,42 @@ public static class Intrinsics
         return v;
     }
 
+    /// <summary><c>a[i]!</c>: the element, or the default (the <c>Inhabited</c> instance, first) when out of range.</summary>
+    [Intrinsic("lean_array_get_borrowed")]
+    public static Value ArrayGetOrDefaultBorrowed(Value dflt, Value a, Value i)
+    {
+        ArrayObject arr = a.As<ArrayObject>();
+        return i.Obj is null && i.Bits < (ulong)arr.Size ? arr.Get((int)i.Bits) : dflt;
+    }
+
+    [Intrinsic("lean_array_get")]
+    public static Value ArrayGetOrDefault(Value dflt, Value a, Value i)
+    {
+        Value v = ArrayGetOrDefaultBorrowed(dflt, a, i);
+        Rc.Inc(v);
+        return v;
+    }
+
+    /// <summary><c>Array.push</c>: in place when the array is exclusive (array and element owned).</summary>
+    [Intrinsic("lean_array_push")]
+    public static Value ArrayPush(Value a, Value v)
+    {
+        ArrayObject r = ArrayPrims.Writable(a, 1);
+        r.Data[r.Size++] = v;
+        return Value.Of(r);
+    }
+
+    [Intrinsic("lean_array_uset")]
+    [Intrinsic("lean_array_fset")]
+    public static Value ArraySet(Value a, Value i, Value v)
+    {
+        ArrayObject r = ArrayPrims.Writable(a);
+        int k = (int)i.Bits;
+        Rc.Dec(r.Data[k]);
+        r.Data[k] = v;
+        return Value.Of(r);
+    }
+
     // ---- objects
 
     [Intrinsic("lean_ptr_addr")]

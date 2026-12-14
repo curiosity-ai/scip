@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace ScipSharp.Lean.Runtime;
 
@@ -53,8 +54,13 @@ public readonly struct Value : IEquatable<Value>
         _ => throw new InvalidCastException($"expected a Nat, found {Obj.GetType().Name}"),
     };
 
-    public T As<T>() where T : LeanObject => Obj as T ?? (Obj is DeferredObject d ? d.Force().As<T>()
-        : throw new InvalidCastException($"expected {typeof(T).Name}, found {(Obj is null ? $"scalar {Bits}" : Obj.GetType().Name)}"));
+    /// <summary>The object as <typeparamref name="T"/> (forcing a deferred one). Inlined, so the test is one exact type check where the call site names a sealed type.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public T As<T>() where T : LeanObject => Obj is T t ? t : AsSlow<T>();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private T AsSlow<T>() where T : LeanObject => Obj is DeferredObject d ? d.Force().As<T>()
+        : throw new InvalidCastException($"expected {typeof(T).Name}, found {(Obj is null ? $"scalar {Bits}" : Obj.GetType().Name)}");
 
     public bool Equals(Value other) => ReferenceEquals(Obj, other.Obj) && Bits == other.Bits;
 

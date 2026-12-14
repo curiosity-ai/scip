@@ -77,6 +77,11 @@ public sealed class IrInterpreter
         /// <summary>The value of a closed term compiled during the session (library closed terms are cached by name).</summary>
         public Value? Closed;
 
+        /// <summary>A library closed term's value as <see cref="ClosedFor"/> last computed it (valid while its epoch is current).</summary>
+        public Value ClosedValue;
+        public IrInterpreter? ClosedFor;
+        public int ClosedEpoch;
+
         /// <summary>The compiled body (tier 1), valid for <see cref="CompiledFor"/> only (it calls back into that interpreter).</summary>
         public Func<Value[], Value>? Compiled;
         public IrInterpreter? CompiledFor;
@@ -502,6 +507,19 @@ public sealed class IrInterpreter
 
     /// <summary>A nullary function: a closed term, evaluated once and kept as a persistent object.</summary>
     private Value ClosedTerm(Function f)
+    {
+        if (ReferenceEquals(f.ClosedFor, this) && f.ClosedEpoch == _epoch)
+        {
+            return f.ClosedValue; // compiled code reads constants often: no dictionary lookup by name
+        }
+        Value v = ClosedTermSlow(f);
+        f.ClosedValue = v;
+        f.ClosedFor = this;
+        f.ClosedEpoch = _epoch;
+        return v;
+    }
+
+    private Value ClosedTermSlow(Function f)
     {
         if (f.Decl.Origin is not null)
         {

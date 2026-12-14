@@ -33,8 +33,18 @@ public static class Exprs
         return (h & uint.MaxValue) | (hasMVar ? 1UL << 32 : 0) | (hasParam ? 1UL << 33 : 0) | depth << 40;
     }
 
+    /// <remarks>
+    /// The node takes a reference to each child: the C# helpers that build nodes (<c>instantiate</c>, <c>abstract</c>,
+    /// <c>instantiateMVars</c>, the kernel bridge) reuse existing subterms and share cached results between parents. A fresh
+    /// child is then counted once too many, which only keeps it from being updated in place; too few would let a shared
+    /// object look exclusive to Lean code that reuses exclusive objects in place.
+    /// </remarks>
     private static Value Node(int tag, Value[] objs, ulong data, int extraScalarBytes = 0, byte extra = 0)
     {
+        foreach (Value child in objs)
+        {
+            Rc.Inc(child);
+        }
         var scalars = new byte[8 + extraScalarBytes];
         BitConverter.TryWriteBytes(scalars, data);
         if (extraScalarBytes > 0)
@@ -210,14 +220,60 @@ public static class Exprs
                 }
                 return c.Tag == ExprPrims.Lam ? Lam(c.Objs[0], children[0], children[1], c.Scalars![8]) : ForallE(c.Objs[0], children[0], children[1], c.Scalars![8]);
             case ExprPrims.LetE:
-                return Same(c.Objs[1], children[0]) && Same(c.Objs[2], children[1]) && Same(c.Objs[3], children[2]) ? e
-                    : LetE(c.Objs[0], children[0], children[1], children[2], c.Scalars![8] != 0);
+                if (Same(c.Objs[1], children[0]) && Same(c.Objs[2], children[1]) && Same(c.Objs[3], children[2]))
+                {
+                    return e;
+                }
+                return LetE(c.Objs[0], children[0], children[1], children[2], c.Scalars![8] != 0);
             case ExprPrims.MData:
                 return Same(c.Objs[1], children[0]) ? e : MData(c.Objs[0], children[0]);
             case ExprPrims.Proj:
                 return Same(c.Objs[2], children[0]) ? e : Proj(c.Objs[0], c.Objs[1], children[0]);
             default:
                 return e;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="x"/> with each expression child replaced by <paramref name="visit"/>(child, offset under it): the
+    /// node itself when nothing changed. Like <see cref="Children"/> then <see cref="Update"/>, without the array.
+    /// </summary>
+    public static Value Rebuild(Value x, CtorObject c, int offset, Func<Value, int, Value> visit)
+    {
+        Value[] o = c.Objs;
+        switch (c.Tag)
+        {
+            case ExprPrims.App:
+                {
+                    Value f = visit(o[0], offset), a = visit(o[1], offset);
+                    return Same(f, o[0]) && Same(a, o[1]) ? x : App(f, a);
+                }
+            case ExprPrims.Lam or ExprPrims.ForallE:
+                {
+                    Value t = visit(o[1], offset), b = visit(o[2], offset + 1);
+                    if (Same(t, o[1]) && Same(b, o[2]))
+                    {
+                        return x;
+                    }
+                    return c.Tag == ExprPrims.Lam ? Lam(o[0], t, b, c.Scalars![8]) : ForallE(o[0], t, b, c.Scalars![8]);
+                }
+            case ExprPrims.LetE:
+                {
+                    Value t = visit(o[1], offset), v = visit(o[2], offset), b = visit(o[3], offset + 1);
+                    return Same(t, o[1]) && Same(v, o[2]) && Same(b, o[3]) ? x : LetE(o[0], t, v, b, c.Scalars![8] != 0);
+                }
+            case ExprPrims.MData:
+                {
+                    Value e = visit(o[1], offset);
+                    return Same(e, o[1]) ? x : MData(o[0], e);
+                }
+            case ExprPrims.Proj:
+                {
+                    Value e = visit(o[2], offset);
+                    return Same(e, o[2]) ? x : Proj(o[0], o[1], e);
+                }
+            default:
+                return x;
         }
     }
 

@@ -322,7 +322,23 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
     }
 
     /// <summary>Names by their stored hash; <see cref="s_names"/> holds the rare ones whose hash another name took first.</summary>
-    private static readonly Dictionary<ulong, CtorObject> s_namesByHash = new(1 << 18);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, CtorObject> s_namesByHash = new(Environment.ProcessorCount, 1 << 18);
+
+    /// <summary>A name whose stored hash another name took first.</summary>
+    private CtorObject Collided(ulong n, int tag, LeanObject? prefix, ulong c, ulong hash)
+    {
+        var key = new NameKey(prefix, tag == 1 ? ReadString(c) : null, tag == 1 ? 0 : Unbox(c), hash);
+        lock (s_names)
+        {
+            if (!s_names.TryGetValue(key, out CtorObject? obj))
+            {
+                obj = NewName(n, tag, prefix, c);
+                s_names.Add(key, obj);
+                Interlocked.Increment(ref ObjectsMaterialized);
+            }
+            return obj;
+        }
+    }
 
     [ThreadStatic] private static List<ulong>? t_chain;
 
@@ -349,7 +365,6 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
         {
             co.Rc = 0;
         }
-        Interlocked.Increment(ref ObjectsMaterialized);
         return new CtorObject(tag, [prefix is null ? Value.Box(0) : Value.Of(prefix), component], new ReadOnlySpan<byte>(At(n + 24, 8), 8).ToArray()) { Rc = 0 };
     }
 
@@ -409,23 +424,26 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
             ulong c = Field(n, 1);
             int tag = Tag(n);
             ulong hash = *(ulong*)At(n + 24);
-            CtorObject? obj;
-            lock (s_names)
+            // by the hash Lean stored (distinct for all of core's and Mathlib's names), confirmed against the bytes in the
+            // file; lock-free, as import workers intern names concurrently
+            if (s_namesByHash.TryGetValue(hash, out CtorObject? obj))
             {
-                // by the hash Lean stored (distinct for all of core's names), confirmed against the bytes in the file
-                if (s_namesByHash.TryGetValue(hash, out obj) && !SameName(obj, tag, prefix, c))
+                if (!SameName(obj, tag, prefix, c))
                 {
-                    var key = new NameKey(prefix, tag == 1 ? ReadString(c) : null, tag == 1 ? 0 : Unbox(c), hash);
-                    if (!s_names.TryGetValue(key, out obj))
-                    {
-                        obj = NewName(n, tag, prefix, c);
-                        s_names.Add(key, obj);
-                    }
+                    obj = Collided(n, tag, prefix, c, hash);
                 }
-                else if (obj is null)
+            }
+            else
+            {
+                CtorObject made = NewName(n, tag, prefix, c);
+                obj = s_namesByHash.GetOrAdd(hash, made);
+                if (ReferenceEquals(obj, made))
                 {
-                    obj = NewName(n, tag, prefix, c);
-                    s_namesByHash.Add(hash, obj);
+                    Interlocked.Increment(ref ObjectsMaterialized);
+                }
+                else if (!SameName(obj, tag, prefix, c))
+                {
+                    obj = Collided(n, tag, prefix, c, hash);
                 }
             }
             PartOf(n).Objects.TryAdd(n, obj);
@@ -496,11 +514,23 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph, IDeferre
         {
             _defer = DeferredValues(root);
             _deferArrays = _defer is null ? null : EntryArrays(root);
-            _placeholders = _defer is null ? null : new Dictionary<ulong, DeferredObject>(_defer.Count + (int)Math.Min(_parts[^1].Length / 256, 1 << 22));
-            // with constants' types and values deferred, about one object per 200 bytes of a module's file is materialized now
+            _placeholders = _defer is null ? null : new Dictionary<ulong, DeferredObject>(_defer.Count);
+            // with constants' types and values deferred, core and Mathlib materialize about one object per 240 bytes of an
+            // .olean or .ir part and one per 700-1000 bytes of the .server and .private parts (mostly proofs, deferred)
             Part own = _parts[^1];
-            own.Objects.EnsureCapacity((int)Math.Min(own.Length / 192, 1 << 22));
-            return Materialize(root);
+            bool dense = own.Path.EndsWith(".olean", StringComparison.Ordinal) || own.Path.EndsWith(".ir", StringComparison.Ordinal);
+            own.Objects.EnsureCapacity((int)Math.Min(own.Length / (dense ? 256 : 1024), 1 << 22));
+            try
+            {
+                return Materialize(root);
+            }
+            finally
+            {
+                // only the module's top level defers anything: values forced later are read in full, so these can go
+                _defer = null;
+                _deferArrays = null;
+                _placeholders = null;
+            }
         }
     }
 

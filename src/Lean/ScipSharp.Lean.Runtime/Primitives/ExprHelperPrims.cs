@@ -23,7 +23,9 @@ internal static class ExprHelperPrims
         {
             return e;
         }
-        var cache = new Dictionary<(object, int), Value>();
+        var cache = new ExprVisitCache();
+        Func<Value, int, Value>? visit = null;
+        visit = Visit; // one delegate for the whole traversal
         return Visit(e, 0);
 
         Value Visit(Value x, int offset)
@@ -46,18 +48,13 @@ internal static class ExprHelperPrims
                 }
                 return Exprs.BVar(idx - (ulong)n);
             }
-            if (cache.TryGetValue((c, offset), out Value done))
+            if (cache.TryGet(c, offset, out Value done))
             {
                 return done;
             }
             RuntimeHelpers.EnsureSufficientExecutionStack();
-            Value[] kids = Exprs.Children(x);
-            for (int i = 0; i < kids.Length; i++)
-            {
-                kids[i] = Visit(kids[i], offset + Exprs.ChildOffset(c.Tag, i));
-            }
-            Value r = Exprs.Update(x, kids);
-            cache[(c, offset)] = r;
+            Value r = Exprs.Rebuild(x, c, offset, visit!);
+            cache.Add(c, offset, r);
             return r;
         }
     }
@@ -73,7 +70,9 @@ internal static class ExprHelperPrims
         {
             return e;
         }
-        var cache = new Dictionary<(object, int), Value>();
+        var cache = new ExprVisitCache();
+        Func<Value, int, Value>? visit = null;
+        visit = Visit; // one delegate for the whole traversal
         return Visit(e, 0);
 
         Value Visit(Value x, int offset)
@@ -88,18 +87,13 @@ internal static class ExprHelperPrims
                 ulong idx = c.Objs[0].Bits;
                 return idx >= (ulong)(s + offset) ? Exprs.BVar(up ? idx + (ulong)d : idx - (ulong)d) : x;
             }
-            if (cache.TryGetValue((c, offset), out Value done))
+            if (cache.TryGet(c, offset, out Value done))
             {
                 return done;
             }
             RuntimeHelpers.EnsureSufficientExecutionStack();
-            Value[] kids = Exprs.Children(x);
-            for (int i = 0; i < kids.Length; i++)
-            {
-                kids[i] = Visit(kids[i], offset + Exprs.ChildOffset(c.Tag, i));
-            }
-            Value r = Exprs.Update(x, kids);
-            cache[(c, offset)] = r;
+            Value r = Exprs.Rebuild(x, c, offset, visit!);
+            cache.Add(c, offset, r);
             return r;
         }
     }
@@ -224,7 +218,9 @@ internal static class ExprHelperPrims
             return e;
         }
         Value[] vars = xs[..n].ToArray();
-        var cache = new Dictionary<(object, int), Value>();
+        var cache = new ExprVisitCache();
+        Func<Value, int, Value>? visit = null;
+        visit = Visit; // one delegate for the whole traversal
         return Visit(e, 0);
 
         Value Visit(Value x, int offset)
@@ -245,18 +241,13 @@ internal static class ExprHelperPrims
                 }
                 return x;
             }
-            if (cache.TryGetValue((c, offset), out Value done))
+            if (cache.TryGet(c, offset, out Value done))
             {
                 return done;
             }
             RuntimeHelpers.EnsureSufficientExecutionStack();
-            Value[] kids = Exprs.Children(x);
-            for (int i = 0; i < kids.Length; i++)
-            {
-                kids[i] = Visit(kids[i], offset + Exprs.ChildOffset(c.Tag, i));
-            }
-            Value r = Exprs.Update(x, kids);
-            cache[(c, offset)] = r;
+            Value r = Exprs.Rebuild(x, c, offset, visit!);
+            cache.Add(c, offset, r);
             return r;
         }
     }

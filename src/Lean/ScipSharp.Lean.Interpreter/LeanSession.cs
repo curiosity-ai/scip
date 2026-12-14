@@ -82,6 +82,9 @@ public sealed class LeanSession : IDisposable
         {
             var interpreter = new IrInterpreter(library);
             Host.AppPath = Path.Combine(sysroot, "bin", OperatingSystem.IsWindows() ? "lean.exe" : "lean");
+            // every file imports Init: read it on the other cores while the initializers run
+            ScipSharp.Lean.Runtime.Primitives.ImportPrefetch.Roots = [.. (searchPath ?? []).Select(Path.GetFullPath), lib];
+            ScipSharp.Lean.Runtime.Primitives.ImportPrefetch.Prefetch("Init");
             var init = new ModuleInitializer(interpreter).Run([Name.Of("Init"), Name.Of("Std"), Name.Of("Lean")]);
             if (init.Failures.Count > 0)
             {

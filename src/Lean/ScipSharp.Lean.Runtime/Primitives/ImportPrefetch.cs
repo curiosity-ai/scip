@@ -77,6 +77,23 @@ public static class ImportPrefetch
         }
     }
 
+    /// <summary>
+    /// Start reading <paramref name="module"/> (a module name such as <c>Init</c>) and its imports in the background, before
+    /// anything imports it: a session does this for <c>Init</c>, which every file imports, while its initializers run.
+    /// </summary>
+    public static void Prefetch(string module)
+    {
+        if (!s_enabled || Resolve(Path.Combine(module.Split('.'))) is not { } path || Key(path) is not { } key)
+        {
+            return;
+        }
+        if (s_modules.TryAdd(key, new Module()))
+        {
+            s_queue.Enqueue(key);
+            StartWorkers();
+        }
+    }
+
     /// <summary>Queue the imports of the module at <paramref name="key"/> (once).</summary>
     private static void Discover(string key, Module m, CompactedRegion? olean = null)
     {
@@ -109,6 +126,11 @@ public static class ImportPrefetch
         {
             return; // Lean reports it when it gets there
         }
+        StartWorkers();
+    }
+
+    private static void StartWorkers()
+    {
         while (!s_queue.IsEmpty)
         {
             int n = Volatile.Read(ref s_workers);
