@@ -3,7 +3,7 @@ using ScipSharp.Indexing;
 namespace ScipSharp.Indexer.Dart;
 
 /// <summary>Indexes one Dart package: parses every file, resolves references by name, emits documents.</summary>
-internal sealed class ProjectIndexer(string root, Action<string>? log, IIndexingProgress? progress = null)
+internal sealed partial class ProjectIndexer(string root, Action<string>? log, IIndexingProgress? progress = null)
 {
     private const string Scheme = "scip-dart";
     private const string Manager = "pub";
@@ -588,7 +588,15 @@ internal sealed class ProjectIndexer(string root, Action<string>? log, IIndexing
 
     // ---- document ---------------------------------------------------------------------------------------
 
-    private sealed record Occ(int Start, int Length, Decl? Target, string? Symbol, bool Definition, Decl? Def = null);
+    private sealed record Occ(
+        int            Start,
+        int            Length,
+        Decl?          Target,
+        string?        Symbol,
+        bool           Definition,
+        Decl?          Def          = null,
+        SymbolRole     Access       = SymbolRole.UnspecifiedSymbolRole,
+        OccurrenceRole Roles        = OccurrenceRole.UnspecifiedOccurrenceRole);
 
     private Document BuildDocument(FileModel f, string source)
     {
@@ -603,6 +611,7 @@ internal sealed class ProjectIndexer(string root, Action<string>? log, IIndexing
 
         ResolveReferences(f, occs);
         ResolveChains(f, occs);
+        AddRoles(f, occs);
         ResolveDirectives(f, occs);
         ResolveDocReferences(f, occs);
 
@@ -650,7 +659,12 @@ internal sealed class ProjectIndexer(string root, Action<string>? log, IIndexing
                 RecordExternal(ext, symbol);
             }
 
-            var occ = new Occurrence { Symbol = symbol, SymbolRoles = o.Definition ? (int)SymbolRole.Definition : 0 };
+            var occ = new Occurrence
+            {
+                Symbol          = symbol,
+                SymbolRoles     = (o.Definition ? (int)SymbolRole.Definition : 0) | (int)o.Access,
+                OccurrenceRoles = (int)o.Roles,
+            };
             SetRange(occ, lines.RangeOf(o.Start, o.Length));
             if (o.Def is { } def)
             {
