@@ -139,9 +139,9 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         T.ConstantInfo r = info.Tag switch
         {
             0 => new T.AxiomInfo(name, lps, type, Flag(val, 0)),
-            1 => new T.DefinitionInfo(name, lps, type, Expr(val.Objs[1], cache, null), Hints(val.Objs[2]), (T.DefinitionSafety)val.Scalars![0], Names(val.Objs[3])),
-            2 => new T.TheoremInfo(name, lps, type, Expr(val.Objs[1], cache, null), Names(val.Objs[2])),
-            3 => new T.OpaqueInfo(name, lps, type, Expr(val.Objs[1], cache, null), Flag(val, 0), Names(val.Objs[2])),
+            1 => new T.DefinitionInfo(name, lps, type, Expr(val.Get(1), cache, null), Hints(val.Objs[2]), (T.DefinitionSafety)val.Scalars![0], Names(val.Objs[3])),
+            2 => new T.TheoremInfo(name, lps, type, Expr(val.Get(1), cache, null), Names(val.Objs[2])),
+            3 => new T.OpaqueInfo(name, lps, type, Expr(val.Get(1), cache, null), Flag(val, 0), Names(val.Objs[2])),
             4 => new T.QuotInfo(name, lps, type, (T.QuotKind)val.Scalars![0]),
             5 => new T.InductiveInfo(name, lps, type, Nat(val.Objs[1]), Nat(val.Objs[2]), Names(val.Objs[3]), Names(val.Objs[4]), Nat(val.Objs[5]),
                 isRec: Flag(val, 0), isUnsafe: Flag(val, 1), isReflexive: Flag(val, 2)),
@@ -194,12 +194,12 @@ public sealed class KernelBridge(IrInterpreter interpreter)
             case 2:
                 {
                     var (name, lps, type, val) = Head(d.Objs[0], cache);
-                    return new T.TheoremDecl(name, lps, type, Expr(val.Objs[1], cache, null), Names(val.Objs[2]));
+                    return new T.TheoremDecl(name, lps, type, Expr(val.Get(1), cache, null), Names(val.Objs[2]));
                 }
             case 3:
                 {
                     var (name, lps, type, val) = Head(d.Objs[0], cache);
-                    return new T.OpaqueDecl(name, lps, type, Expr(val.Objs[1], cache, null), Flag(val, 0), Names(val.Objs[2]));
+                    return new T.OpaqueDecl(name, lps, type, Expr(val.Get(1), cache, null), Flag(val, 0), Names(val.Objs[2]));
                 }
             case 5:
                 {
@@ -241,7 +241,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
     private T.DefinitionDecl Definition(Value valObj, Dictionary<object, T.Expr> cache)
     {
         var (name, lps, type, val) = Head(valObj, cache);
-        return new T.DefinitionDecl(name, lps, type, Expr(val.Objs[1], cache, null), Hints(val.Objs[2]), (T.DefinitionSafety)val.Scalars![0], Names(val.Objs[3]));
+        return new T.DefinitionDecl(name, lps, type, Expr(val.Get(1), cache, null), Hints(val.Objs[2]), (T.DefinitionSafety)val.Scalars![0], Names(val.Objs[3]));
     }
 
     // ------------------------------------------------------------------ Tenet → runtime

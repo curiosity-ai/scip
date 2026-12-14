@@ -59,13 +59,13 @@ public sealed class RuntimeObjectGraph : IObjectGraph
 
     public int NumObjs(ulong obj) => ((CtorObject)Obj(obj)).Objs.Length;
 
-    public ulong Field(ulong obj, int i) => Handle(((CtorObject)Obj(obj)).Objs[i]);
+    public ulong Field(ulong obj, int i) => Handle(((CtorObject)Obj(obj)).Get(i));
 
     public byte ScalarU8(ulong obj, int offset) => ((CtorObject)Obj(obj)).Scalars![offset];
 
     public long ArraySize(ulong arr) => ((ArrayObject)Obj(arr)).Size;
 
-    public ulong ArrayElement(ulong arr, long i) => Handle(((ArrayObject)Obj(arr)).Data[i]);
+    public ulong ArrayElement(ulong arr, long i) => Handle(((ArrayObject)Obj(arr)).Get((int)i));
 
     public string ReadString(ulong v) => ((StringObject)Obj(v)).ToString();
 

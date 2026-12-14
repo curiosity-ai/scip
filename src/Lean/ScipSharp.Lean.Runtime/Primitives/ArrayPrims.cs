@@ -62,12 +62,12 @@ public static class ArrayPrims
 
     /// <summary><c>Array.get</c> with a proof: borrowed array, borrowed result (the caller increments it if it keeps it).</summary>
     [LeanExtern("lean_array_fget_borrowed")]
-    private static Value FGetBorrowed(ReadOnlySpan<Value> a) => A(a[^2]).Data[(int)a[^1].Bits];
+    private static Value FGetBorrowed(ReadOnlySpan<Value> a) => A(a[^2]).Get((int)a[^1].Bits);
 
     [LeanExtern("lean_array_fget")]
     private static Value FGet(ReadOnlySpan<Value> a)
     {
-        Value v = A(a[^2]).Data[(int)a[^1].Bits];
+        Value v = A(a[^2]).Get((int)a[^1].Bits);
         Rc.Inc(v);
         return v;
     }
@@ -77,7 +77,7 @@ public static class ArrayPrims
     private static Value GetBorrowed(ReadOnlySpan<Value> a)
     {
         ArrayObject arr = A(a[^2]);
-        return a[^1].IsScalar && a[^1].Bits < (ulong)arr.Size ? arr.Data[(int)a[^1].Bits] : a[^3];
+        return a[^1].IsScalar && a[^1].Bits < (ulong)arr.Size ? arr.Get((int)a[^1].Bits) : a[^3];
     }
 
     [LeanExtern("lean_array_get")]
@@ -193,8 +193,9 @@ public static class ArrayPrims
         Value list = Value.Box(0); // List.nil
         for (int i = arr.Size - 1; i >= 0; i--)
         {
-            Rc.Inc(arr.Data[i]);
-            list = Value.Of(new CtorObject(1, [arr.Data[i], list]));
+            Value v = arr.Get(i);
+            Rc.Inc(v);
+            list = Value.Of(new CtorObject(1, [v, list]));
         }
         Rc.Dec(a[^1]);
         return list;

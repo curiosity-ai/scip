@@ -789,7 +789,7 @@ public sealed class IrInterpreter
                     return Value.Of(new CtorObject(c.Info.Cidx, ArgValues(c.Args, x), scalarBytes == 0 ? null : new byte[scalarBytes]));
                 }
             case ProjExpr p:
-                return x[p.X].As<CtorObject>().Objs[p.I];
+                return x[p.X].As<CtorObject>().Get(p.I);
             case PapExpr p:
                 {
                     var target = (Callable)(p.Target ??= Resolve(p.Fn));

@@ -261,13 +261,15 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
                 case CtorObject c:
                     for (int i = 0; i < c.Objs.Length; i++)
                     {
-                        c.Objs[i] = Resolve(Field(a, i));
+                        c.Objs[i] = ResolveField(a, i);
                     }
                     break;
                 case ArrayObject arr:
+                    bool lazyArray = _deferArrays is { } dArr && dArr.Contains(a);
                     for (int i = 0; i < arr.Size; i++)
                     {
-                        arr.Data[i] = Resolve(ArrayElement(a, i));
+                        ulong e = ArrayElement(a, i);
+                        arr.Data[i] = lazyArray && Deferrable(e) && Cached(e) is null ? Placeholder(e) : Resolve(e);
                     }
                     break;
                 case ThunkObject t:
@@ -278,7 +280,125 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
         return Value.Of(PartOf(v).Objects[v]);
     }
 
-    private Value Resolve(ulong v) => IsScalar(v) ? Value.Box(Unbox(v)) : Value.Of(PartOf(v).Objects[v]);
+    private Value Resolve(ulong v)
+    {
+        if (IsScalar(v))
+        {
+            return Value.Box(Unbox(v));
+        }
+        return Value.Of(PartOf(v).Objects[v]);
+    }
+
+    /// <summary>Field <paramref name="i"/> of the constructor at <paramref name="a"/>: deferred if it is a <c>ConstantInfo</c> value not materialized by another path.</summary>
+    private Value ResolveField(ulong a, int i)
+    {
+        ulong v = Field(a, i);
+        if (i == 1 && _defer is { } defer && defer.Contains(a) && !IsScalar(v) && Cached(v) is null)
+        {
+            return Placeholder(v);
+        }
+        return Resolve(v);
+    }
+
+    private Value Placeholder(ulong v)
+    {
+        if (!_placeholders!.TryGetValue(v, out DeferredObject? d))
+        {
+            ulong addr = v;
+            _placeholders[v] = d = new DeferredObject(() => Force(addr)) { Rc = 0 };
+        }
+        return Value.Of(d);
+    }
+
+    /// <summary>An entry worth deferring: a record (constructor with three or more fields), not a name or a small pair.</summary>
+    private bool Deferrable(ulong e) => !IsScalar(e) && Tag(e) <= TagMaxCtor && NumObjs(e) >= 3;
+
+    private HashSet<ulong>? _deferArrays;
+
+    // ------------------------------------------------------------------ deferred ConstantInfo values
+
+    private HashSet<ulong>? _defer;
+    private Dictionary<ulong, DeferredObject>? _placeholders;
+
+    /// <summary>
+    /// Materialize a module's root (<c>ModuleData</c>) leaving every definition body, theorem proof and opaque value of its
+    /// <c>constants</c> deferred (<see cref="DeferredObject"/>): materialized when first read. For any other root (an
+    /// <c>.ir</c> file) this is <see cref="Materialize"/>.
+    /// </summary>
+    public Value MaterializeModule(ulong root)
+    {
+        lock (this)
+        {
+            _defer = DeferredValues(root);
+            _deferArrays = _defer is null ? null : EntryArrays(root);
+            _placeholders = _defer is null ? null : [];
+            return Materialize(root);
+        }
+    }
+
+    private Value Force(ulong addr)
+    {
+        lock (this)
+        {
+            return Materialize(addr);
+        }
+    }
+
+    /// <summary>The entry arrays of a <c>ModuleData</c>'s environment extensions (<c>entries : Array (Name × Array EnvExtensionEntry)</c>).</summary>
+    private HashSet<ulong> EntryArrays(ulong root)
+    {
+        var arrays = new HashSet<ulong>();
+        ulong entries = Field(root, 4);
+        if (IsScalar(entries) || Tag(entries) != TagArray)
+        {
+            return arrays;
+        }
+        for (long i = 0; i < ArraySize(entries); i++)
+        {
+            ulong pair = ArrayElement(entries, i);
+            if (!IsScalar(pair) && Tag(pair) == 0 && NumObjs(pair) == 2 && Field(pair, 1) is var arr && !IsScalar(arr) && Tag(arr) == TagArray)
+            {
+                arrays.Add(arr);
+            }
+        }
+        return arrays;
+    }
+
+    /// <summary>
+    /// The addresses of a <c>ModuleData</c>'s <c>DefinitionVal</c>/<c>TheoremVal</c>/<c>OpaqueVal</c> records, whose field 1
+    /// (<c>value</c>) is deferred; null when <paramref name="root"/> is not shaped as one
+    /// (<c>ModuleData</c>'s object fields: imports, constNames, constants, extraConstNames, entries).
+    /// </summary>
+    private HashSet<ulong>? DeferredValues(ulong root)
+    {
+        if (IsScalar(root) || Tag(root) != 0 || NumObjs(root) != 5)
+        {
+            return null;
+        }
+        ulong names = Field(root, 1), constants = Field(root, 2);
+        if (IsScalar(names) || IsScalar(constants) || Tag(names) != TagArray || Tag(constants) != TagArray || ArraySize(names) != ArraySize(constants))
+        {
+            return null;
+        }
+        var defer = new HashSet<ulong>();
+        for (long i = 0; i < ArraySize(constants); i++)
+        {
+            ulong info = ArrayElement(constants, i);
+            if (IsScalar(info) || Tag(info) > 7 || NumObjs(info) != 1)
+            {
+                return null;
+            }
+            if (Tag(info) is 1 or 2 or 3) // defnInfo, thmInfo, opaqueInfo
+            {
+                ulong val = Field(info, 0);
+                if (!IsScalar(val) && NumObjs(val) >= 3)
+                {
+                    defer.Add(val);
+                }
+            }
+        }
+        return defer;
+    }
 
     private LeanObject? Cached(ulong a) => PartOf(a).Objects.GetValueOrDefault(a);
 
@@ -312,7 +432,10 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
                     }
                     for (int i = 0; i < n; i++)
                     {
-                        todo.Push(Field(a, i));
+                        if (i != 1 || _defer is null || !_defer.Contains(a))
+                        {
+                            todo.Push(Field(a, i));
+                        }
                     }
                     byte[]? scalars = scalarBytes == 0 ? null : new ReadOnlySpan<byte>(At(a + 8 + 8 * (ulong)n, scalarBytes), scalarBytes).ToArray();
                     return new CtorObject(tag, new Value[n], scalars);
@@ -320,9 +443,14 @@ public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph
             case TagArray:
                 {
                     long count = (long)*(ulong*)At(a + 8);
+                    bool lazy = _deferArrays is { } da && da.Contains(a);
                     for (long i = 0; i < count; i++)
                     {
-                        todo.Push(ArrayElement(a, i));
+                        ulong e = ArrayElement(a, i);
+                        if (!lazy || !Deferrable(e))
+                        {
+                            todo.Push(e);
+                        }
                     }
                     return new ArrayObject(new Value[count], (int)count);
                 }

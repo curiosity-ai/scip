@@ -66,7 +66,7 @@ public static class CompactedRegionPrims
         {
             return IoPrims.UserError($"failed to read file '{path}', invalid header: {e.Message}");
         }
-        Value data = read.Materialize(read.Root);
+        Value data = read.MaterializeModule(read.Root);
         if (data.Obj is { } obj)
         {
             s_regions.AddOrUpdate(obj, read);

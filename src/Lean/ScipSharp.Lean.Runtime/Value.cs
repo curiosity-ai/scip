@@ -53,7 +53,8 @@ public readonly struct Value : IEquatable<Value>
         _ => throw new InvalidCastException($"expected a Nat, found {Obj.GetType().Name}"),
     };
 
-    public T As<T>() where T : LeanObject => Obj as T ?? throw new InvalidCastException($"expected {typeof(T).Name}, found {(Obj is null ? $"scalar {Bits}" : Obj.GetType().Name)}");
+    public T As<T>() where T : LeanObject => Obj as T ?? (Obj is DeferredObject d ? d.Force().As<T>()
+        : throw new InvalidCastException($"expected {typeof(T).Name}, found {(Obj is null ? $"scalar {Bits}" : Obj.GetType().Name)}"));
 
     public bool Equals(Value other) => ReferenceEquals(Obj, other.Obj) && Bits == other.Bits;
 

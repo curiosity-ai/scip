@@ -11,13 +11,18 @@ internal static class IoPrims
     /// <summary>A handle: a std stream (following <see cref="Host"/>'s writers) or a file.</summary>
     internal sealed class HandleData(string? std, FileStream? file) : IDisposable
     {
-        public void Dispose() => File?.Dispose();
+        public void Dispose()
+        {
+            ReleaseLock(this); // closing a handle releases its lock, as for flock
+            File?.Dispose();
+        }
 
         public string? Std { get; } = std;
 
         public FileStream? File { get; set; } = file;
 
-        public bool Locked { get; set; }
+        /// <summary>The lock this handle holds: null none, true exclusive, false shared.</summary>
+        public bool? Lock { get; set; }
     }
 
     internal static Value Ok(Value v) => Value.Of(new CtorObject(0, [v]));
@@ -272,27 +277,64 @@ internal static class IoPrims
         return Ok(Value.Unit);
     }
 
-    /// <summary>Advisory locks: the interpreter runs one program, so a lock is a flag (<c>tryLock</c> answers whether it was free).</summary>
-    [LeanExtern("lean_io_prim_handle_lock")]
-    private static Value Lock(ReadOnlySpan<Value> a)
+    // ---- advisory locks: flock semantics, which belong to the open handle (two handles on one file conflict even in
+    // one process); kept in a table of this process's handles by path, released when a handle is unlocked or closed
+
+    private static readonly Dictionary<string, List<HandleData>> s_locks = new(StringComparer.Ordinal);
+
+    private static string? LockKey(HandleData h) => h.File is { } f ? Path.GetFullPath(f.Name) : null;
+
+    /// <summary>Take (or convert) <paramref name="h"/>'s lock if no other handle's lock conflicts; whether it was taken.</summary>
+    private static bool TryTake(HandleData h, bool exclusive)
     {
-        H(a[0]).Locked = true;
-        return Ok(Value.Unit);
+        if (LockKey(h) is not { } key)
+        {
+            return true;
+        }
+        lock (s_locks)
+        {
+            List<HandleData> holders = s_locks.TryGetValue(key, out var l) ? l : s_locks[key] = [];
+            if (holders.Any(o => o != h && (exclusive || o.Lock == true)))
+            {
+                return false;
+            }
+            h.Lock = exclusive;
+            if (!holders.Contains(h))
+            {
+                holders.Add(h);
+            }
+            return true;
+        }
     }
 
-    [LeanExtern("lean_io_prim_handle_try_lock")]
-    private static Value TryLock(ReadOnlySpan<Value> a)
+    private static void ReleaseLock(HandleData h)
     {
-        HandleData h = H(a[0]);
-        bool free = !h.Locked;
-        h.Locked = true;
-        return Ok(Value.Bool(free));
+        if (h.Lock is null || LockKey(h) is not { } key)
+        {
+            return;
+        }
+        lock (s_locks)
+        {
+            h.Lock = null;
+            if (s_locks.TryGetValue(key, out var holders) && holders.Remove(h) && holders.Count == 0)
+            {
+                s_locks.Remove(key);
+            }
+        }
     }
+
+    /// <summary><c>Handle.lock (exclusive := true)</c>: blocks in Lean; here no other thread of the program could release a conflicting lock in time, so a conflict is an error (EWOULDBLOCK) rather than a hang.</summary>
+    [LeanExtern("lean_io_prim_handle_lock")]
+    private static Value Lock(ReadOnlySpan<Value> a) =>
+        TryTake(H(a[0]), a[1].AsBool) ? Ok(Value.Unit) : UserError("resource temporarily unavailable (the file is locked by another handle)");
+
+    [LeanExtern("lean_io_prim_handle_try_lock")]
+    private static Value TryLock(ReadOnlySpan<Value> a) => Ok(Value.Bool(TryTake(H(a[0]), a[1].AsBool)));
 
     [LeanExtern("lean_io_prim_handle_unlock")]
     private static Value Unlock(ReadOnlySpan<Value> a)
     {
-        H(a[0]).Locked = false;
+        ReleaseLock(H(a[0]));
         return Ok(Value.Unit);
     }
 
