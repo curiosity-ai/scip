@@ -1,5 +1,5 @@
 using ScipSharp.Lean.Runtime.Compacted;
-using ScipSharp.Tenet.Kernel;
+using ScipSharp.Lean.Kernel;
 
 namespace ScipSharp.Lean.Interpreter.IR;
 

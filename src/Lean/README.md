@@ -1,7 +1,7 @@
 # ScipSharp.Lean — compiling Lean in C# (in progress)
 
 The goal ([plan](../../docs/LEAN-ELABORATOR-PLAN.md)) is to elaborate `.lean` files in C#, without a Lean toolchain:
-run Lean's own frontend from its compiled IR on a C# implementation of the Lean runtime, with Tenet as the kernel.
+run Lean's own frontend from its compiled IR on a C# implementation of the Lean runtime, with ScipSharp.Lean.Kernel (`src/Lean/Kernel`, derived from Tenet) as the kernel.
 
 | Project | What it is |
 |---|---|
@@ -30,7 +30,7 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
 - M3: Lean's frontend comes up. `ModuleInitializer` runs every builtin initializer of core as `lean_initialize` does
   (2,419 modules in import order, 5,173 `[builtin_init]`/`[init]` entries, about 5 s); `.olean` files are read by
   `lean_compacted_region_read` into persistent runtime objects; `importModules #[`Init]` (with environment extensions:
-  notations, attributes, parser tables) builds an environment with exactly the 66,150 distinct constants Tenet reads
+  notations, attributes, parser tables) builds an environment with exactly the 66,150 distinct constants the kernel's `.olean` reader reads
   from the same files (about 30 s, 2 GB); `Lean.Parser.testParseModule` parses a file that `Syntax.reprint` prints back
   byte for byte. `LeanSession` packages this (`Start`, `ImportModules`, `ParseModule`, `ParseCategory`, `Reprint`).
   Needed on the way: `lean_eval_const`, `lean_run_init`, the first C++ `Expr` helpers (`mkAppData`, checked against every
@@ -44,7 +44,7 @@ run Lean's own frontend from its compiled IR on a C# implementation of the Lean 
   - the C++ `Expr` helpers ported to C# (`Exprs` factory with cached data, `instantiate*`, `abstract*`, loose bound
     variables, `replace`/`find`, `Expr.lt`, `instantiateMVars` with delayed assignments);
   - the kernel bridge (`Kernel/KernelBridge.cs`): `lean_add_decl`, `lean_elab_add_decl`, `lean_kernel_whnf`/`is_def_eq`/
-    `check` are answered by **Tenet**, converting terms between runtime objects and Tenet's; `casesOn` is built by a
+    `check` are answered by **ScipSharp.Lean.Kernel**, converting terms between runtime objects and the kernel's; `casesOn` is built by a
     C# port of `mkCasesOn` (`Kernel/CasesOn.cs`);
   - IR for declarations compiled during the session (`Lean.IR.findEnvDecl`), so `#eval` runs what the file defines;
   - green-thread tasks: Lean's tasks and promises run on their own threads, one at a time, handing over at waits;
@@ -128,8 +128,8 @@ them (`ProjectFilesElaborateAsLeanDoes`, opt-in with `LEAN_PROJECT_DIFF_DIR` and
 met so far is a signature (`updateBaseAfterKernelAdd` takes the declaration in 4.35).
 
 `import Mathlib` as a whole (8,643 modules) works too, and so do files of the Riemann-hypothesis proof
-(`lsernau/grh-lean`, built with `tools/tenet/grh/build-subset.sh`; the lakefile's options prepended as `set_option`s),
-each printing what `lean` 4.35 prints, with Tenet as the kernel for every declaration:
+(`lsernau/grh-lean`, built with `tools/lean-kernel/grh/build-subset.sh`; the lakefile's options prepended as `set_option`s),
+each printing what `lean` 4.35 prints, with ScipSharp.Lean.Kernel as the kernel for every declaration:
 
 | File | `lean` 4.35 (files cached) | `RunFrontend` (first version) | `RunFrontend` now | heap after |
 |---|---|---|---|---|
@@ -166,7 +166,7 @@ Bugs the differential run found, each with a regression test (`ReferenceCountTes
 - `IO.setStdout` was global instead of per thread, so one task's output capture swallowed every later message.
 - Session-compiled code (macros, `#eval`) was looked up in whichever environment the last `evalConst` saw, across task
   threads; now per environment.
-- Tenet unfolded `Nat.land`/`Nat.shiftRight` where Lean's kernel computes them (`decide` proofs rejected).
+- The kernel unfolded `Nat.land`/`Nat.shiftRight` where Lean's kernel computes them (`decide` proofs rejected).
 - A failed file left blocked tasks behind and every later file deadlocked; promises freed unresolved were only found by
   forced garbage collections (88 in one file).
 - `IO.Ref.ptrEq` compared contents instead of cells; `FVarId` hashes missed the derived instance's constructor mix.

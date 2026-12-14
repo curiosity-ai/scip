@@ -1,12 +1,12 @@
 using ScipSharp.Indexing;
-using ScipSharp.Tenet.Olean;
+using ScipSharp.Lean.Kernel.Olean;
 using static ScipSharp.SymbolDescriptor.Types;
-using TName = ScipSharp.Tenet.Kernel.Name;
+using TName = ScipSharp.Lean.Kernel.Name;
 
 namespace ScipSharp.Indexer.Lean.Semantics;
 
 /// <summary>
-/// The declarations of the project's dependencies, read from compiled <c>.olean</c> files with Tenet's reader (managed
+/// The declarations of the project's dependencies, read from compiled <c>.olean</c> files with ScipSharp.Lean.Kernel's reader (managed
 /// code; nothing is run). It gives the resolver what it otherwise lacks: the full names of external declarations
 /// (<c>open Nat</c> then <c>succ</c> is <c>Nat.succ</c>), which of them are <c>protected</c>, <c>export</c> aliases, which
 /// are types (so <c>Nat.succ</c> is <c>Nat#succ.</c> as when <c>Nat</c> itself is indexed), the package each comes from,
@@ -31,7 +31,7 @@ internal sealed class LeanEnvironment
 
         public bool IsType { get; set; }
 
-        /// <summary>The Lean name as Tenet decodes it (for docstring lookups).</summary>
+        /// <summary>The Lean name as the kernel reader decodes it (for docstring lookups).</summary>
         public TName? Raw { get; init; }
     }
 

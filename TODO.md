@@ -77,26 +77,26 @@ Each needs: a design note in `docs/PORTING.md`, implementation, ported tests/sna
 - [ ] Shared indexing helpers in `ScipSharp.Indexing` (document builder, package metadata) — extract duplication across the indexers
 - [x] Decision: pure native C# for all indexers (no runtime compilers/toolchains; see CLAUDE.md)
 
-## 4b. Tenet (`src/Tenet`, vendored from `curiosity-ai/tenet@b35e92a`)
-- [x] Import Kernel/Olean/Export as one `ScipSharp.Tenet` package, tests (xUnit v3 on MTP), fixtures, docs; see `src/Tenet/UPSTREAM.md`
+## 4b. Lean kernel (`src/Lean/Kernel`, `ScipSharp.Lean.Kernel`; vendored from `curiosity-ai/tenet@b35e92a`)
+- [x] Import Kernel/Olean/Export as one `ScipSharp.Lean.Kernel` package, tests (xUnit v3 on MTP), fixtures, docs; see `src/Lean/Kernel/UPSTREAM.md`
 - [x] Library only: the `tenet` CLI and the tools that drove it (DiffTest, leancheck, bench, readercheck, completions) removed
 - [x] `OleanModule.NameEntriesOf` / `NamePairEntriesOf` (tag extensions such as `protectedExt`, `aliasExtension`), used by the Lean indexer
 - [x] Memory: budget (`OleanCheckOptions.MemoryBudget`, shed/compact/throttle governor), allocation cuts (−47% on Init, −45% on Mathlib), no per-module closure sets
 - [x] lean4export port: `LeanExporter` writes the NDJSON export from `.olean` files, byte-identical with Lean's `leanexport`
-- [x] GRH/RH proof subset: `tools/tenet/grh/build-subset.sh` + opt-in `OleanProjectTests` (any built project under a budget)
-- [x] Whole GRH proof checked (794 modules, 51,767 declarations, 8 GB budget, 3,270 s): 2 hit `MaxUnfolds`, `riemannHypothesis` uses only propext/choice/Quot.sound (tools/tenet/grh/README.md)
-- [ ] Tenet: `TorsionCoeff.mulClass_naturality` and `hasLineFormula_tiltTheory` (GRH, `Lib.Cohomology.ProjectiveLine`) exceed 100M unfoldings where Lean's kernel is fast: compare lazy delta reduction heuristics with Lean's `lazy_delta_reduction_step`
+- [x] GRH/RH proof subset: `tools/lean-kernel/grh/build-subset.sh` + opt-in `OleanProjectTests` (any built project under a budget)
+- [x] Whole GRH proof checked (794 modules, 51,767 declarations, 8 GB budget, 3,270 s): 2 hit `MaxUnfolds`, `riemannHypothesis` uses only propext/choice/Quot.sound (tools/lean-kernel/grh/README.md)
+- [ ] Kernel: `TorsionCoeff.mulClass_naturality` and `hasLineFormula_tiltTheory` (GRH, `Lib.Cohomology.ProjectiveLine`) exceed 100M unfoldings where Lean's kernel is fast: compare lazy delta reduction heuristics with Lean's `lazy_delta_reduction_step`
 - [ ] Decode a module lazily per declaration under a tight budget (today a module's constants are all decoded before its check)
-- [ ] Lean indexer: per-file import closures; signatures for external symbols (Tenet's `ExprPrinter` on the constant's type); scoped notations/instances of dependencies
+- [ ] Lean indexer: per-file import closures; signatures for external symbols (the kernel's `ExprPrinter` on the constant's type); scoped notations/instances of dependencies
 
 ## 4c. Lean frontend in C# (`src/Lean`, plan: `docs/LEAN-ELABORATOR-PLAN.md`)
 - [x] M1: decode `.ir` files (all of 4.36 core: 419,741 bodies / 1,029 externs) and interpret pure `Init` functions (~70 primitives)
 - [x] M2: runtime breadth (Int, UInt*/Float/libm, ByteArray/FloatArray, Thunk, refs, IO files/dirs, mutexes) + single-threaded task manager; `@[export]`-implemented externs resolved from `.olean`s; 701 of core's 980 extern symbols run (`PrimitiveCoverageTests`)
 - [ ] M2 leftovers: `IO.Process.spawn` and child processes, `Std.Time` (`lean_get_current_time`), heartbeats counted by the interpreter's allocations (only settable now), file locks are per-process flags, hard links are copies; differential tests against `lean --run`
-- [x] M3: module initialization (5,173 builtin initializers in 5 s), `.olean` import into runtime objects (`lean_compacted_region_read`), `importModules #[Init]` = Tenet's 66,150 constants, `Lean.Parser` round-trips a file (`LeanSession`, `FrontendTests`)
+- [x] M3: module initialization (5,173 builtin initializers in 5 s), `.olean` import into runtime objects (`lean_compacted_region_read`), `importModules #[Init]` = the kernel reader's 66,150 constants, `Lean.Parser` round-trips a file (`LeanSession`, `FrontendTests`)
 - [x] M3 follow-ups: lazy `.olean` data (ConstantInfo values and extension entries deferred: `import Lean` 8 GB → 2.9 GB); imported user modules' code runs from the IR in their `.olean` (`LeanSession` search path)
 - [ ] Writing `.olean` (`lean_compacted_region_save`), `lean_eval_main`, native plugins (`lean_dynlib_*`)
-- [x] M4: whole `.lean` files elaborate (`LeanSession.RunFrontend` = `lean file.lean`): C++ `Expr` helpers in C#, Tenet as the kernel (`lean_add_decl`, `lean_kernel_*`, `mkCasesOn` port), session-compiled IR for `#eval`, green-thread tasks/promises, per-thread std streams, Lean-exact reference counts (dead objects free their fields); differential suite against `lean` over `tests/elab`: 585 of 585 sampled files byte-identical (two batches, the second with `import Lean`) (`ElaborationTests`, `FilesElaborateAsLeanDoes`, results in `src/Lean/README.md`)
+- [x] M4: whole `.lean` files elaborate (`LeanSession.RunFrontend` = `lean file.lean`): C++ `Expr` helpers in C#, ScipSharp.Lean.Kernel as the kernel (`lean_add_decl`, `lean_kernel_*`, `mkCasesOn` port), session-compiled IR for `#eval`, green-thread tasks/promises, per-thread std streams, Lean-exact reference counts (dead objects free their fields); differential suite against `lean` over `tests/elab`: 585 of 585 sampled files byte-identical (two batches, the second with `import Lean`) (`ElaborationTests`, `FilesElaborateAsLeanDoes`, results in `src/Lean/README.md`)
 - [ ] M4 follow-ups: interpreter is ~5× (median) to 50× (`cbv`, `grind`) slower than native (with M5: ~2.6× median, ~10× on `cbv`) and imports cost ~14 s / 2 GB for `Init` (M5/M6); run the rest of `tests/elab` (~3,200 candidates, 585 run) and `tests/lean/run`; `bv_decide` needs CaDiCaL (out of scope); `Std.Internal.UV` (libuv: TCP/UDP/timers/DNS) not implemented; the process's resident memory grows past the live heap on long sessions (GC settings)
 - [x] M5 tier 1: hot functions compiled IR → CIL (`DynamicMethod`, typed entries, intrinsics for hot primitives); `tests/elab` batches 990 s → 364 s and 2,684 s → 785 s, all 585 outputs identical
 - [ ] M5 follow-ups: constructor fields inline in `CtorObject` (58% of allocation is `Value[]`); compile session code (`#eval`) and closed terms; pooled interpreter frames; import speed (`import Lean` ~10 s after a ~4.5 s session start; reading files ~1 µs per object: a cache-friendlier address map, or reading fields straight from the mapping); persisted compiled code

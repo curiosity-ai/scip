@@ -5,8 +5,8 @@
     <Project Path="src/ScipSharp.Indexing/ScipSharp.Indexing.csproj" />
     <Project Path="src/ScipSharp.Cli/ScipSharp.Cli.csproj" />
   </Folder>
-  <Folder Name="/src/Tenet/">
-    <Project Path="src/Tenet/ScipSharp.Tenet/ScipSharp.Tenet.csproj" />
+  <Folder Name="/src/Lean/Kernel/">
+    <Project Path="src/Lean/Kernel/ScipSharp.Lean.Kernel/ScipSharp.Lean.Kernel.csproj" />
   </Folder>
   <Folder Name="/src/Indexers/">
     <Project Path="src/Indexers/ScipSharp.Indexer.Abap/ScipSharp.Indexer.Abap.csproj" />

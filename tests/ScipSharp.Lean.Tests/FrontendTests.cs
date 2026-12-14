@@ -1,9 +1,9 @@
 using ScipSharp.Lean.Interpreter;
 using ScipSharp.Lean.Interpreter.IR;
 using ScipSharp.Lean.Runtime;
-using ScipSharp.Tenet.Olean;
+using ScipSharp.Lean.Kernel.Olean;
 using static ScipSharp.Lean.Tests.LeanToolchain;
-using Name = ScipSharp.Tenet.Kernel.Name;
+using Name = ScipSharp.Lean.Kernel.Name;
 
 namespace ScipSharp.Lean.Tests;
 
@@ -48,22 +48,22 @@ public class FrontendTests
     }
 
     /// <summary>
-    /// <c>importModules #[`Init]</c> builds an environment with exactly the distinct constants Tenet reads from the same
+    /// <c>importModules #[`Init]</c> builds an environment with exactly the distinct constants the kernel's reader reads from the same
     /// files (auxiliary lemmas such as <c>dite.congr_simp</c> are realized in several modules and stored once).
     /// </summary>
     [Test]
-    public async Task ImportingInitYieldsTenetsConstants()
+    public async Task ImportingInitYieldsTheKernelReadersConstants()
     {
         var (session, env, _) = Session();
         long count = OnBigStack(() => session.ConstantCount(env));
         var init = new ModuleInitializer(session.Interpreter);
-        var tenet = new HashSet<Name>();
+        var kernel = new HashSet<Name>();
         foreach (Name m in init.ModuleOrder([Name.Of("Init")]))
         {
             using var module = new OleanModule(ModuleFiles.PathOf(session.Library.LibRoot, m, ".olean"), includePrivate: true);
-            tenet.UnionWith(module.ConstantNames);
+            kernel.UnionWith(module.ConstantNames);
         }
-        await Assert.That(count).IsEqualTo(tenet.Count);
+        await Assert.That(count).IsEqualTo(kernel.Count);
         await Assert.That(count).IsGreaterThan(60_000);
     }
 

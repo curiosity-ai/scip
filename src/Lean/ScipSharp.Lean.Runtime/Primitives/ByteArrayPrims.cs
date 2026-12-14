@@ -80,7 +80,7 @@ internal static class ByteArrayPrims
     private static Value Set(ReadOnlySpan<Value> a) => a[1].IsScalar && a[1].Bits < (ulong)B(a[0]).Size ? FSet(a) : a[0];
 
     [LeanExtern("lean_byte_array_hash")]
-    private static Value Hash(ReadOnlySpan<Value> a) => Value.Box(ScipSharp.Tenet.Export.LeanHash.Murmur64A(B(a[0]).Data.AsSpan(0, B(a[0]).Size), 11));
+    private static Value Hash(ReadOnlySpan<Value> a) => Value.Box(ScipSharp.Lean.Kernel.Export.LeanHash.Murmur64A(B(a[0]).Data.AsSpan(0, B(a[0]).Size), 11));
 
     [LeanExtern("lean_byte_array_compare")]
     private static Value Compare(ReadOnlySpan<Value> a)

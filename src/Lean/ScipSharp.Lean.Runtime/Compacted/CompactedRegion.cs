@@ -12,7 +12,7 @@ public sealed class CompactedFormatException(string path, string message) : Exce
 /// The parts of one compacted Lean module (<c>X.olean</c> + <c>.server</c> + <c>.private</c>, or <c>X.ir.sig</c> +
 /// <c>X.ir</c>), memory-mapped. Lean writes each part as a graph of runtime objects laid out for a fixed base address;
 /// later parts may point into earlier ones, so all are mapped and pointers resolve across them. The accessors read the
-/// C object layout (8-byte header: rc, cs_sz, number of object fields, tag; then fields), the same layout Tenet's
+/// C object layout (8-byte header: rc, cs_sz, number of object fields, tag; then fields), the same layout ScipSharp.Lean.Kernel's
 /// <c>.olean</c> reader decodes. The header follows format versions 2 to 4 (Lean 4.13 and later).
 /// </summary>
 public sealed unsafe class CompactedRegion : IDisposable, IObjectGraph

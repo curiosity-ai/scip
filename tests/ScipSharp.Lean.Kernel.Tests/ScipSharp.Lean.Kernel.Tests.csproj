@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The kernel's own suite (from Tenet), kept on xUnit (v3, which runs natively on Microsoft.Testing.Platform) so that it stays close
+       to upstream and fixes can be exchanged in both directions. -->
+  <PropertyGroup>
+    <RootNamespace>ScipSharp.Lean.Kernel.Tests</RootNamespace>
+    <AnalysisLevel>10.0-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="..\..\src\Lean\Kernel\ScipSharp.Lean.Kernel\ScipSharp.Lean.Kernel.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="fixtures\**" CopyToOutputDirectory="PreserveNewest" LinkBase="fixtures" />
+  </ItemGroup>
+</Project>

@@ -7,7 +7,7 @@ using static ScipSharp.Lean.Tests.LeanToolchain;
 namespace ScipSharp.Lean.Tests;
 
 /// <summary>
-/// Milestone M4: the C++ term helpers ported to C#, Tenet as the kernel, and Lean files elaborated by Lean's own frontend
+/// Milestone M4: the C++ term helpers ported to C#, ScipSharp.Lean.Kernel as the kernel, and Lean files elaborated by Lean's own frontend
 /// on the interpreter, compared with what <c>lean</c> 4.36 prints.
 /// </summary>
 [NotInParallel(Serial)]
@@ -155,7 +155,7 @@ public class ElaborationTests
 
     private static Value Const(string name) => Exprs.Const(Marshal.Name(name), Value.Box(0));
 
-    /// <summary>Tenet, behind <c>lean_add_decl</c>, accepts a theorem with a proof and rejects one without.</summary>
+    /// <summary>The kernel, behind <c>lean_add_decl</c>, accepts a theorem with a proof and rejects one without.</summary>
     [Test]
     public async Task TheKernelChecksDeclarations()
     {

@@ -153,7 +153,7 @@ Tiny examples (same tool, closure from one root): `Nat.toDigits` reaches 3 fdecl
   defined at `Lean/Environment.lean:295-353`), and `lean_elab_environment_to_kernel_env` /
   `lean_elab_environment_update_base_after_kernel_add` (`Lean/Environment.lean:730, 2850`).
 - Tenet's `Environment` already has the hook needed: `SetResolver(Func<Name, ConstantInfo?>)` and `CreateChild()`
-  (`src/Tenet/ScipSharp.Tenet/Kernel/Environment.cs`). The bridge sets a resolver that calls the interpreted
+  (`src/Lean/Kernel/ScipSharp.Lean.Kernel/Kernel/Environment.cs`). The bridge sets a resolver that calls the interpreted
   `lean_environment_find` and converts the returned `ConstantInfo` object to Tenet's type (cached per runtime object).
 
 ### 2.5 Module initialization (what `lean_initialize` does natively)
@@ -197,7 +197,7 @@ regenerate `.olean`/`.ir`). Toolchain executables are used only in differential 
 
 | Project | Contents | References |
 |---|---|---|
-| `ScipSharp.Lean.Runtime` | object model, RC, primitives (`lean_*`), compacted-region reader (and later writer), IO, task manager | `ScipSharp.Tenet` (for `LeanHash`, later `Name`) |
+| `ScipSharp.Lean.Runtime` | object model, RC, primitives (`lean_*`), compacted-region reader (and later writer), IO, task manager | `ScipSharp.Lean.Kernel` (for `LeanHash`, later `Name`) |
 | `ScipSharp.Lean.Interpreter` | IR model, `.ir` decoder, IR library/index, executor, extern registry, module initialization, (later) IR→CIL compiler | Runtime |
 | `ScipSharp.Lean.Kernel` (M4) | Tenet bridge: runtime `Expr`/`Level`/`Name`/`Declaration`/`ConstantInfo` objects ⇄ Tenet types; `lean_add_decl`, `lean_kernel_*`; C# ports of `instantiate.cpp`, `abstract.cpp`, `replace_fn.cpp`, `for_each_fn.cpp`, `expr.cpp` (data/hash), `instantiate_mvars.cpp`, `expr_lt.cpp`, `cases_on.cpp` operating on runtime objects | Interpreter, Tenet |
 | `ScipSharp.Lean.Frontend` (M4) | host: search path, `lean_initialize` equivalent, `shellMain`/`runFrontend` driver, API `LeanCompiler.ElaborateAsync(path)` returning messages + new constants; later a CLI verb | Kernel |
@@ -346,7 +346,7 @@ core `.ir` files and run pure functions from Init via the IR with ~40 externs.
 Files to create:
 
 ```
-src/Lean/ScipSharp.Lean.Runtime/ScipSharp.Lean.Runtime.csproj      (AllowUnsafeBlocks, IsPackable=false, refs ScipSharp.Tenet)
+src/Lean/ScipSharp.Lean.Runtime/ScipSharp.Lean.Runtime.csproj      (AllowUnsafeBlocks, IsPackable=false, refs ScipSharp.Lean.Kernel)
 src/Lean/ScipSharp.Lean.Runtime/Value.cs                            Value struct, Box/Unbox, IsScalar
 src/Lean/ScipSharp.Lean.Runtime/Objects.cs                          LeanObject, CtorObject, ClosureObject, ArrayObject,
                                                                     StringObject (UTF-8), MpzObject, ThunkObject, RefObject
@@ -453,7 +453,7 @@ optionally self-hosting core `.olean`/`.ir` regeneration.
 - **Gate**: `LEAN_SYSROOT` (already used by `tests/ScipSharp.Indexer.Lean.Tests`) points at a toolchain root;
   tests check `lib/lean/Init/Prelude.ir` exists and the header version matches what the test expects, and
   `Skip.Test(...)` otherwise. A second variable (e.g. `LEAN_PROJECT_ROOT`) for Mathlib-scale tests (M6), like
-  `TENET_PROJECT_OLEANS`.
+  `LEAN_KERNEL_PROJECT_OLEANS`.
 - **Static agreement** (no `lean` execution): decoder counts vs. the numbers in this document; `IrPrinter` output vs.
   `lean`'s `set_option trace.compiler.ir.result true` for a few declarations (when the binary is present).
 - **Primitive differential tests**: for each extern, generate inputs (edge cases: `2^63-1`, `2^64`, negative Ints,

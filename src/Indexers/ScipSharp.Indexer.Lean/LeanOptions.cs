@@ -20,7 +20,7 @@ public sealed record LeanOptions
     public IReadOnlyList<string> Exclude { get; init; } = [];
 
     /// <summary>
-    /// Read the dependencies' compiled <c>.olean</c> files (with the vendored Tenet reader) to resolve external names. On by
+    /// Read the dependencies' compiled <c>.olean</c> files (with the ScipSharp.Lean.Kernel reader) to resolve external names. On by
     /// default; the search path is <see cref="OleanPaths"/>, then the project's <c>.lake</c> build and packages, then the
     /// toolchain named by <c>lean-toolchain</c> when elan has installed it.
     /// </summary>

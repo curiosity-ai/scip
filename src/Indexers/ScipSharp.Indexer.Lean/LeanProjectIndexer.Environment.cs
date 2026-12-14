@@ -1,6 +1,6 @@
 using System.Text.Json;
 using ScipSharp.Indexer.Lean.Semantics;
-using ScipSharp.Tenet.Olean;
+using ScipSharp.Lean.Kernel.Olean;
 
 namespace ScipSharp.Indexer.Lean;
 

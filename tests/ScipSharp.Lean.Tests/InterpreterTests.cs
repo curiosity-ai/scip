@@ -3,7 +3,7 @@ using ScipSharp.Lean.Interpreter.IR;
 using ScipSharp.Lean.Runtime;
 using ScipSharp.Lean.Runtime.Primitives;
 using static ScipSharp.Lean.Tests.LeanToolchain;
-using Name = ScipSharp.Tenet.Kernel.Name;
+using Name = ScipSharp.Lean.Kernel.Name;
 
 namespace ScipSharp.Lean.Tests;
 
@@ -96,16 +96,16 @@ public class InterpreterTests
         await Assert.That(s).IsEqualTo("Foo.«my name»");
     }
 
-    /// <summary><c>Name.mkStr</c> run from the IR computes the same hash as Tenet's port of Lean's <c>Name.hash</c>.</summary>
+    /// <summary><c>Name.mkStr</c> run from the IR computes the same hash as the kernel's port of Lean's <c>Name.hash</c>.</summary>
     [Test]
-    public async Task InterpretedNameHashMatchesTenet()
+    public async Task InterpretedNameHashMatchesKernel()
     {
         ulong hash = Run(i =>
         {
             Value n = i.Call("Lean.Name.mkStr", i.Call("Lean.Name.mkStr", Value.Box(0), Marshal.Str("Lean")), Marshal.Str("Syntax"));
             return i.Call("Lean.Name.hash._override", n).Bits;
         });
-        await Assert.That(hash).IsEqualTo(ScipSharp.Tenet.Export.LeanHash.Name(Name.Parse("Lean.Syntax")));
+        await Assert.That(hash).IsEqualTo(ScipSharp.Lean.Kernel.Export.LeanHash.Name(Name.Parse("Lean.Syntax")));
     }
 
     /// <summary>An exclusive array grows in place; a shared one is copied and left as it was.</summary>

@@ -5,8 +5,8 @@
     <Project Path="src/ScipSharp.Cli/ScipSharp.Cli.csproj" />
     <Project Path="src/ScipSharp.Reprolang/ScipSharp.Reprolang.csproj" />
   </Folder>
-  <Folder Name="/src/Tenet/">
-    <Project Path="src/Tenet/ScipSharp.Tenet/ScipSharp.Tenet.csproj" />
+  <Folder Name="/src/Lean/Kernel/">
+    <Project Path="src/Lean/Kernel/ScipSharp.Lean.Kernel/ScipSharp.Lean.Kernel.csproj" />
   </Folder>
   <Folder Name="/src/Lean/">
     <Project Path="src/Lean/ScipSharp.Lean.Runtime/ScipSharp.Lean.Runtime.csproj" />
@@ -62,7 +62,7 @@
     <Project Path="tests/ScipSharp.Indexer.Pascal.Tests/ScipSharp.Indexer.Pascal.Tests.csproj" />
     <Project Path="tests/ScipSharp.Indexer.Sql.Tests/ScipSharp.Indexer.Sql.Tests.csproj" />
     <Project Path="tests/ScipSharp.Indexer.Lean.Tests/ScipSharp.Indexer.Lean.Tests.csproj" />
-    <Project Path="tests/ScipSharp.Tenet.Tests/ScipSharp.Tenet.Tests.csproj" />
+    <Project Path="tests/ScipSharp.Lean.Kernel.Tests/ScipSharp.Lean.Kernel.Tests.csproj" />
     <Project Path="tests/ScipSharp.Lean.Tests/ScipSharp.Lean.Tests.csproj" />
   </Folder>
 </Solution>

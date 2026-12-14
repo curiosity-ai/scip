@@ -136,7 +136,7 @@ public static class Intrinsics
     public static Value ToU32(Value a) => Value.Box((uint)a.Bits);
 
     [Intrinsic("lean_uint64_mix_hash")]
-    public static Value MixHash(Value a, Value b) => Value.Box(ScipSharp.Tenet.Export.LeanHash.Mix(a.Bits, b.Bits));
+    public static Value MixHash(Value a, Value b) => Value.Box(ScipSharp.Lean.Kernel.Export.LeanHash.Mix(a.Bits, b.Bits));
 
     // ---- arrays (borrowed results are not incremented; owned ones are)
 

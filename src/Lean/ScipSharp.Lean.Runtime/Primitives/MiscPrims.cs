@@ -36,7 +36,7 @@ internal static class MiscPrims
     private static Value DecLe(ReadOnlySpan<Value> a) => Value.Bool(a[0].Bits <= a[1].Bits);
 
     [LeanExtern("lean_uint64_mix_hash")]
-    private static Value MixHash(ReadOnlySpan<Value> a) => Value.Box(ScipSharp.Tenet.Export.LeanHash.Mix(a[0].Bits, a[1].Bits));
+    private static Value MixHash(ReadOnlySpan<Value> a) => Value.Box(ScipSharp.Lean.Kernel.Export.LeanHash.Mix(a[0].Bits, a[1].Bits));
 
     [LeanExtern("lean_system_platform_nbits")]
     private static Value PlatformNBits(ReadOnlySpan<Value> a) => Value.Box(64);
@@ -82,12 +82,12 @@ public static class Names
 
     public static Value Str(Value pre, string s)
     {
-        ulong h = ScipSharp.Tenet.Export.LeanHash.Mix(Hash(pre), ScipSharp.Tenet.Export.LeanHash.String(s));
+        ulong h = ScipSharp.Lean.Kernel.Export.LeanHash.Mix(Hash(pre), ScipSharp.Lean.Kernel.Export.LeanHash.String(s));
         return Value.Of(new CtorObject(1, [pre, Value.Of(StringObject.From(s))], BitConverter.GetBytes(h)));
     }
 
     public static Value Num(Value pre, ulong v) =>
-        Value.Of(new CtorObject(2, [pre, Value.Box(v)], BitConverter.GetBytes(ScipSharp.Tenet.Export.LeanHash.Mix(Hash(pre), v))));
+        Value.Of(new CtorObject(2, [pre, Value.Box(v)], BitConverter.GetBytes(ScipSharp.Lean.Kernel.Export.LeanHash.Mix(Hash(pre), v))));
 
     /// <summary>A dotted name (no escaping: each component is taken as written).</summary>
     public static Value Parse(string dotted)

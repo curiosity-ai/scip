@@ -3,7 +3,7 @@ using static ScipSharp.Indexer.Lean.Tests.TestSupport;
 namespace ScipSharp.Indexer.Lean.Tests;
 
 /// <summary>
-/// External names resolved against the dependencies' compiled <c>.olean</c> files, read with the vendored Tenet reader
+/// External names resolved against the dependencies' compiled <c>.olean</c> files, read with the ScipSharp.Lean.Kernel reader
 /// (testdata/oleans; the fixture package was compiled by Lean 4.36.0).
 /// </summary>
 public class OleanTests

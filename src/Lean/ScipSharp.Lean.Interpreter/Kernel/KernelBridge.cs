@@ -1,20 +1,20 @@
 using System.Runtime.CompilerServices;
 using ScipSharp.Lean.Runtime;
 using ScipSharp.Lean.Runtime.Primitives;
-using T = ScipSharp.Tenet.Kernel;
+using T = ScipSharp.Lean.Kernel;
 
 namespace ScipSharp.Lean.Interpreter.Kernel;
 
 /// <summary>
-/// Tenet as the kernel of the interpreted Lean frontend: what the C++ kernel does behind <c>lean_add_decl</c>,
+/// ScipSharp.Lean.Kernel as the kernel of the interpreted Lean frontend: what the C++ kernel does behind <c>lean_add_decl</c>,
 /// <c>lean_elab_add_decl</c>, <c>lean_kernel_whnf</c>/<c>is_def_eq</c>/<c>check</c>. A runtime <c>Declaration</c> is converted
-/// to Tenet's types and checked in a Tenet environment that looks constants up in the Lean <c>Kernel.Environment</c>
-/// (<c>lean_environment_find</c>, converted once per runtime <c>ConstantInfo</c> object); the constants Tenet produces are
+/// to the kernel's types and checked in a kernel environment that looks constants up in the Lean <c>Kernel.Environment</c>
+/// (<c>lean_environment_find</c>, converted once per runtime <c>ConstantInfo</c> object); the constants the kernel produces are
 /// added back with Lean's own <c>lean_environment_add</c>, reusing the declaration's value objects where the C++ kernel
 /// does (definitions, theorems, opaques, axioms, inductive types and constructors) and converting the rest (recursors,
 /// quotient constants) to runtime objects.
 /// Results are <c>Except Kernel.Exception α</c>: <c>error</c> is constructor 0, <c>ok</c> 1. Kernel errors are reported as
-/// <c>Kernel.Exception.other msg</c> (constructor 12) with Tenet's message, except unknown constants and duplicate names.
+/// <c>Kernel.Exception.other msg</c> (constructor 12) with the kernel's message, except unknown constants and duplicate names.
 /// </summary>
 public sealed class KernelBridge(IrInterpreter interpreter)
 {
@@ -26,7 +26,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
     /// <summary>Declarations checked (statistics).</summary>
     public long Checked { get; private set; }
 
-    // ------------------------------------------------------------------ runtime → Tenet
+    // ------------------------------------------------------------------ runtime → kernel
 
     public T.Name Name(Value n)
     {
@@ -69,7 +69,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         };
     }
 
-    /// <summary>Free variables met while converting (for <c>kernel_whnf</c> and friends): runtime <c>FVarId</c> name ↔ Tenet free variable.</summary>
+    /// <summary>Free variables met while converting (for <c>kernel_whnf</c> and friends): runtime <c>FVarId</c> name ↔ kernel free variable.</summary>
     private sealed class Locals(T.LocalContext lctx, Func<Value, T.Expr> declare)
     {
         public readonly T.LocalContext Context = lctx;
@@ -122,7 +122,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
 
     private static bool Flag(CtorObject c, int i) => c.Scalars![i] != 0;
 
-    /// <summary>A runtime <c>ConstantInfo</c> (constructor = kind, field 0 = the value structure, whose field 0 is the <c>ConstantVal</c>) in Tenet's form.</summary>
+    /// <summary>A runtime <c>ConstantInfo</c> (constructor = kind, field 0 = the value structure, whose field 0 is the <c>ConstantVal</c>) in the kernel's form.</summary>
     public T.ConstantInfo ConstantInfo(Value ci)
     {
         var info = ci.As<CtorObject>();
@@ -173,7 +173,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         _ => throw new InvalidOperationException("not ReducibilityHints"),
     };
 
-    /// <summary>A runtime <c>Declaration</c> in Tenet's form: axiomDecl 0, defnDecl 1, thmDecl 2, opaqueDecl 3, quotDecl (scalar 4), mutualDefnDecl 5, inductDecl 6.</summary>
+    /// <summary>A runtime <c>Declaration</c> in the kernel's form: axiomDecl 0, defnDecl 1, thmDecl 2, opaqueDecl 3, quotDecl (scalar 4), mutualDefnDecl 5, inductDecl 6.</summary>
     public T.Declaration Declaration(Value decl)
     {
         if (decl.Obj is null)
@@ -244,7 +244,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         return new T.DefinitionDecl(name, lps, type, Expr(val.Get(1), cache, null), Hints(val.Objs[2]), (T.DefinitionSafety)val.Scalars![0], Names(val.Objs[3]));
     }
 
-    // ------------------------------------------------------------------ Tenet → runtime
+    // ------------------------------------------------------------------ kernel → runtime
 
     public Value RName(T.Name n)
     {
@@ -313,7 +313,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
     }
 
     /// <summary>
-    /// A constant Tenet derived, as a runtime <c>ConstantInfo</c>, built with Lean's exported constructors (<c>lean_mk_*_val</c>).
+    /// A constant the kernel derived, as a runtime <c>ConstantInfo</c>, built with Lean's exported constructors (<c>lean_mk_*_val</c>).
     /// <paramref name="types"/> holds the declaration's own runtime type objects by name, reused as the C++ kernel does.
     /// </summary>
     private Value RConstantInfo(T.ConstantInfo ci, Dictionary<T.Name, Value> types)
@@ -348,7 +348,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
     private static Value Ok(Value v) => Value.Of(new CtorObject(1, [v]));
 
     /// <summary>
-    /// A failed <c>addDecl</c> as Lean's <c>Kernel.Exception</c>: structured where Tenet says what went wrong (Lean then prints
+    /// A failed <c>addDecl</c> as Lean's <c>Kernel.Exception</c>: structured where the kernel says what went wrong (Lean then prints
     /// it itself, pretty-printing the terms in the checker's local context), <c>deterministicTimeout</c> when out of fuel,
     /// <c>other msg</c> for the rest. Metavariables and free variables are found while converting the declaration.
     /// </summary>
@@ -462,7 +462,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         return Value.Of(new CtorObject(0, [Value.Of(new CtorObject(12, [Value.Of(StringObject.From(msg))]))]));
     }
 
-    private T.Environment TenetEnv(Value kenv)
+    private T.Environment KernelEnv(Value kenv)
     {
         var env = new T.Environment { TrustPrimitiveNames = true }; // Lean's kernel shortcuts Nat/String primitives by name
         env.UseRulesOf(_version);
@@ -496,7 +496,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
     private Value AddDeclCore(Value kenv, Value decl, bool check)
     {
         T.Declaration d = Declaration(decl);
-        T.Environment env = TenetEnv(kenv).CreateChild();
+        T.Environment env = KernelEnv(kenv).CreateChild();
         env.Add(d, check);
         Checked++;
         // the declaration's own objects, reused where the C++ kernel reuses them
@@ -580,7 +580,7 @@ public sealed class KernelBridge(IrInterpreter interpreter)
     {
         try
         {
-            T.DefinitionDecl d = CasesOn.Make(TenetEnv(kenv), Name(declName));
+            T.DefinitionDecl d = CasesOn.Make(KernelEnv(kenv), Name(declName));
             Value hints = Value.Box(1); // abbrev
             Value val = interpreter.Call("Lean.mkDefinitionValEx", RName(d.Name), RNames(d.LevelParams), RExpr(d.Type), RExpr(d.Value), hints,
                 Value.Box((ulong)d.Safety), RNames(d.All));
@@ -592,11 +592,11 @@ public sealed class KernelBridge(IrInterpreter interpreter)
         }
     }
 
-    /// <summary>A Tenet type checker over a <c>Lean.Environment</c> and <c>LocalContext</c> (free variables declared as met).</summary>
+    /// <summary>A kernel type checker over a <c>Lean.Environment</c> and <c>LocalContext</c> (free variables declared as met).</summary>
     private (T.TypeChecker, Func<Value, T.Expr>, Func<T.Expr, Value>) Checker(Value env, Value lctx)
     {
         Rc.Inc(env);
-        T.Environment tenv = TenetEnv(interpreter.Call("Lean.Environment.toKernelEnv", env));
+        T.Environment tenv = KernelEnv(interpreter.Call("Lean.Environment.toKernelEnv", env));
         var tl = new T.LocalContext();
         var cache = new Dictionary<object, T.Expr>(ReferenceEqualityComparer.Instance);
         Locals? locals = null;

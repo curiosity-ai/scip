@@ -60,7 +60,7 @@ public static class ExprPrims
     {
         ulong depth = Math.Min(Math.Max(ApproxDepth(f), ApproxDepth(x)) + 1UL, 255);
         ulong range = Math.Max(LooseBVarRange(f), LooseBVarRange(x));
-        ulong hash = (uint)ScipSharp.Tenet.Export.LeanHash.Mix(f, x);
+        ulong hash = (uint)ScipSharp.Lean.Kernel.Export.LeanHash.Mix(f, x);
         return ((f | x) & (15UL << 40)) | hash | (depth << 32) | (range << 44);
     }
 

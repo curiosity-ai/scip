@@ -25,7 +25,7 @@ public class IrDecoderTests
     {
         string lib = RequireLib();
         using var ir = new IrLibrary(lib, "Init/Prelude");
-        var add = (ExternDecl)ir.Find(ScipSharp.Tenet.Kernel.Name.Parse("Nat.add"))!;
+        var add = (ExternDecl)ir.Find(ScipSharp.Lean.Kernel.Name.Parse("Nat.add"))!;
         await Assert.That(add.CSymbol).IsEqualTo("lean_nat_add");
         await Assert.That(add.Params.All(p => p.Borrow)).IsTrue();
     }

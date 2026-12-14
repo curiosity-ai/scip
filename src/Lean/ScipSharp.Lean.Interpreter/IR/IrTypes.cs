@@ -1,5 +1,5 @@
 using System.Numerics;
-using ScipSharp.Tenet.Kernel;
+using ScipSharp.Lean.Kernel;
 
 namespace ScipSharp.Lean.Interpreter.IR;
 

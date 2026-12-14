@@ -1,5 +1,5 @@
 using ScipSharp.Lean.Runtime.Primitives;
-using static ScipSharp.Tenet.Export.LeanHash;
+using static ScipSharp.Lean.Kernel.Export.LeanHash;
 
 namespace ScipSharp.Lean.Runtime;
 

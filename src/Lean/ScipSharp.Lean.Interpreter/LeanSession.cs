@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using ScipSharp.Lean.Interpreter.IR;
 using ScipSharp.Lean.Runtime;
-using Name = ScipSharp.Tenet.Kernel.Name;
+using Name = ScipSharp.Lean.Kernel.Name;
 
 namespace ScipSharp.Lean.Interpreter;
 

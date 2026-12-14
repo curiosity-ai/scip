@@ -9,6 +9,6 @@
     <InternalsVisibleTo Include="ScipSharp.Lean.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Tenet\ScipSharp.Tenet\ScipSharp.Tenet.csproj" />
+    <ProjectReference Include="..\Kernel\ScipSharp.Lean.Kernel\ScipSharp.Lean.Kernel.csproj" />
   </ItemGroup>
 </Project>

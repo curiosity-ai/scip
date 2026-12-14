@@ -150,9 +150,9 @@ internal static class StringPrims
     [LeanExtern("lean_string_dec_lt")]
     private static Value DecLt(ReadOnlySpan<Value> a) => Value.Bool(S(a[0]).Bytes.SequenceCompareTo(S(a[1]).Bytes) < 0);
 
-    /// <summary><c>String.hash</c>: MurmurHash64A over the UTF-8 bytes, seed 11 (shared with Tenet's <c>LeanHash</c>).</summary>
+    /// <summary><c>String.hash</c>: MurmurHash64A over the UTF-8 bytes, seed 11 (shared with the kernel's <c>LeanHash</c>).</summary>
     [LeanExtern("lean_string_hash")]
-    private static Value Hash(ReadOnlySpan<Value> a) => Value.Box(ScipSharp.Tenet.Export.LeanHash.Murmur64A(S(a[0]).Bytes, 11));
+    private static Value Hash(ReadOnlySpan<Value> a) => Value.Box(ScipSharp.Lean.Kernel.Export.LeanHash.Murmur64A(S(a[0]).Bytes, 11));
 }
 
 /// <summary>More <c>String</c> primitives: extraction, backwards iteration, predicates.</summary>

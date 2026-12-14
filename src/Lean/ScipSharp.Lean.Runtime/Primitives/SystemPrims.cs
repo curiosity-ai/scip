@@ -357,7 +357,7 @@ internal static class SystemPrims
     }
 
     [LeanExtern("lean_slice_hash")]
-    private static Value SliceHash(ReadOnlySpan<Value> a) => Value.Box(ScipSharp.Tenet.Export.LeanHash.Murmur64A(SliceBytes(a[0]), 11));
+    private static Value SliceHash(ReadOnlySpan<Value> a) => Value.Box(ScipSharp.Lean.Kernel.Export.LeanHash.Murmur64A(SliceBytes(a[0]), 11));
 
     [LeanExtern("lean_slice_dec_lt")]
     private static Value SliceLt(ReadOnlySpan<Value> a) => Value.Bool(SliceBytes(a[0]).SequenceCompareTo(SliceBytes(a[1])) < 0);

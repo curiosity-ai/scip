@@ -235,7 +235,7 @@ gaps; the test corpus is a slice of the simplified Lean proof of the generalized
 
 **Dependencies from `.olean` files (optional, on by default).** When the dependencies have been built (`lake build`,
 or `lake exe cache get` for Mathlib), their compiled `.olean` files are read in managed code with the `.olean` reader of
-the vendored Tenet kernel (`src/Tenet`, `ScipSharp.Tenet.Olean`): nothing is run, so the pure-native rule holds, and a
+the vendored Tenet kernel (`src/Tenet`, `ScipSharp.Lean.Kernel.Olean`): nothing is run, so the pure-native rule holds, and a
 project that has not been built is indexed as before. Search roots: `--olean-path`, the project's
 `.lake/build/lib/lean`, `.lake/packages/*/.lake/build/lib/lean`, the path dependencies of `lake-manifest.json`, then the
 elan toolchain named by `lean-toolchain`. The import closure of the project's imports gives the resolver the full

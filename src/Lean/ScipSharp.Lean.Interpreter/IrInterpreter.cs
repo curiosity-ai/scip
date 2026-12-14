@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using ScipSharp.Lean.Interpreter.IR;
 using ScipSharp.Lean.Runtime;
 using ScipSharp.Lean.Runtime.Primitives;
-using Name = ScipSharp.Tenet.Kernel.Name;
+using Name = ScipSharp.Lean.Kernel.Name;
 
 namespace ScipSharp.Lean.Interpreter;
 
@@ -149,7 +149,7 @@ public sealed class IrInterpreter
 
     private Kernel.KernelBridge? _kernel;
 
-    /// <summary>The kernel (Tenet) the frontend's <c>addDecl</c> and kernel queries go to.</summary>
+    /// <summary>The kernel (ScipSharp.Lean.Kernel) the frontend's <c>addDecl</c> and kernel queries go to.</summary>
     public Kernel.KernelBridge Kernel => _kernel ??= new Kernel.KernelBridge(this);
 
     private Extern? HostPrimitive(string symbol) => symbol switch

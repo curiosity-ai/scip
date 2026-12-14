@@ -1,4 +1,4 @@
-using T = ScipSharp.Tenet.Kernel;
+using T = ScipSharp.Lean.Kernel;
 
 namespace ScipSharp.Lean.Interpreter.Kernel;
 
