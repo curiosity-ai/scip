@@ -120,8 +120,8 @@ symbol FCS resolved there says what it is (`DocumentIndexer.RolesOf` / `IsRead`)
 | Role | On | From |
 |---|---|---|
 | `Call` | the function or method applied: `f x`, `x.M(a)`, `T.M()`, `M<int>()`, also `raise` | a non-infix application whose function is that name, resolved to a function, a method or a value of function type |
-| `Instantiation` | the constructor, class, struct or F# exception of `X(…)`, `new X(…)`, `X(Prop = v)`, `MyError "x"` | an application or `new`, resolved to a constructor or such a type |
-| `Raise` | what FSharp.Core's `raise` is given: `raise (X(…))`, `raise <\| X()`, `X() \|> raise`, `raise (new X())` (with `Instantiation`), `raise Stop` (an exception without fields) | the application of `raise` |
+| `Instantiate` | the constructor, class, struct or F# exception of `X(…)`, `new X(…)`, `X(Prop = v)`, `MyError "x"` | an application or `new`, resolved to a constructor or such a type |
+| `Raise` | what FSharp.Core's `raise` is given: `raise (X(…))`, `raise <\| X()`, `X() \|> raise`, `raise (new X())` (with `Instantiate`), `raise Stop` (an exception without fields) | the application of `raise` |
 | `Catch` | the class of `:? X` (also `:? X as e`, `:? A \| :? B`) and the F# exception of `\| MyError e` in the `with` of a `try` | the handler's patterns, resolved to a class or an F# exception |
 | `ReadAccess` | a `let` value (local or module) or parameter used as a value | the symbol use, outside patterns, `&x`, named arguments and attributes |
 | `WriteAccess` | the target of `<-` | the source text after the name |

@@ -117,8 +117,8 @@ public class OccurrenceRoleTests
     [Test]
     public async Task NewInstantiatesTheClass()
     {
-        await AssertRoles("svc = Service.new", "Service", OccurrenceRole.Instantiation, 0);
-        await AssertRoles("Service.new", "Service", OccurrenceRole.Instantiation, 0);
+        await AssertRoles("svc = Service.new", "Service", OccurrenceRole.Instantiate, 0);
+        await AssertRoles("Service.new", "Service", OccurrenceRole.Instantiate, 0);
         // a class a method is called on, a scope qualifier and a superclass are not instantiated
         await AssertRoles("Service.build.work(3)", "Service", None, 0);
         await AssertRoles("svc.work(Service::LIMIT)", "Service", None, 0);
@@ -129,7 +129,7 @@ public class OccurrenceRoleTests
     public async Task RaisedClassesAreRaisedAndARaisedVariableIsNot()
     {
         await AssertRoles("raise AppError, \"bad\"", "AppError", OccurrenceRole.Raise, 0);
-        await AssertRoles("raise OtherError.new", "OtherError", OccurrenceRole.Raise | OccurrenceRole.Instantiation, 0);
+        await AssertRoles("raise OtherError.new", "OtherError", OccurrenceRole.Raise | OccurrenceRole.Instantiate, 0);
         await AssertRoles("raise AppError\n", "AppError", OccurrenceRole.Raise, 0);
         await AssertRoles("raise e", "e", None, Read, nth: 1);
     }
@@ -154,7 +154,7 @@ public class OccurrenceRoleTests
         await AssertRoles("svc.work(Service::LIMIT)", "svc", None, Read);
         await AssertRoles("@count += n", "@count", None, Write);
         await AssertRoles("@count += n", "@count", None, Read);
-        await AssertRoles("svc = Service.new", "Service", OccurrenceRole.Instantiation, 0);
+        await AssertRoles("svc = Service.new", "Service", OccurrenceRole.Instantiate, 0);
         await Assert.That(At("svc = Service.new", "Service").All(o => (o.SymbolRoles & Access) == 0)).IsTrue();
     }
 }

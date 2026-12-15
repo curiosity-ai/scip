@@ -114,8 +114,8 @@ same rules.
 | Role | On | From |
 |---|---|---|
 | `Call` | a procedure, function, method or constructor named with an argument list (`F(x)`, `F()`, `obj.M(x)`); one named without one where the context says it is called: a procedure statement (`Tick;`, `obj.Free;`), an operand (`F + 1`, `not F`, `F = x`), a condition (`if F then`, `while`, `until`, `case F of`, `for` bounds and collection, `with F do`, `raise F`), a qualifier (`F.X`, `F[i]`, `F^`), the right-hand side of an assignment whose target's type is known and not procedural or a pointer; a constructor named through a class (`TFoo.Create`); `inherited;` (on the keyword) | the compiler's resolution and the statement or expression |
-| `Instantiation` | the class of `TFoo.Create(...)` / `TFoo.Create` (any constructor named through a class type); the constructor's own occurrence is the `Call` | the resolved constructor |
-| `Raise` | the class of `raise EFoo.Create(...)` (also `Instantiation`) | the statement |
+| `Instantiate` | the class of `TFoo.Create(...)` / `TFoo.Create` (any constructor named through a class type); the constructor's own occurrence is the `Call` | the resolved constructor |
+| `Raise` | the class of `raise EFoo.Create(...)` (also `Instantiate`) | the statement |
 | `Catch` | the class of `on E: EFoo do` and `on EFoo do` | the handler |
 
 `ReadAccess` and `WriteAccess` (upstream) are on variables, fields, properties, parameters, constants and function results:
@@ -130,7 +130,7 @@ Not marked: declarations and implementations (`procedure TFoo.Work`, `forward`),
 (`Sort(Compare)`, `WriteLn(F)`), as the value assigned to a procedural or pointer variable or to a target of unknown type
 (`OnClick := Click`), or with its address taken (`@F`); a function's own name as its result (`F := 1`); a constructor called on
 an object, a class-reference variable (`cls.Create`) or by `inherited Create`, and a record or object constructor
-(`TPoint.Create`, `New(p, Init)`), get no `Instantiation` (only `Call` where called); `raise E` (an object, no class) and a bare `raise`; `raise CreateError(...)`
+(`TPoint.Create`, `New(p, Init)`), get no `Instantiate` (only `Call` where called); `raise E` (an object, no class) and a bare `raise`; `raise CreateError(...)`
 (a function's result). For access: `@x`, the qualifiers of a record method call (`rec.Clear`, which may change it), a qualifier of
 an unknown type or before an unknown member, the subject of `with`, the pointer of `New` / `Dispose`, the accessors a property's `read` / `write` names, and names
 in types and type arguments. `{$I file}` records no occurrence, so there is no `Include`; `uses` is `Import`; `Submit` does not apply.

@@ -6,7 +6,7 @@ namespace ScipSharp.Indexer.Ruby;
 /// (<see cref="KeptRoles"/>):
 /// <list type="bullet">
 /// <item><see cref="OccurrenceRole.Call"/>: a method resolved at a call (<c>foo</c>, <c>recv.foo</c>, <c>recv.foo = v</c>, <c>recv[i]</c>).</item>
-/// <item><see cref="OccurrenceRole.Instantiation"/>: the class of <c>X.new</c> / <c>A::X.new</c>.</item>
+/// <item><see cref="OccurrenceRole.Instantiate"/>: the class of <c>X.new</c> / <c>A::X.new</c>.</item>
 /// <item><see cref="OccurrenceRole.Raise"/>: the class of <c>raise X</c>, <c>raise X, msg</c>, <c>raise X.new(…)</c> (and <c>fail</c>).</item>
 /// <item><see cref="OccurrenceRole.Catch"/>: each class of <c>rescue A, B =&gt; e</c>, and <c>StandardError</c> at a bare <c>rescue</c>.</item>
 /// </list>
@@ -26,7 +26,7 @@ internal sealed partial class RubyWalker
 
         if (type)
         {
-            kept |= roles & (OccurrenceRole.Instantiation | OccurrenceRole.Raise | OccurrenceRole.Catch);
+            kept |= roles & (OccurrenceRole.Instantiate | OccurrenceRole.Raise | OccurrenceRole.Catch);
         }
 
         return kept;
@@ -45,7 +45,7 @@ internal sealed partial class RubyWalker
     {
         var after = Tok(lastIdx + 1);
         var created = after is { Kind: Tk.Punct, Text: "." } && Tok(lastIdx + 2) is { Kind: Tk.Ident, Text: "new" };
-        var roles = created ? OccurrenceRole.Instantiation : OccurrenceRole.UnspecifiedOccurrenceRole;
+        var roles = created ? OccurrenceRole.Instantiate : OccurrenceRole.UnspecifiedOccurrenceRole;
         var argumentEnds = after.Kind is Tk.Newline or Tk.Eof || after is { Kind: Tk.Punct, Text: "," or ";" or ")" } || after is { Kind: Tk.Keyword, Text: "if" or "unless" };
         if ((created || argumentEnds) && IsRaiseArgument(start))
         {

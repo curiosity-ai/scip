@@ -12,7 +12,7 @@ namespace ScipSharp.Indexer.Abap;
 /// <item><see cref="OccurrenceRole.Call"/>: the method references of the syntax check (<c>x-&gt;m( )</c>, <c>zcl=&gt;m( )</c>,
 /// <c>CALL METHOD</c>, also linked to an external class) except the handler named in <c>SET HANDLER</c>, its form references
 /// (<c>PERFORM</c>), <c>CALL FUNCTION</c>, and the statically known dynamic forms of these (see AbapProjectIndexer.Dynamic.cs).</item>
-/// <item><see cref="OccurrenceRole.Instantiation"/>: the class at the constructor references of the syntax check, at
+/// <item><see cref="OccurrenceRole.Instantiate"/>: the class at the constructor references of the syntax check, at
 /// <c>NEW zcl( )</c> and <c>CREATE OBJECT … TYPE zcl</c> / <c>TYPE ('ZCL')</c>. <c>CREATE OBJECT x</c> and <c>NEW #( )</c> have
 /// no occurrence of the class to mark.</item>
 /// <item><see cref="OccurrenceRole.Raise"/>: the class of <c>RAISE [RESUMABLE] EXCEPTION TYPE zcx</c> / <c>NEW zcx( )</c>,
@@ -38,7 +38,7 @@ internal sealed partial class AbapProjectIndexer
     {
         foreach (var (f, token) in _constructorReferences)
         {
-            MarkClass(f, token, OccurrenceRole.Instantiation, knownClass: true);
+            MarkClass(f, token, OccurrenceRole.Instantiate, knownClass: true);
         }
     }
 
@@ -51,7 +51,7 @@ internal sealed partial class AbapProjectIndexer
             if (created.FindDirectExpression<Ex.TypeNameOrInfer>()?.GetFirstToken() is { } token && token.GetStr() != "#")
             {
                 // NEW can also create data (NEW ty_row( )): a class only when it is one, or when it is raised
-                MarkClass(f, token, OccurrenceRole.Instantiation, knownClass: !ReferenceEquals(token, raised));
+                MarkClass(f, token, OccurrenceRole.Instantiate, knownClass: !ReferenceEquals(token, raised));
             }
         }
 

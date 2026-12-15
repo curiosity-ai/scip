@@ -338,7 +338,7 @@ public sealed partial class CppParser
 
     /// <summary>
     /// Reference to the constructor selected by a variable declaration's initialiser (user-declared constructors only). It creates
-    /// the variable's object: <see cref="OccurrenceRole.Instantiation"/>, unless the class itself is named there (<c>D d = D()</c>),
+    /// the variable's object: <see cref="OccurrenceRole.Instantiate"/>, unless the class itself is named there (<c>D d = D()</c>),
     /// whose occurrence carries it.
     /// </summary>
     private void ConstructorRef(Scope scope, Entity variable, Tok nameTok, int q, int stop)
@@ -380,7 +380,7 @@ public sealed partial class CppParser
                 {
                     at = _t[r];
                     (argA, argB) = (r, r + 1); // single rvalue argument
-                    EmitCtor(scope, cands, cls, at, argA, argB, forceRvalue: true, OccurrenceRole.Instantiation);
+                    EmitCtor(scope, cands, cls, at, argA, argB, forceRvalue: true, OccurrenceRole.Instantiate);
                     return;
                 }
 
@@ -403,7 +403,7 @@ public sealed partial class CppParser
                 if (v is not null && ClassOf(v.Type) == cls && v.Type is { Indirect: false })
                 {
                     at = _t[r];
-                    EmitCtor(scope, cands, cls, at, r, r + 1, forceRvalue: false, OccurrenceRole.Instantiation);
+                    EmitCtor(scope, cands, cls, at, r, r + 1, forceRvalue: false, OccurrenceRole.Instantiate);
                 }
 
                 return;
@@ -418,7 +418,7 @@ public sealed partial class CppParser
             (argA, argB) = (q, q);
         }
 
-        EmitCtor(scope, cands, cls, at, argA, argB, forceRvalue: false, OccurrenceRole.Instantiation);
+        EmitCtor(scope, cands, cls, at, argA, argB, forceRvalue: false, OccurrenceRole.Instantiate);
     }
 
     private void EmitCtor(Scope scope, List<Entity> cands, Entity cls, Tok at, int argA, int argB, bool forceRvalue, OccurrenceRole roles = OccurrenceRole.UnspecifiedOccurrenceRole)

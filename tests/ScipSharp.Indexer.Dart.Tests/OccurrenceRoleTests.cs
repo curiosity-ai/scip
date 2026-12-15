@@ -121,9 +121,9 @@ public class OccurrenceRoleTests
     public async Task ConstructorCallsInstantiateTheClass()
     {
         // X(): the only occurrence there names the constructor
-        await AssertRoles("final c = Counter();", "Counter", "Counter#`<constructor>`().", OccurrenceRole.Instantiation);
+        await AssertRoles("final c = Counter();", "Counter", "Counter#`<constructor>`().", OccurrenceRole.Instantiate);
         // X.named(): the class is marked, not the named constructor
-        await AssertRoles("final n = AppError.named();", "AppError", "/AppError#", OccurrenceRole.Instantiation);
+        await AssertRoles("final n = AppError.named();", "AppError", "/AppError#", OccurrenceRole.Instantiate);
         await AssertRoles("final n = AppError.named();", "named", "AppError#named().", 0);
     }
 
@@ -137,7 +137,7 @@ public class OccurrenceRoleTests
     [Test]
     public async Task ThrownCreationIsRaisedAndARethrowIsNot()
     {
-        await AssertRoles("throw AppError('x');", "AppError", "AppError#`<constructor>`().", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
+        await AssertRoles("throw AppError('x');", "AppError", "AppError#`<constructor>`().", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
         await Assert.That(At("throw e;", "e").All(o => o.OccurrenceRoles == 0)).IsTrue();
     }
 

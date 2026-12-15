@@ -715,7 +715,7 @@ public sealed partial class DocumentIndexer
                 if (best is not null)
                 {
                     // the constructor is the only occurrence at the class name (javac's): it carries the instantiation
-                    var created = OccurrenceRole.Instantiation | (ReferenceEquals(n, _thrown) ? OccurrenceRole.Raise : OccurrenceRole.UnspecifiedOccurrenceRole);
+                    var created = OccurrenceRole.Instantiate | (ReferenceEquals(n, _thrown) ? OccurrenceRole.Raise : OccurrenceRole.UnspecifiedOccurrenceRole);
                     Reference(_names.Method(best.Value.Method), last.Start, last.End, 0, created);
                     var b = new Dictionary<string, JType>(best.Value.Subst);
                     for (var i = 0; i < best.Value.Method.Params.Count && i < argTypes.Count; i++) Bind(Workspace.Subst(best.Value.Method.Params[i], b), argTypes[i], ti.TypeParams, b);

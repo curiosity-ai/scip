@@ -176,7 +176,7 @@ public class OccurrenceRoleTests
     [Test]
     public async Task ConstructorsAtNewCarryTheInstantiation()
     {
-        await AssertRoles("public static Service create() { return new Service(); }", "Service", "Service#`<init>`().", OccurrenceRole.Instantiation, nth: 1, file: "p/Service.java");
+        await AssertRoles("public static Service create() { return new Service(); }", "Service", "Service#`<init>`().", OccurrenceRole.Instantiate, nth: 1, file: "p/Service.java");
         // an anonymous class is a new class, not an instance of the one it extends
         var anonymous = await At("p/Main.java", "Object anon = new Object() { };", "Object", 1);
         await Assert.That(anonymous).IsNotEmpty();
@@ -186,8 +186,8 @@ public class OccurrenceRoleTests
     [Test]
     public async Task ThrownObjectsAreRaisedAndInstantiated()
     {
-        await AssertRoles("public void fail() { throw new Failure(\"x\"); }", "Failure", "Failure#`<init>`(+1).", OccurrenceRole.Raise | OccurrenceRole.Instantiation, file: "p/Service.java");
-        await AssertRoles("throw (new Failure());", "Failure", "Failure#`<init>`().", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
+        await AssertRoles("public void fail() { throw new Failure(\"x\"); }", "Failure", "Failure#`<init>`(+1).", OccurrenceRole.Raise | OccurrenceRole.Instantiate, file: "p/Service.java");
+        await AssertRoles("throw (new Failure());", "Failure", "Failure#`<init>`().", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
     }
 
     [Test]

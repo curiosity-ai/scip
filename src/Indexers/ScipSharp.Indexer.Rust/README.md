@@ -78,7 +78,7 @@ them (`RustResolver.Roles.cs`).
 | Role | On | From |
 |---|---|---|
 | `Call` | the function or method followed by its arguments: `f(x)`, `Type::f(x)`, `x.m()`, `f::<T>(x)`, also std methods the model resolves (`v.len()`); the macro of `m!(…)` / `m![…]` / `m!{…}` | the resolved item's kind and the next token |
-| `Instantiation` | the struct or union of a struct expression `S { a: 1 }` / `S::<T> { .. }` and of a tuple-struct constructor `S(1)` | the resolved item's kind, the next token, and the context (below) |
+| `Instantiate` | the struct or union of a struct expression `S { a: 1 }` / `S::<T> { .. }` and of a tuple-struct constructor `S(1)` | the resolved item's kind, the next token, and the context (below) |
 | `ReadAccess` | a value local (variable, parameter, `self`), field, const or static in value position | the token context |
 | `WriteAccess` | the target of `=` (`x = v`, `self.a.b = v`, `STATIC = v`); with `ReadAccess` the target of `+=` and the other compound assignments | the token after the name |
 

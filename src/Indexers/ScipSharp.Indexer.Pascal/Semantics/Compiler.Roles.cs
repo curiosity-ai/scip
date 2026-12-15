@@ -46,7 +46,7 @@ internal sealed partial class Compiler
         if (e.Bare)
         {
             e.Occ?.Add(OccurrenceRole.Call);
-            e.Created?.Add(OccurrenceRole.Instantiation);
+            e.Created?.Add(OccurrenceRole.Instantiate);
         }
     }
 

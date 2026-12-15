@@ -393,7 +393,7 @@ internal sealed class DocumentIndexer
     /// <summary>Whether the name is assigned with <c>&lt;-</c> (<c>x &lt;- 1</c>, <c>r.Field &lt;- v</c>, <c>o.Prop &lt;- v</c>).</summary>
     /// <summary>
     /// What the use does, from the parse tree (<see cref="SyntaxRoles"/>) and the symbol FCS resolved there:
-    /// <see cref="OccurrenceRole.Call"/> on the function or method an application applies, <see cref="OccurrenceRole.Instantiation"/>
+    /// <see cref="OccurrenceRole.Call"/> on the function or method an application applies, <see cref="OccurrenceRole.Instantiate"/>
     /// on the constructor (or class, struct or exception) of <c>X(…)</c> / <c>new X(…)</c>, <see cref="OccurrenceRole.Raise"/> on what
     /// <c>raise</c> is given, <see cref="OccurrenceRole.Catch"/> on the class of <c>:? X</c> or the exception of <c>| E …</c> in a
     /// <c>try … with</c>.
@@ -406,7 +406,7 @@ internal sealed class DocumentIndexer
         try
         {
             var constructs = use.Symbol is FSharpMemberOrFunctionOrValue { IsConstructor: true } || use.Symbol is FSharpEntity entity && IsInstantiable(entity);
-            if (constructs && (_syntax.Applied.Contains(end) || _syntax.Created.Contains(end))) roles |= OccurrenceRole.Instantiation;
+            if (constructs && (_syntax.Applied.Contains(end) || _syntax.Created.Contains(end))) roles |= OccurrenceRole.Instantiate;
             else if (_syntax.Applied.Contains(end) && IsCallable(use.Symbol)) roles |= OccurrenceRole.Call;
             if (_raised.Contains(end) && (constructs || use.Symbol is FSharpEntity { IsFSharpExceptionDeclaration: true })) roles |= OccurrenceRole.Raise;
             if (_syntax.Caught.Contains(end) && use.Symbol is FSharpEntity { IsClass: true } or FSharpEntity { IsFSharpExceptionDeclaration: true }) roles |= OccurrenceRole.Catch;

@@ -309,8 +309,8 @@ which upstream consumers ignore. They are added to occurrences the other passes 
 | Role | On | From |
 |---|---|---|
 | `Call` | the method of `x->m( )`, `zcl=>m( )`, `CALL METHOD`, also of a class outside the sources; the form of `PERFORM`; the function module of `CALL FUNCTION`; the statically known dynamic forms (`CALL METHOD ('CLS')=>('M')` on the method, `PERFORM ('F') IN PROGRAM …`, `CALL FUNCTION lc_fm`) | the syntax check's method and form references, the statement otherwise |
-| `Instantiation` | the class of `NEW zcl( )` and `CREATE OBJECT … TYPE zcl` / `TYPE ('ZCL')` | the syntax check's constructor references, and the statements |
-| `Raise` | the class of `RAISE [RESUMABLE] EXCEPTION TYPE zcx` / `NEW zcx( )` and `RAISE SHORTDUMP TYPE zcx` / `NEW zcx( )` (with `NEW`, also `Instantiation`) | the statement |
+| `Instantiate` | the class of `NEW zcl( )` and `CREATE OBJECT … TYPE zcl` / `TYPE ('ZCL')` | the syntax check's constructor references, and the statements |
+| `Raise` | the class of `RAISE [RESUMABLE] EXCEPTION TYPE zcx` / `NEW zcx( )` and `RAISE SHORTDUMP TYPE zcx` / `NEW zcx( )` (with `NEW`, also `Instantiate`) | the statement |
 | `Catch` | each class of `CATCH zcx_a zcx_b` | the statement |
 | `Submit` | the program of `SUBMIT prog`, `SUBMIT ('PROG')`, `SUBMIT (lc_prog)` (with `Import`) | the statement |
 | `Include` | the program of `INCLUDE zinc` (with `Import`) | the statement |

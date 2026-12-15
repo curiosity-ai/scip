@@ -174,9 +174,9 @@ public class OccurrenceRoleTests
     [Test]
     public async Task CallingAClassInstantiatesIt()
     {
-        await AssertRoles("svc = Service()", "Service", OccurrenceRole.Instantiation, 0);
-        await AssertRoles("svc2 = lib.Service()", "Service", OccurrenceRole.Instantiation, 0);
-        await AssertRoles("d = dict()", "dict", OccurrenceRole.Instantiation, 0);
+        await AssertRoles("svc = Service()", "Service", OccurrenceRole.Instantiate, 0);
+        await AssertRoles("svc2 = lib.Service()", "Service", OccurrenceRole.Instantiate, 0);
+        await AssertRoles("d = dict()", "dict", OccurrenceRole.Instantiate, 0);
         // a class named in a signature or as a base is used, not instantiated
         await AssertRoles("def run(", "Error", None, 0);
         await AssertRoles("def run(", "Service", None, 0);
@@ -187,7 +187,7 @@ public class OccurrenceRoleTests
     [Test]
     public async Task RaisedClassesAreRaisedAndARaisedVariableIsNot()
     {
-        await AssertRoles("raise Error(\"x\")", "Error", OccurrenceRole.Raise | OccurrenceRole.Instantiation, 0);
+        await AssertRoles("raise Error(\"x\")", "Error", OccurrenceRole.Raise | OccurrenceRole.Instantiate, 0);
         await AssertRoles("raise Other", "Other", OccurrenceRole.Raise, 0);
         await AssertRoles("raise e", "e", None, Read, nth: 1);
     }

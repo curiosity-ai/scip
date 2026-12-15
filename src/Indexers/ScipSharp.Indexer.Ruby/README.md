@@ -57,8 +57,8 @@ where the symbol resolved to a method and the others only where it resolved to a
 | Role | On | From |
 |---|---|---|
 | `Call` | the method of an implicit-self call (`foo`, `foo(x)`), of `recv.foo`, the setter of `recv.foo = v`, the `[]` / `[]=` of `recv[i]` | the token: a name that is not a local is a call in Ruby |
-| `Instantiation` | the class of `X.new` / `A::X.new` (the last segment) | the tokens after the constant |
-| `Raise` | the class of `raise X`, `raise X, msg`, `raise(X)`, `raise X.new(...)` (then also `Instantiation`), `fail X` | the tokens before and after it |
+| `Instantiate` | the class of `X.new` / `A::X.new` (the last segment) | the tokens after the constant |
+| `Raise` | the class of `raise X`, `raise X, msg`, `raise(X)`, `raise X.new(...)` (then also `Instantiate`), `fail X` | the tokens before and after it |
 | `Catch` | each class of `rescue A, B => e`; `StandardError` at a bare `rescue` (upstream's occurrence at the keyword) | the clause |
 | `ReadAccess` / `WriteAccess` | as upstream: locals, instance/class/global variables, constants that are not classes (a compound `x += 1` is a `ReadAccess` and a `WriteAccess` occurrence) | the walker |
 

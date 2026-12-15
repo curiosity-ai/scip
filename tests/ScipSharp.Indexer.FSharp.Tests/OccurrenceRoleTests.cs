@@ -153,10 +153,10 @@ public class OccurrenceRoleTests
     [Test]
     public async Task ConstructedClassesAreInstantiated()
     {
-        await AssertRoles("static member Create() = Service()", "Service", OccurrenceRole.Instantiation);
-        await AssertRoles("let made = new Service()", "Service", OccurrenceRole.Instantiation);
-        await AssertRoles("let named = Service(Name = \"x\")", "Service", OccurrenceRole.Instantiation);
-        await AssertRoles("let unused = Problem \"y\"", "Problem", OccurrenceRole.Instantiation);
+        await AssertRoles("static member Create() = Service()", "Service", OccurrenceRole.Instantiate);
+        await AssertRoles("let made = new Service()", "Service", OccurrenceRole.Instantiate);
+        await AssertRoles("let named = Service(Name = \"x\")", "Service", OccurrenceRole.Instantiate);
+        await AssertRoles("let unused = Problem \"y\"", "Problem", OccurrenceRole.Instantiate);
     }
 
     [Test]
@@ -168,10 +168,10 @@ public class OccurrenceRoleTests
     [Test]
     public async Task RaisedObjectsAreRaised()
     {
-        await AssertRoles("member this.Fail() = raise (Failure(\"x\"))", "Failure", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
+        await AssertRoles("member this.Fail() = raise (Failure(\"x\"))", "Failure", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
         await AssertRoles("| Problem text -> raise Stop", "Stop", OccurrenceRole.Raise);
-        await AssertRoles("| :? ArgumentException | :? FormatException -> raise <| Other()", "Other", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
-        await AssertRoles("| e -> Other() |> raise", "Other", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
+        await AssertRoles("| :? ArgumentException | :? FormatException -> raise <| Other()", "Other", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
+        await AssertRoles("| e -> Other() |> raise", "Other", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
         // raise itself is a function called
         await AssertRoles("member this.Fail() = raise (Failure(\"x\"))", "raise", OccurrenceRole.Call);
     }

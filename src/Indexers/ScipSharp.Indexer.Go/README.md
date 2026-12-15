@@ -97,7 +97,7 @@ them (`Indexing/OccurrenceRoleScan.cs`, from the syntax and the checker's object
 | Role | On | From |
 |---|---|---|
 | `Call` | the function or method of a call: `f(x)`, `pkg.F(x)`, `x.M()`, an interface method, `F[int](x)` | the call expression whose callee the checker resolved to a function |
-| `Instantiation` | the named type of a composite literal `T{…}`, `&T{…}`, `pkg.T{…}`, `T[int]{…}` (struct, slice and map types alike), and of `new(T)` | the literal's type, `new` resolved to the builtin |
+| `Instantiate` | the named type of a composite literal `T{…}`, `&T{…}`, `pkg.T{…}`, `T[int]{…}` (struct, slice and map types alike), and of `new(T)` | the literal's type, `new` resolved to the builtin |
 | `ReadAccess` | a variable, field or constant in value position (also the receiver `x` of `x.f = v`, the base of `x[i]` read) | the checker's objects |
 | `WriteAccess` | the target of `=`, of a `:=` that assigns an already declared name, of `for k, v = range`, the field key of a struct literal `T{F: v}`; with `ReadAccess` the target of `+=` (any compound assignment) and `++`/`--`, and the base of an element assignment `s[i] = v` / `m[k] = v` (its contents change) | the statement |
 

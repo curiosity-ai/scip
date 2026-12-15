@@ -72,8 +72,8 @@ Besides `Definition`, references carry the ScipSharp
 | Role | On | From |
 |---|---|---|
 | `Call` | the method of `$x->m()`, `$x?->m()`, `X::m()` (also `parent::__construct()`), the function of `f()` | the call node |
-| `Instantiation` | the class of `new X`, `new X()`, `new self()`, `new parent()` | the `new` node, when the name resolved to a class |
-| `Raise` | the class of `throw new X(…)` (also `Instantiation`) | `throw` around the `new` |
+| `Instantiate` | the class of `new X`, `new X()`, `new self()`, `new parent()` | the `new` node, when the name resolved to a class |
+| `Raise` | the class of `throw new X(…)` (also `Instantiate`) | `throw` around the `new` |
 | `Catch` | each class of `catch (A \| B $e)` | the `catch` clause |
 | `WriteAccess` | a property (`$this->p`, `$x->p`, `X::$p`) assigned with `=` or `=&`; with `+=`, `.=`, `??=`, … and `++` / `--` also `ReadAccess` | the assignment |
 | `ReadAccess` | such a property where its value is used (operands, conditions, `echo`, `return`, the value of an assignment, `$this->p->q`, `$this->p[$k]` read, array literal items, `isset`); every class constant, enum case (`X::C`) and global constant reference | the parent node |

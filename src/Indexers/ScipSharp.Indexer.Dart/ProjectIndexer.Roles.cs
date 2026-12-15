@@ -5,7 +5,7 @@ namespace ScipSharp.Indexer.Dart;
 /// <list type="bullet">
 /// <item><see cref="OccurrenceRole.Call"/>: a function or method name followed by its arguments (<c>f()</c>, <c>x.m&lt;T&gt;()</c>,
 /// <c>..m()</c>).</item>
-/// <item><see cref="OccurrenceRole.Instantiation"/>: the class of <c>X()</c>, <c>new X()</c>, <c>const X()</c>, <c>X.named()</c> when
+/// <item><see cref="OccurrenceRole.Instantiate"/>: the class of <c>X()</c>, <c>new X()</c>, <c>const X()</c>, <c>X.named()</c> when
 /// the name resolved to a class constructor; with <c>throw</c> directly before it also <see cref="OccurrenceRole.Raise"/>.</item>
 /// <item><see cref="OccurrenceRole.Catch"/>: the class of <c>on X catch</c> / <c>on X {</c>.</item>
 /// <item><see cref="SymbolRole.WriteAccess"/> / <see cref="SymbolRole.ReadAccess"/>: a variable, field, getter/setter or parameter
@@ -52,7 +52,7 @@ internal sealed partial class ProjectIndexer
                     // X.named(): the class names what is created; X(): the constructor's occurrence is the only one
                     var at = k >= 2 && t[k - 1].Is(".") && occByOffset.TryGetValue(t[k - 2].Offset, out var c) && occs[c].Target == cls ? c : n;
                     var start = at == n ? k : k - 2;
-                    var role = OccurrenceRole.Instantiation | (IsThrown(t, start) ? OccurrenceRole.Raise : 0);
+                    var role = OccurrenceRole.Instantiate | (IsThrown(t, start) ? OccurrenceRole.Raise : 0);
                     occs[at] = occs[at] with { Roles = occs[at].Roles | role };
                 }
             }

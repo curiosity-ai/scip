@@ -156,7 +156,7 @@ public class OccurrenceRoleTests
     [Test]
     public async Task AStructureConstructorInstantiatesItsType()
     {
-        await AssertRole("p = point(1.0, 2.0)", "point", OccurrenceRole.Instantiation);
+        await AssertRole("p = point(1.0, 2.0)", "point", OccurrenceRole.Instantiate);
         await AssertRole("type(point) :: p", "point", OccurrenceRole.UnspecifiedOccurrenceRole);
     }
 

@@ -69,7 +69,7 @@ skips the unknown field; an occurrence with a role is still a reference or a def
 | `OccurrenceRole` | Value | Set on the occurrence of … |
 |---|---|---|
 | `Call` | `0x1` | the callee at a call site: a function, method, procedure, form or macro (never its declaration, implementation, a reference to it as a value, or a handler registered for an event) |
-| `Instantiation` | `0x2` | the class or type an object is created of by explicit construction syntax (`new X()`, `NEW zcl( )`, `CREATE OBJECT … TYPE zcl`) |
+| `Instantiate` | `0x2` | the class or type an object is created of by explicit construction syntax (`new X()`, `NEW zcl( )`, `CREATE OBJECT … TYPE zcl`) |
 | `Raise` | `0x4` | the exception class raised (`throw new X()`, `RAISE EXCEPTION TYPE zcx`); not a `throws` / `RAISING` clause |
 | `Catch` | `0x8` | an exception class caught (`catch (X e)`, `CATCH zcx_a zcx_b`) |
 | `Submit` | `0x10` | the program started (`SUBMIT prog`) |
@@ -82,7 +82,7 @@ missing role loses information, a wrong one invents it. `ReadAccess` / `WriteAcc
 properties, constants, tables), never on a type, a function or an import. Each indexer's README (C#: `docs/PORTING.md`) has an
 "Occurrence roles" section listing what it marks and what it leaves out:
 
-| Indexer | Call | Instantiation | Raise | Catch | Submit | Include | Read / write |
+| Indexer | Call | Instantiate | Raise | Catch | Submit | Include | Read / write |
 |---|---|---|---|---|---|---|---|
 | ABAP | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | data, tables (Open SQL, EML) |
 | C / C++ | ✓ | ✓ | ✓ | ✓ | | ✓ | data |

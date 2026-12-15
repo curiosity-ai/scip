@@ -94,7 +94,7 @@ internal sealed partial class AbapProjectIndexer
             case St.CreateObject:
                 foreach (var cn in Names(f, s.FindDirectExpression<Ex.Dynamic>()))
                 {
-                    Emit(f, cn, ResolveClass(f, cn.Text, out var hits) != null, hits, targetRoles: OccurrenceRole.Instantiation);
+                    Emit(f, cn, ResolveClass(f, cn.Text, out var hits) != null, hits, targetRoles: OccurrenceRole.Instantiate);
                 }
 
                 break;

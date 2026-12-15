@@ -69,8 +69,8 @@ to the references the parser and the preprocessor record, from the tokens around
 | Role | On | From |
 |---|---|---|
 | `Call` | the function or method followed by its arguments: `f(x)`, `ns::f(x)`, `o.m(x)`, `p->m(x)`, `f<T>(x)`, `operator new(n)`; the macro of an expanded function-like macro `M(x)` | the resolved entity's kind and the next token; the preprocessor's expansion |
-| `Instantiation` | the class after `new` (`new T(…)`, `new T`, `new (buf) T`, `new T[n]`), the class of a temporary `T(…)` / `T{…}` / `std::vector<int>(n)`; the constructor a declaration selects at the variable's name (`T x(1);`, `T x{…}`, `T x = {…}`, `T x = std::move(y)`), which is the only occurrence there | the resolved entity and the tokens; the parser's constructor selection |
-| `Raise` | the class constructed after `throw`: `throw E("x")`, `throw E{}` (also `Instantiation`) | the tokens |
+| `Instantiate` | the class after `new` (`new T(…)`, `new T`, `new (buf) T`, `new T[n]`), the class of a temporary `T(…)` / `T{…}` / `std::vector<int>(n)`; the constructor a declaration selects at the variable's name (`T x(1);`, `T x{…}`, `T x = {…}`, `T x = std::move(y)`), which is the only occurrence there | the resolved entity and the tokens; the parser's constructor selection |
+| `Raise` | the class constructed after `throw`: `throw E("x")`, `throw E{}` (also `Instantiate`) | the tokens |
 | `Catch` | the class in `catch (const E& e)`, `catch (E)` | the tokens |
 | `Include` | the file of `#include "x.h"` (resolved includes; system headers that are not found have no occurrence) | the preprocessor |
 | `ReadAccess` | a variable, field, parameter, local or enumerator in value position | the tokens |
@@ -81,7 +81,7 @@ Not marked: definitions and declarations without a body (`void f(int);`, `extern
 resolved to an overload): implicit, not explicit call syntax; object-like macros and a macro tested by `#ifdef` /
 `defined()`; a class named as a type (`T x;`, `T* p`, `const T&`), in a base clause (`struct D : public B {`) or as a base
 in a constructor's initializer list (`D() : B(1)`: a base subobject, not a new object), and the base constructor selected
-there; the constructor at `D d = D(…)` (the class's own occurrence there carries `Instantiation`); a typedef of a class
+there; the constructor at `D d = D(…)` (the class's own occurrence there carries `Instantiate`); a typedef of a class
 (`new Alias`, `throw Alias()`: the occurrence names the typedef); `throw;` and `throw e;` (no class is constructed);
 `throw T::make()` (raises what `make` returns); the operand of `&x` (neither certainly read nor written); the pointer of
 `*p = v` (only read); arguments passed by non-const reference (whether the callee writes is not known); member

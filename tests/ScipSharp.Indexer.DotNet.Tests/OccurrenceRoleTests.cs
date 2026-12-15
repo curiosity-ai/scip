@@ -100,10 +100,10 @@ public class OccurrenceRoleTests
         await AssertRoles("public static Service Create() => new Service();", "Service", "Service#", OccurrenceRole.UnspecifiedOccurrenceRole);
         var created = await At("public static Service Create() => new Service();", "Service", 1);
         await Assert.That(created).IsNotEmpty();
-        await Assert.That(created.All(o => (OccurrenceRole)o.OccurrenceRoles == OccurrenceRole.Instantiation)).IsTrue();
+        await Assert.That(created.All(o => (OccurrenceRole)o.OccurrenceRoles == OccurrenceRole.Instantiate)).IsTrue();
         var initialized = await At("var initialized = new Service { Name = \"x\" };", "Service");
         await Assert.That(initialized).IsNotEmpty();
-        await Assert.That(initialized.All(o => (OccurrenceRole)o.OccurrenceRoles == OccurrenceRole.Instantiation)).IsTrue();
+        await Assert.That(initialized.All(o => (OccurrenceRole)o.OccurrenceRoles == OccurrenceRole.Instantiate)).IsTrue();
     }
 
     [Test]
@@ -111,10 +111,10 @@ public class OccurrenceRoleTests
     {
         var thrown = await At("public void Fail() => throw new Failure();", "Failure");
         await Assert.That(thrown).IsNotEmpty();
-        await Assert.That(thrown.All(o => (OccurrenceRole)o.OccurrenceRoles == (OccurrenceRole.Raise | OccurrenceRole.Instantiation))).IsTrue();
+        await Assert.That(thrown.All(o => (OccurrenceRole)o.OccurrenceRoles == (OccurrenceRole.Raise | OccurrenceRole.Instantiate))).IsTrue();
         var thrownExpression = await At("public string Get() => Name ?? throw new Other();", "Other");
         await Assert.That(thrownExpression).IsNotEmpty();
-        await Assert.That(thrownExpression.All(o => (OccurrenceRole)o.OccurrenceRoles == (OccurrenceRole.Raise | OccurrenceRole.Instantiation))).IsTrue();
+        await Assert.That(thrownExpression.All(o => (OccurrenceRole)o.OccurrenceRoles == (OccurrenceRole.Raise | OccurrenceRole.Instantiate))).IsTrue();
     }
 
     [Test]

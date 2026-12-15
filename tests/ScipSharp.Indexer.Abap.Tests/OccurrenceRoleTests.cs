@@ -323,10 +323,10 @@ public class OccurrenceRoleTests
     [Test]
     public async Task CreatedClassesAreInstantiated()
     {
-        await AssertRoles("zcl_svc.clas.abap", "ro = NEW zcl_svc( ).", "zcl_svc", "ZCL_SVC#", OccurrenceRole.Instantiation);
-        await AssertRoles("zp.prog.abap", "CREATE OBJECT go TYPE zcl_svc.", "zcl_svc", "ZCL_SVC#", OccurrenceRole.Instantiation);
-        await AssertRoles("zp.prog.abap", "CREATE OBJECT go TYPE ('ZCL_SVC').", "ZCL_SVC", "ZCL_SVC#", OccurrenceRole.Instantiation);
-        await AssertRoles("zp.prog.abap", "DATA(lo_local) = NEW lcl_local( ).", "lcl_local", "ZP/LCL_LOCAL#", OccurrenceRole.Instantiation);
+        await AssertRoles("zcl_svc.clas.abap", "ro = NEW zcl_svc( ).", "zcl_svc", "ZCL_SVC#", OccurrenceRole.Instantiate);
+        await AssertRoles("zp.prog.abap", "CREATE OBJECT go TYPE zcl_svc.", "zcl_svc", "ZCL_SVC#", OccurrenceRole.Instantiate);
+        await AssertRoles("zp.prog.abap", "CREATE OBJECT go TYPE ('ZCL_SVC').", "ZCL_SVC", "ZCL_SVC#", OccurrenceRole.Instantiate);
+        await AssertRoles("zp.prog.abap", "DATA(lo_local) = NEW lcl_local( ).", "lcl_local", "ZP/LCL_LOCAL#", OccurrenceRole.Instantiate);
     }
 
     [Test]
@@ -345,7 +345,7 @@ public class OccurrenceRoleTests
     {
         await AssertRoles("zcl_svc.clas.abap", "RAISE EXCEPTION TYPE zcx_err.", "zcx_err", "ZCX_ERR#", OccurrenceRole.Raise);
         await AssertRoles("zp.prog.abap", "RAISE RESUMABLE EXCEPTION TYPE zcx_err.", "zcx_err", "ZCX_ERR#", OccurrenceRole.Raise);
-        await AssertRoles("zp.prog.abap", "RAISE EXCEPTION NEW zcx_other( ).", "zcx_other", "ZCX_OTHER#", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
+        await AssertRoles("zp.prog.abap", "RAISE EXCEPTION NEW zcx_other( ).", "zcx_other", "ZCX_OTHER#", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
     }
 
     [Test]

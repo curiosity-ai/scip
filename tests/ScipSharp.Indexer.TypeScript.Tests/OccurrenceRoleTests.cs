@@ -143,9 +143,9 @@ public class OccurrenceRoleTests
     public async Task CreatedClassesAreInstantiated()
     {
         // a class with a constructor: the occurrence at `new` names the constructor
-        await AssertRoles("main.ts", "const svc = new Service('a');", "Service", "`lib.ts`/Service#`<constructor>`().", OccurrenceRole.Instantiation);
-        await AssertRoles("main.ts", "const plain: Plain = new Plain();", "Plain", "`lib.ts`/Plain#", OccurrenceRole.Instantiation, nth: 1);
-        await Assert.That((await At("main.ts", "const err = new Error('x');", "Error")).Any(o => o.Has(OccurrenceRole.Instantiation))).IsTrue();
+        await AssertRoles("main.ts", "const svc = new Service('a');", "Service", "`lib.ts`/Service#`<constructor>`().", OccurrenceRole.Instantiate);
+        await AssertRoles("main.ts", "const plain: Plain = new Plain();", "Plain", "`lib.ts`/Plain#", OccurrenceRole.Instantiate, nth: 1);
+        await Assert.That((await At("main.ts", "const err = new Error('x');", "Error")).Any(o => o.Has(OccurrenceRole.Instantiate))).IsTrue();
     }
 
     [Test]
@@ -159,7 +159,7 @@ public class OccurrenceRoleTests
     [Test]
     public async Task ThrownNewIsRaisedAndInstantiated()
     {
-        await AssertRoles("main.ts", "throw new AppError('boom');", "AppError", "`lib.ts`/AppError#", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
+        await AssertRoles("main.ts", "throw new AppError('boom');", "AppError", "`lib.ts`/AppError#", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
         // rethrowing a value raises no class
         await Assert.That((await At("main.ts", "throw e;", "e")).All(o => Bits(o) == 0)).IsTrue();
         await Assert.That((await At("main.ts", "const err = new Error('x');", "Error")).All(o => !o.Has(OccurrenceRole.Raise))).IsTrue();

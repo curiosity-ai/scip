@@ -164,9 +164,9 @@ public class OccurrenceRoleTests
     [Test]
     public async Task NewInstantiatesTheClass()
     {
-        await AssertRole("Set acc = New Account", "Account", OccurrenceRole.Instantiation);
+        await AssertRole("Set acc = New Account", "Account", OccurrenceRole.Instantiate);
         await AssertAccess("Set acc = New Account", "acc", Write);
-        await AssertRole("Private m_auto As New Account", "Account", OccurrenceRole.Instantiation);
+        await AssertRole("Private m_auto As New Account", "Account", OccurrenceRole.Instantiate);
         await AssertRole("Dim acc As Account", "Account", OccurrenceRole.UnspecifiedOccurrenceRole);
     }
 

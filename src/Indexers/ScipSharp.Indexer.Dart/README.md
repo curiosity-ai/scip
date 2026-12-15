@@ -47,8 +47,8 @@ references the resolution passes record; no occurrence is added for them (`Proje
 | Role | On | From |
 |---|---|---|
 | `Call` | a top-level function or method name followed by its arguments: `f()`, `x.m<T>()`, `x?.m()`, `..m()`, `super.m()` | the resolved declaration and the `(` after the name |
-| `Instantiation` | `X()`, `new X()`, `const X()` resolved to a class constructor: the occurrence there names the constructor (`X#<constructor>().`), the only one, and carries the role; `X.named()`: the class occurrence `X` (the named constructor's occurrence does not) | the resolved constructor and the `(` |
-| `Raise` | the same occurrence when `throw` directly precedes the creation (`throw X()`, `throw new X()`, `throw X.named()`, `throw p.X()`); also `Instantiation` | the `throw` token |
+| `Instantiate` | `X()`, `new X()`, `const X()` resolved to a class constructor: the occurrence there names the constructor (`X#<constructor>().`), the only one, and carries the role; `X.named()`: the class occurrence `X` (the named constructor's occurrence does not) | the resolved constructor and the `(` |
+| `Raise` | the same occurrence when `throw` directly precedes the creation (`throw X()`, `throw new X()`, `throw X.named()`, `throw p.X()`); also `Instantiate` | the `throw` token |
 | `Catch` | the class of `on X catch (e)` and `on X { … }` (also `on p.X`) | `on` right after a `}` |
 | `WriteAccess` | a variable, field, getter/setter or parameter followed by `=` (also in a constructor's initializer list), the variable of `for (x in …)`; with `+=`, `??=`, `~/=`, … and `++` / `--` (either side) also `ReadAccess` | the operator tokens |
 | `ReadAccess` | such a data symbol used anywhere else as a value | the reference |

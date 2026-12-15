@@ -148,7 +148,7 @@ internal sealed class OccurrenceRoleScan
     {
         if (NameOf(Unwrap(type)) is { } name && _info.Uses.TryGetValue(name, out var created) && created is TypeName)
         {
-            Add(name, (int)OccurrenceRole.Instantiation);
+            Add(name, (int)OccurrenceRole.Instantiate);
         }
     }
 

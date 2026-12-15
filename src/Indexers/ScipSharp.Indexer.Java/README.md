@@ -56,8 +56,8 @@ the resolver records (`Semantics/DocumentIndexer.Expr.cs`, `DocumentIndexer.Stmt
 | Role | On | From |
 |---|---|---|
 | `Call` | the method of `m()`, `x.m()`, `T.m()`, `arr.clone()`; the constructor of `this(…)` / `super(…)` | the resolved call |
-| `Instantiation` | the constructor of `new X(…)`: as in javac, it is the only occurrence at the class name | the resolved constructor |
-| `Raise` | the constructor of `throw new X(…)` (also `throw (new X(…))`), with `Instantiation` | the throw statement |
+| `Instantiate` | the constructor of `new X(…)`: as in javac, it is the only occurrence at the class name | the resolved constructor |
+| `Raise` | the constructor of `throw new X(…)` (also `throw (new X(…))`), with `Instantiate` | the throw statement |
 | `Catch` | each class of `catch (A \| B e)`, also qualified (`catch (java.io.IOException e)`, on the class, not the packages) | the catch clause |
 | `ReadAccess` | a variable, parameter or field whose value is used, also as the receiver of `x.f`, `x.m()`, `x::m` and as the array of `a[i] = …` | the resolved name |
 | `WriteAccess` | the target of `=`; with `ReadAccess` the target of `+=`-style assignments and of `++` / `--` | the assignment |

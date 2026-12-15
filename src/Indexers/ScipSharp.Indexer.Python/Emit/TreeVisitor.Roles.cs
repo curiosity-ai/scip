@@ -11,7 +11,7 @@ namespace ScipSharp.Indexer.Python.Emit;
 /// the target of <c>=</c>, an annotated assignment, <c>for</c>, <c>with … as</c> and <c>:=</c>, read and written as the target of
 /// <c>+=</c> and the other augmented assignments, read anywhere else it is evaluated.</item>
 /// <item><see cref="OccurrenceRole.Call"/> on a function or method called (also a builtin function).</item>
-/// <item><see cref="OccurrenceRole.Instantiation"/> on a class called, resolved to a class of the sources or a builtin class.</item>
+/// <item><see cref="OccurrenceRole.Instantiate"/> on a class called, resolved to a class of the sources or a builtin class.</item>
 /// <item><see cref="OccurrenceRole.Raise"/> / <see cref="OccurrenceRole.Catch"/> on such a class after <c>raise</c> / <c>except</c>.</item>
 /// </list>
 /// </summary>
@@ -141,7 +141,7 @@ public sealed partial class TreeVisitor
             return called ? OccurrenceRole.Call : OccurrenceRole.UnspecifiedOccurrenceRole;
         }
 
-        var roles = called ? OccurrenceRole.Instantiation : OccurrenceRole.UnspecifiedOccurrenceRole;
+        var roles = called ? OccurrenceRole.Instantiate : OccurrenceRole.UnspecifiedOccurrenceRole;
         var raised = called ? expression.Parent! : expression;
         if (raised.Parent is RaiseNode raise && raise.Exception == raised)
         {

@@ -8,7 +8,7 @@ namespace ScipSharp.Indexer.TypeScript.Semantics;
 /// <list type="bullet">
 /// <item><see cref="OccurrenceRole.Call"/>: the callee name of <c>f()</c>, <c>x.m()</c>, <c>x?.m()</c>, <c>f&lt;T&gt;()</c> and
 /// <c>tag`…`</c>, when it names a function or a method.</item>
-/// <item><see cref="OccurrenceRole.Instantiation"/>: the class of <c>new X()</c> / <c>new ns.X()</c>; with <c>throw</c> directly
+/// <item><see cref="OccurrenceRole.Instantiate"/>: the class of <c>new X()</c> / <c>new ns.X()</c>; with <c>throw</c> directly
 /// around it also <see cref="OccurrenceRole.Raise"/>.</item>
 /// <item><see cref="SymbolRole.WriteAccess"/> / <see cref="SymbolRole.ReadAccess"/>: a variable, parameter, property or enum
 /// member assigned (<c>=</c>: write; <c>+=</c>, <c>++</c>: both) or used as a value.</item>
@@ -38,7 +38,7 @@ public sealed partial class FileIndexer
             var created = parent;
             while (created.Parent is { Kind: SK.ParenthesizedExpression } p && ReferenceEquals(p.Expression, created)) { created = p; }
             var thrown = created.Parent is { Kind: SK.ThrowStatement } t && ReferenceEquals(t.Expression, created);
-            return (0, OccurrenceRole.Instantiation | (thrown ? OccurrenceRole.Raise : 0));
+            return (0, OccurrenceRole.Instantiate | (thrown ? OccurrenceRole.Raise : 0));
         }
 
         return (IsData(declaration) ? DataAccess(expression) : 0, 0);

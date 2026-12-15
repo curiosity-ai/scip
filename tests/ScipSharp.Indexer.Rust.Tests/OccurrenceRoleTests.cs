@@ -84,7 +84,7 @@ public class OccurrenceRoleTests
     private const int Read = (int)SymbolRole.ReadAccess;
     private const int Write = (int)SymbolRole.WriteAccess;
     private const int Call = (int)OccurrenceRole.Call;
-    private const int Instantiation = (int)OccurrenceRole.Instantiation;
+    private const int Instantiation = (int)OccurrenceRole.Instantiate;
 
     /// <summary>The single occurrence of <paramref name="symbolSuffix"/> (or of a local, for <c>local</c>) spanning the <paramref name="nth"/> <paramref name="text"/> on the first line containing <paramref name="line"/>.</summary>
     private static async Task<Occurrence> One(string line, string text, string symbolSuffix, int nth = 0)

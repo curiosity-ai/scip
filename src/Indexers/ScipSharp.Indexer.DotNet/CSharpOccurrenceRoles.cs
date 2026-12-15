@@ -63,7 +63,7 @@ internal static class CSharpOccurrenceRoles
     private static IMethodSymbol Unreduced(IMethodSymbol method) => (method.ReducedFrom ?? method).OriginalDefinition;
 
     /// <summary>
-    /// <see cref="OccurrenceRole.Instantiation"/> on the class or struct of <c>new X(...)</c>, with
+    /// <see cref="OccurrenceRole.Instantiate"/> on the class or struct of <c>new X(...)</c>, with
     /// <see cref="OccurrenceRole.Raise"/> when that object is thrown (<c>throw new X()</c>, <c>?? throw new X()</c>), and
     /// <see cref="OccurrenceRole.Catch"/> on the class of <c>catch (X e)</c>.
     /// </summary>
@@ -80,7 +80,7 @@ internal static class CSharpOccurrenceRoles
                 }
 
                 var thrown = outer.Parent is ThrowStatementSyntax or ThrowExpressionSyntax;
-                return OccurrenceRole.Instantiation | (thrown ? OccurrenceRole.Raise : OccurrenceRole.UnspecifiedOccurrenceRole);
+                return OccurrenceRole.Instantiate | (thrown ? OccurrenceRole.Raise : OccurrenceRole.UnspecifiedOccurrenceRole);
             }
             case CatchDeclarationSyntax catchDeclaration when catchDeclaration.Type == expression:
                 return OccurrenceRole.Catch;

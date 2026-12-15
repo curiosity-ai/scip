@@ -124,8 +124,8 @@ the context of a chain from the tokens around it.
 | Role | On | From |
 |---|---|---|
 | `Call` | a procedure, function, method or constructor named with an argument list (`F(x)`, `F()`, `obj.M(x)`, `F<T>(x)`); one named without one where the context says it is called, in a statement block: a procedure statement (`Tick;`, `obj.Free;`), an operand (`F + 1`, `not F`, `F = x`), a condition (`if F then`, `while`, `until`, `case F of`, `for` bounds, `with F do`, `raise F`), a qualifier (`F.X`, `F[i]`, `F^`), the right-hand side of an assignment whose target's type is known and is a value, a class, an interface or a class reference; a constructor named through a class (`TFoo.Create`); `inherited;` (on the keyword) | the resolved chain and the tokens around it |
-| `Instantiation` | the class of `TFoo.Create(...)` / `TFoo.Create` / `TList<T>.Create` (any constructor named through a class type); the constructor's own occurrence is the `Call` | the resolved constructor |
-| `Raise` | the class of `raise EFoo.Create(...)` (also `Instantiation`) | the statement |
+| `Instantiate` | the class of `TFoo.Create(...)` / `TFoo.Create` / `TList<T>.Create` (any constructor named through a class type); the constructor's own occurrence is the `Call` | the resolved constructor |
+| `Raise` | the class of `raise EFoo.Create(...)` (also `Instantiate`) | the statement |
 | `Catch` | the class of `on E: EFoo do` and `on EFoo do` | the handler |
 
 `ReadAccess` and `WriteAccess` (upstream) are on variables, fields, properties, parameters and constants: `WriteAccess` on the
@@ -140,7 +140,7 @@ Not marked: declarations and implementations (`procedure TFoo.Work`, `forward`),
 declaration's value, as an argument (`Sort(Compare)`, `ShowMessage(F)`), as the value assigned to a procedural or pointer
 variable or to a target of unknown type (`OnClick := Click`), as an inline variable's initialiser (`var x := F;`), or with its
 address taken (`@F`); a function's own name as its result (`F := 1`); a constructor called on an object, a class-reference
-variable (`cls.Create`) or by `inherited Create`, and a record constructor (`TPoint.Create(1, 2)`), get no `Instantiation` (only
+variable (`cls.Create`) or by `inherited Create`, and a record constructor (`TPoint.Create(1, 2)`), get no `Instantiate` (only
 `Call`); `raise E` (an object, no class) and a bare `raise`; `raise CreateError(...)` (a function's result). For access: `@x`, the
 qualifiers of a record method call (`rec.Clear`, which may change it), a qualifier of an unknown type or before an unknown member,
 the subject of `with`, the accessors a property's `read` / `write` names, and names in types. `{$I file}` records no occurrence,

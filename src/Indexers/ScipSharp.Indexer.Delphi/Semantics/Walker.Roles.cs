@@ -167,7 +167,7 @@ internal sealed partial class Walker
         if (withArgs || created is not null)
         {
             Called(c);
-            created?.Add(OccurrenceRole.Instantiation);
+            created?.Add(OccurrenceRole.Instantiate);
             c.Created = created;
         }
     }

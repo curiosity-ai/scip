@@ -7,7 +7,7 @@ namespace ScipSharp.Indexer.Php;
 /// <list type="bullet">
 /// <item><see cref="OccurrenceRole.Call"/>: the method of <c>$x-&gt;m()</c>, <c>$x?-&gt;m()</c>, <c>X::m()</c> and the function of
 /// <c>f()</c>; not a first-class callable (<c>f(...)</c>).</item>
-/// <item><see cref="OccurrenceRole.Instantiation"/>: the class of <c>new X</c>, <c>new self</c>, <c>new parent</c>; with
+/// <item><see cref="OccurrenceRole.Instantiate"/>: the class of <c>new X</c>, <c>new self</c>, <c>new parent</c>; with
 /// <c>throw</c> around it also <see cref="OccurrenceRole.Raise"/>.</item>
 /// <item><see cref="OccurrenceRole.Catch"/>: each class of <c>catch (A | B $e)</c>.</item>
 /// <item><see cref="SymbolRole.WriteAccess"/> / <see cref="SymbolRole.ReadAccess"/>: a property assigned (<c>=</c>, <c>=&amp;</c>:
@@ -26,7 +26,7 @@ internal sealed partial class DocIndexer
                 return (SymbolRole.UnspecifiedSymbolRole, OccurrenceRole.Call);
             case NewExpr ne when ReferenceEquals(ne.Class, name) && isClass && !name.Text.Equals("static", StringComparison.OrdinalIgnoreCase):
                 return (SymbolRole.UnspecifiedSymbolRole,
-                    OccurrenceRole.Instantiation | (ne.Parent is GenericExpr { Kind: "throw" } ? OccurrenceRole.Raise : 0));
+                    OccurrenceRole.Instantiate | (ne.Parent is GenericExpr { Kind: "throw" } ? OccurrenceRole.Raise : 0));
             case GenericStmt { Kind: "catch" } when isClass:
                 return (SymbolRole.UnspecifiedSymbolRole, OccurrenceRole.Catch);
             case ConstFetch cf when ReferenceEquals(cf.Name, name) && !isClass && !symbol.EndsWith("().", StringComparison.Ordinal):

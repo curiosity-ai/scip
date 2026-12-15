@@ -78,8 +78,8 @@ merged occurrences are OR-ed.
 | Role | On | From |
 |---|---|---|
 | `Call` | the method of `M()`, `x.M()`, `x?.M()`, `T.M()`, also an extension method called on an instance | the invocation, when it binds to that method |
-| `Instantiation` | the class or struct of `new X(...)`, `new A.X(...)`, `new X { ... }` (the occurrence of the type, or of the constructor when the name binds to it) | the object creation |
-| `Raise` | the class of `throw new X(...)` and of the throw expression `?? throw new X(...)` (also `Instantiation`) | the throw |
+| `Instantiate` | the class or struct of `new X(...)`, `new A.X(...)`, `new X { ... }` (the occurrence of the type, or of the constructor when the name binds to it) | the object creation |
+| `Raise` | the class of `throw new X(...)` and of the throw expression `?? throw new X(...)` (also `Instantiate`) | the throw |
 | `Catch` | the class of `catch (X)` / `catch (X e)` | the catch declaration |
 | `ReadAccess` | a field, property, local or parameter used as a value; also an `in` argument and the reference-type receiver of a member access | the operation |
 | `WriteAccess` | the target of `=`, of a deconstruction `(a, b) = …`, of an object-initializer member `new X { P = 1 }` and an `out` argument; with `ReadAccess` the target of `+=`-style and `??=` assignments, `++`/`--` and a `ref` argument | the operation |

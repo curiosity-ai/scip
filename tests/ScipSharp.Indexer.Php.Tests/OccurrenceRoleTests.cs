@@ -151,8 +151,8 @@ public class OccurrenceRoleTests
     [Test]
     public async Task NewInstantiatesTheClass()
     {
-        await AssertRoles("$other = new Service();", "Service", "App/Service#", OccurrenceRole.Instantiation);
-        await AssertRoles("$copy = new self();", "self", "App/Service#", OccurrenceRole.Instantiation);
+        await AssertRoles("$other = new Service();", "Service", "App/Service#", OccurrenceRole.Instantiate);
+        await AssertRoles("$copy = new self();", "self", "App/Service#", OccurrenceRole.Instantiate);
         // new static may create a subclass: not marked
         await AssertNothing("$same = new static();", "static");
     }
@@ -160,7 +160,7 @@ public class OccurrenceRoleTests
     [Test]
     public async Task ThrownNewIsRaisedAndARethrowIsNot()
     {
-        await AssertRoles("throw new AppError('x');", "AppError", "App/AppError#", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
+        await AssertRoles("throw new AppError('x');", "AppError", "App/AppError#", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
         await AssertNothing("class AppError extends \\Exception", "\\Exception", file: "src/AppError.php");
     }
 

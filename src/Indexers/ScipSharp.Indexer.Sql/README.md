@@ -343,7 +343,7 @@ target of an `UPDATE` (MySQL `UPDATE a JOIN b … SET`: which one is changed is 
 its alias (`DELETE a FROM t a JOIN …`, `UPDATE x … FROM t x`: the alias occurrence names a local); column reads (a column in a
 select list, a condition or a value is not marked: the binder resolves the same names in DDL, constraints and index
 definitions) and procedural variables. The routine of a trigger's `EXECUTE FUNCTION` (registered, not called), of `DROP`,
-`ALTER` and `COMMENT ON` has no `Call`. `Instantiation`, `Raise`, `Catch`, `Submit` and `Include` are not set: SQL has no
+`ALTER` and `COMMENT ON` has no `Call`. `Instantiate`, `Raise`, `Catch`, `Submit` and `Include` are not set: SQL has no
 object construction, `RAISERROR` / `THROW` / `SIGNAL` / `RAISE` name messages and SQLSTATEs rather than recorded symbols, and
 exception handlers are not linked.
 

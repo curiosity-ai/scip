@@ -387,7 +387,7 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
 
         if (paren && target.Kind == EntityKind.DerivedType)
         {
-            return (0, OccurrenceRole.Instantiation);
+            return (0, OccurrenceRole.Instantiate);
         }
 
         if (!IsData(e) || (paren && target.Kind == EntityKind.Dummy && !target.IsArray))

@@ -53,8 +53,8 @@ visitor records; no occurrence is added for them (`Semantics/FileIndexer.Roles.c
 | Role | On | From |
 |---|---|---|
 | `Call` | the callee name of `f()`, `x.m()`, `x?.m()`, `f<T>()` and a tagged template `` tag`…` ``, when it resolves to a function, a method (also a lib method such as `console.log`) or a variable/property holding a function or arrow expression | the call's syntax and the resolved declaration |
-| `Instantiation` | the class of `new X()` / `new ns.X()`: a class, a variable holding a class expression, or the interface of a declared class (`interface Error` + `declare var Error`, as in the lib files; the `var` is not marked). When the class declares a constructor the only occurrence there names the constructor (`X#<constructor>().`), and that one carries the role | the `new` expression |
-| `Raise` | the class of `throw new X()` (also `Instantiation`) | the `throw` statement |
+| `Instantiate` | the class of `new X()` / `new ns.X()`: a class, a variable holding a class expression, or the interface of a declared class (`interface Error` + `declare var Error`, as in the lib files; the `var` is not marked). When the class declares a constructor the only occurrence there names the constructor (`X#<constructor>().`), and that one carries the role | the `new` expression |
+| `Raise` | the class of `throw new X()` (also `Instantiate`) | the `throw` statement |
 | `WriteAccess` | a variable, parameter, property or enum member that is the target of `=`; with `+=`, `??=`, … and `++` / `--` also `ReadAccess` | the assignment |
 | `ReadAccess` | such a data symbol used as a value: operands, arguments, initializers, conditions, returns, template spans, the object of `x.y` / `x[i]`, the value of `{ a }` | the parent expression |
 

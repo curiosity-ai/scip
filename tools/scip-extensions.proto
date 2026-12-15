@@ -12,7 +12,7 @@ enum OccurrenceRole {
   Call = 0x1;
   // The class or type an object is created of by explicit construction
   // syntax (`new X()`, `X.new`, `CREATE OBJECT ... TYPE x`).
-  Instantiation = 0x2;
+  Instantiate = 0x2;
   // The exception class raised (`throw new X()`, `raise X`). Not a `throws`
   // or `RAISING` clause of a signature, not an object raised again.
   Raise = 0x4;

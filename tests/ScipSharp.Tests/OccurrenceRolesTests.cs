@@ -8,7 +8,7 @@ public class OccurrenceRolesTests
     [Test]
     public async Task TheValuesAreTheContract()
     {
-        int[] values = [(int)OccurrenceRole.Call, (int)OccurrenceRole.Instantiation, (int)OccurrenceRole.Raise, (int)OccurrenceRole.Catch, (int)OccurrenceRole.Submit, (int)OccurrenceRole.Include];
+        int[] values = [(int)OccurrenceRole.Call, (int)OccurrenceRole.Instantiate, (int)OccurrenceRole.Raise, (int)OccurrenceRole.Catch, (int)OccurrenceRole.Submit, (int)OccurrenceRole.Include];
         await Assert.That(values).IsEquivalentTo([0x1, 0x2, 0x4, 0x8, 0x10, 0x20]);
     }
 
@@ -27,7 +27,7 @@ public class OccurrenceRolesTests
         await Assert.That(OccurrenceRoleExtensions.Has(occurrence.OccurrenceRoles, OccurrenceRole.Call | OccurrenceRole.Raise)).IsFalse();
         await Assert.That(OccurrenceRoleExtensions.Has(occurrence.OccurrenceRoles, OccurrenceRole.UnspecifiedOccurrenceRole)).IsFalse();
         await Assert.That(occurrence.SymbolRoles).IsEqualTo((int)SymbolRole.ReadAccess);
-        await Assert.That(OccurrenceRoleExtensions.Each((int)(OccurrenceRole.Raise | OccurrenceRole.Instantiation))).IsEquivalentTo([OccurrenceRole.Instantiation, OccurrenceRole.Raise]);
+        await Assert.That(OccurrenceRoleExtensions.Each((int)(OccurrenceRole.Raise | OccurrenceRole.Instantiate))).IsEquivalentTo([OccurrenceRole.Instantiate, OccurrenceRole.Raise]);
     }
 
     [Test]

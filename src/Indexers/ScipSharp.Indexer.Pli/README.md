@@ -127,7 +127,7 @@ pseudovariable assigned to (`SUBSTR(s, 1, 2) = …` writes part of `s`). Stateme
 `DISPLAY … REPLY` (which write), `PUT` / `WRITE` (which read), `ALLOCATE`, `FREE` and the other I/O and storage statements, `EXEC CICS`.
 Built-in conditions (`ZERODIVIDE`, `ENDFILE(f)`, …) are keywords with no symbol, and a condition used without a declaration
 (an implicit declaration) is not marked. `%INCLUDE` records no occurrence of the member name, so there is nothing to carry
-`Include`; `EXEC SQL` tables are not linked, so they have no access role. `Instantiation` and `Submit` do not apply to PL/I.
+`Include`; `EXEC SQL` tables are not linked, so they have no access role. `Instantiate` and `Submit` do not apply to PL/I.
 
 ## Known gaps
 

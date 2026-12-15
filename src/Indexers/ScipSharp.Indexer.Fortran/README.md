@@ -97,7 +97,7 @@ which upstream consumers ignore. They are added to the references the resolver r
 | Role | On | From |
 |---|---|---|
 | `Call` | the subroutine of `CALL sub` / `CALL sub(args)` (also an external one); a function, generic, statement function, procedure pointer, type-bound procedure (`obj%proc(args)`, also after `CALL`) or external procedure named with an argument list in an expression | the statement, and the resolved entity |
-| `Instantiation` | the derived type of a structure constructor, `point(1.0, 2.0)` | the resolved entity (a derived type followed by an argument list) |
+| `Instantiate` | the derived type of a structure constructor, `point(1.0, 2.0)` | the resolved entity (a derived type followed by an argument list) |
 | `WriteAccess` | the target of an assignment `x = …` (the last name of `a%b%c`, not its base), the control variable of `DO i = …` | the statement |
 | `ReadAccess` | data in a value position: the right side of an assignment, subscripts on its left side, the condition of `IF (…)` / `ELSE IF (…)` and `DO WHILE (…)`, the bounds of `DO i = …`, the arguments of intrinsic functions there | the statement |
 

@@ -65,8 +65,8 @@ function, a module, an import, an assignment target); the snapshots do not print
 | Role | On | From |
 |---|---|---|
 | `Call` | the function or method of `f(...)`, `obj.m(...)`, `mod.f(...)`, also a builtin function (`print(...)`, whose symbol is a local) | the declaration the name resolves to (a `def`, or an import of one) |
-| `Instantiation` | the class of `X(...)`, `mod.X(...)` when `X` resolves to a class of the sources or a builtin class (`dict()`, `ValueError(...)`) | the declaration (a `class`, or an import of one), the builtin class list |
-| `Raise` | such a class in `raise X` and `raise X(...)` (then also `Instantiation`) | the statement |
+| `Instantiate` | the class of `X(...)`, `mod.X(...)` when `X` resolves to a class of the sources or a builtin class (`dict()`, `ValueError(...)`) | the declaration (a `class`, or an import of one), the builtin class list |
+| `Raise` | such a class in `raise X` and `raise X(...)` (then also `Instantiate`) | the statement |
 | `Catch` | such a class in `except X` and each one of `except (A, B)` | the statement |
 | `WriteAccess` | a variable, attribute or parameter assigned: the target of `=` (also chained, unpacked `a, *b =`, annotated `x: T = v`), of `for`, `with … as` and `:=` | the declaration is a variable or parameter (or an import of a variable) |
 | `ReadAccess` + `WriteAccess` | the target of `+=` and the other augmented assignments | as above |

@@ -7,7 +7,7 @@ using Kind = SymbolInformation.Types.Kind;
 /// <list type="bullet">
 /// <item><see cref="OccurrenceRole.Call"/>: a function or method followed by its argument list (<c>f(x)</c>, <c>T::new(x)</c>,
 /// <c>x.m()</c>, <c>f::&lt;T&gt;(x)</c>) and a macro followed by <c>!</c>.</item>
-/// <item><see cref="OccurrenceRole.Instantiation"/>: a struct or union of a struct expression (<c>S { a: 1 }</c>) or a tuple-struct
+/// <item><see cref="OccurrenceRole.Instantiate"/>: a struct or union of a struct expression (<c>S { a: 1 }</c>) or a tuple-struct
 /// constructor (<c>S(1)</c>), unless the same tokens are a pattern or a type.</item>
 /// <item><see cref="SymbolRole.ReadAccess"/> / <see cref="SymbolRole.WriteAccess"/>: a local variable or parameter, a field, a const
 /// or a static: written as the target of <c>=</c>, read and written by <c>+=</c> and the other compound assignments, otherwise read.</item>
@@ -68,7 +68,7 @@ internal sealed partial class RustResolver
             case Kind.Struct or Kind.Union:
                 var created = Is(after, "(") || Is(after, "{") && LooksLikeFields(after, SkipBalanced(after));
                 return created && !IsTypePosition(PathStart(tok)) && !IsPattern(after)
-                    ? OccurrenceRole.Instantiation
+                    ? OccurrenceRole.Instantiate
                     : OccurrenceRole.UnspecifiedOccurrenceRole;
             default:
                 return OccurrenceRole.UnspecifiedOccurrenceRole;

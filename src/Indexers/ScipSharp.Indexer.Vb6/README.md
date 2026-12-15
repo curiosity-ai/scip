@@ -87,7 +87,7 @@ which upstream consumers ignore. They are added to the references the resolver r
 | Role | On | From |
 |---|---|---|
 | `Call` | a `Sub`, `Function` or `Declare` of the project referenced in a statement or expression, with or without parentheses (`Call Foo(x)`, `Foo x`, `obj.Method a`, `y = Fn(x)`, `y = GetTickCount`), also a recursive call | the resolved symbol |
-| `Instantiation` | the class of `New X` (`Set x = New X`) and of an auto-instantiated variable, `Dim` / `Private` / `Public x As New X` | the statement |
+| `Instantiate` | the class of `New X` (`Set x = New X`) and of an auto-instantiated variable, `Dim` / `Private` / `Public x As New X` | the statement |
 | `WriteAccess` | the target of an assignment (`[Let \| Set] x = …`, the last name of `a.b(i).c`), the variable of `For x = …` / `For Each x In …`, the array of `ReDim` | the statement |
 | `ReadAccess` | data in a value position: the right side of an assignment, subscripts on its left side, the condition of `If` / `ElseIf` / `While` / `Do` / `Loop While \| Until`, the operands of `Select Case` and `Case`, the bounds of `For` and the collection of `For Each … In`, the target of `With`, the selector of `On … GoTo` | the statement |
 

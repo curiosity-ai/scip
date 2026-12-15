@@ -519,7 +519,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
 
     /// <summary><c>As New X</c>: the variable is auto-instantiated, an object of X is created for it.</summary>
     private static OccurrenceRole NewRole(TypeRefSyntax? type) =>
-        type is { IsNew: true } ? OccurrenceRole.Instantiation : OccurrenceRole.UnspecifiedOccurrenceRole;
+        type is { IsNew: true } ? OccurrenceRole.Instantiate : OccurrenceRole.UnspecifiedOccurrenceRole;
 
     // ---------------------------------------------------------------- expressions
 
@@ -610,7 +610,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
                     var k = i + 1;
                     if (ModuleParser.ParseTypeName(t, ref k) is { } typeName)
                     {
-                        var type = ResolveTypeRef(typeName, module, emit: true, tok.Is("New") ? OccurrenceRole.Instantiation : OccurrenceRole.UnspecifiedOccurrenceRole);
+                        var type = ResolveTypeRef(typeName, module, emit: true, tok.Is("New") ? OccurrenceRole.Instantiate : OccurrenceRole.UnspecifiedOccurrenceRole);
                         if (k - 1 < resolved.Length)
                         {
                             resolved[k - 1] = type;

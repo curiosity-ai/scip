@@ -91,7 +91,7 @@ public class OccurrenceRoleTests
     private const int Read = (int)SymbolRole.ReadAccess;
     private const int Write = (int)SymbolRole.WriteAccess;
     private const int Call = (int)OccurrenceRole.Call;
-    private const int Instantiation = (int)OccurrenceRole.Instantiation;
+    private const int Instantiation = (int)OccurrenceRole.Instantiate;
 
     /// <summary>The occurrences spanning exactly the <paramref name="nth"/> spelling of <paramref name="text"/> on the first line containing <paramref name="line"/>.</summary>
     private static List<Occurrence> At(string file, string line, string text, int nth = 0)

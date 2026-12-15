@@ -5,7 +5,7 @@ namespace ScipSharp.Indexer.Clang;
 /// <list type="bullet">
 /// <item><see cref="OccurrenceRole.Call"/>: a function or method followed by its arguments (<c>f(x)</c>, <c>ns::f(x)</c>,
 /// <c>o.m(x)</c>, <c>p-&gt;m(x)</c>, <c>f&lt;T&gt;(x)</c>, <c>operator new(n)</c>).</item>
-/// <item><see cref="OccurrenceRole.Instantiation"/>: a class after <c>new</c>, or followed by <c>(…)</c> / <c>{…}</c> (a temporary,
+/// <item><see cref="OccurrenceRole.Instantiate"/>: a class after <c>new</c>, or followed by <c>(…)</c> / <c>{…}</c> (a temporary,
 /// <c>T(1)</c>, <c>T{}</c>); the constructor a variable's declaration selects (<c>T x(1);</c>), set by its caller.</item>
 /// <item><see cref="OccurrenceRole.Raise"/>: the class constructed after <c>throw</c> (<c>throw E("x")</c>, <c>throw E{}</c>). <see cref="OccurrenceRole.Catch"/>: a class in the
 /// parentheses of <c>catch</c>.</item>
@@ -68,11 +68,11 @@ public sealed partial class CppParser
                     var roles = OccurrenceRole.UnspecifiedOccurrenceRole;
                     if (P(start - 1, "new") || P(start - 1, ")") && P(M(start - 1) - 1, "new"))
                     {
-                        roles |= OccurrenceRole.Instantiation;
+                        roles |= OccurrenceRole.Instantiate;
                     }
                     else if ((P(after, "(") || P(after, "{")) && !_notConstructed.Contains(i) && !P(start - 1, "~") && !P(start - 1, "->"))
                     {
-                        roles |= OccurrenceRole.Instantiation;
+                        roles |= OccurrenceRole.Instantiate;
                     }
 
                     var created = P(after, "(") || P(after, "{");

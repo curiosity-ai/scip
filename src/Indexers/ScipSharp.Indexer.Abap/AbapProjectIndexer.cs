@@ -931,7 +931,7 @@ internal sealed partial class AbapProjectIndexer
                 case St.CreateObject:
                     if (s.FindExpressionAfterToken("TYPE") is { } created2 && created2.Get() is Ex.ClassName)
                     {
-                        MarkClass(f, created2.GetFirstToken(), OccurrenceRole.Instantiation, knownClass: false);
+                        MarkClass(f, created2.GetFirstToken(), OccurrenceRole.Instantiate, knownClass: false);
                     }
 
                     break;

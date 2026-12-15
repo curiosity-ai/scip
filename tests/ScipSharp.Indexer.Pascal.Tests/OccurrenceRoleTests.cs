@@ -175,9 +175,9 @@ public class OccurrenceRoleTests
     [Test]
     public async Task ConstructorsThroughAClassInstantiateIt()
     {
-        await AssertRoles("gSvc := TSvc.Create;", "TSvc", OccurrenceRole.Instantiation);
+        await AssertRoles("gSvc := TSvc.Create;", "TSvc", OccurrenceRole.Instantiate);
         await AssertRoles("gSvc := TSvc.Create;", "Create", OccurrenceRole.Call);
-        await AssertRoles("gSvc := TSvc.Create();", "TSvc", OccurrenceRole.Instantiation);
+        await AssertRoles("gSvc := TSvc.Create();", "TSvc", OccurrenceRole.Instantiate);
         await AssertRoles("gSvc := TSvc.Create();", "Create", OccurrenceRole.Call);
         // the declaration and the implementation of the constructor, and the class in a type, are not
         await AssertRoles("constructor TSvc.Create;", "TSvc", 0);
@@ -187,9 +187,9 @@ public class OccurrenceRoleTests
     [Test]
     public async Task RaisedClassesAreRaisedAndCreated()
     {
-        await AssertRoles("raise EMine.Create('x');", "EMine", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
+        await AssertRoles("raise EMine.Create('x');", "EMine", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
         await AssertRoles("raise EMine.Create('x');", "Create", OccurrenceRole.Call);
-        await AssertRoles("raise EMine.CreateFmt('%d', [gN]);", "EMine", OccurrenceRole.Raise | OccurrenceRole.Instantiation);
+        await AssertRoles("raise EMine.CreateFmt('%d', [gN]);", "EMine", OccurrenceRole.Raise | OccurrenceRole.Instantiate);
         // raising an object again raises no class
         await AssertRoles("raise E;", "E", 0);
         await AssertAccess("raise E;", "E", Read);

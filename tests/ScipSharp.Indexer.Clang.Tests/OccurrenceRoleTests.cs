@@ -104,7 +104,7 @@ public class OccurrenceRoleTests
     private const int Read = (int)SymbolRole.ReadAccess;
     private const int Write = (int)SymbolRole.WriteAccess;
     private const int Call = (int)OccurrenceRole.Call;
-    private const int Instantiation = (int)OccurrenceRole.Instantiation;
+    private const int Instantiation = (int)OccurrenceRole.Instantiate;
     private const int Raise = (int)OccurrenceRole.Raise;
     private const int Catch = (int)OccurrenceRole.Catch;
 

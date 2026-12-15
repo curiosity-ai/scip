@@ -108,7 +108,7 @@ change of one, not a call), `CANCEL 'PROG'`, `SET p TO ENTRY 'PROG'` and CICS `L
 `CALL … USING x` (`BY REFERENCE`, the default) has no access role on `x`, since the callee may read it, write it or both; nor do
 CICS `COMMAREA( )`, `LENGTH( )`, `RIDFLD( )` and other in/out options, or the operands of statements this pass does not know
 (`OPEN`, `SORT`, `SEARCH`, `START`, `XML` / `JSON`, …). Database tables in `EXEC SQL` are not linked by this indexer, so they
-have no access role. `Instantiation`, `Raise`, `Catch` and `Submit` do not apply to COBOL (`RAISE` of OO COBOL is not linked).
+have no access role. `Instantiate`, `Raise`, `Catch` and `Submit` do not apply to COBOL (`RAISE` of OO COBOL is not linked).
 
 ## Tests (`tests/ScipSharp.Indexer.Cobol.Tests`, TUnit)
 
