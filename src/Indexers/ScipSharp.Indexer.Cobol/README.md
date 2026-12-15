@@ -83,6 +83,33 @@ Copybooks outside the project root have no document; their definitions belong to
 `cobol` code block (e.g. `05 WS-AMOUNT PIC S9(7)V99 COMP-3 VALUE +0`), "Record of file X" for FD/SD records, `COMMON`.
 Definitions carry enclosing ranges (program, section, paragraph, data entry, SELECT) when they lie in one document.
 
+## Occurrence roles
+
+Besides `Definition`, occurrences carry the upstream access roles on data items and the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
+which upstream consumers ignore. They are added to the references the resolver records; no occurrence is added for them
+(`Analysis/AccessRoles.cs` reads the statement each reference is in, `Analysis/Resolver.cs` sets them).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the paragraph or section of `PERFORM para` (also `PERFORM para THRU …`, inline `PERFORM` has none) and of a `SORT` / `MERGE` `INPUT` / `OUTPUT PROCEDURE`; the program or entry of `CALL 'PROG'` and of `EXEC CICS LINK` / `XCTL PROGRAM('PROG')`; the method of `INVOKE obj 'METHOD'`; the user function of `FUNCTION fn` | the statement |
+| `Include` | the copybook of `COPY book`, `EXEC SQL INCLUDE member END-EXEC` and `++INCLUDE member` | the preprocessor's copy directives |
+| `WriteAccess` | the receiving operands: `MOVE … TO x`, `COMPUTE x =`, `ADD / SUBTRACT / MULTIPLY / DIVIDE … GIVING x` (and `REMAINDER x`), `INITIALIZE x`, `SET x TO …`, `ACCEPT x`, `READ` / `RETURN … INTO x`, `WRITE` / `REWRITE` / `RELEASE x FROM …`, `STRING` / `UNSTRING … INTO x` (also `DELIMITER IN`, `COUNT IN`), `CALL … RETURNING x`; host variables after `INTO` in `EXEC SQL SELECT` / `FETCH`; the operand of `INTO( )`, `SET( )`, `RESP( )`, `RESP2( )` in `EXEC CICS` | the statement |
+| `ReadAccess` + `WriteAccess` | `ADD … TO x`, `SUBTRACT … FROM x`, `MULTIPLY … BY x`, `DIVIDE … INTO x` without `GIVING`; `SET x UP / DOWN BY`; `WITH POINTER x`, `TALLYING IN x`; the counter of `INSPECT … TALLYING x FOR`; `INSPECT x REPLACING / CONVERTING`; `PERFORM VARYING x` / `AFTER x` | the statement |
+| `ReadAccess` | the sending operands of those statements, subscripts and reference modifiers, the operands of `IF`, `EVALUATE`, `WHEN`, `UNTIL`, `DISPLAY`, `PERFORM x TIMES`, `GO TO … DEPENDING ON x`, `WRITE x` without `FROM`, `READ … KEY IS x`, `CALL x` and `CALL … BY CONTENT / BY VALUE x`; other host variables of `EXEC SQL SELECT / FETCH / INSERT / UPDATE / DELETE / DECLARE / OPEN`; the operand of `FROM( )` in `EXEC CICS` | the statement |
+
+Access roles are only on data items and index names, never on a procedure, program, file or copybook. (Earlier versions
+marked every reference `ReadAccess`; a reference this pass cannot place now has no access role.)
+
+Not marked: definitions and the data division (`REDEFINES`, `RENAMES`, `OCCURS DEPENDING ON`, `FILE STATUS IS`), the qualifiers of
+`x OF y` (named, not accessed), the operand of `ADDRESS OF` / `LENGTH OF`, the end of a `THRU` range, `GO TO`, `ALTER` (a jump or a
+change of one, not a call), `CANCEL 'PROG'`, `SET p TO ENTRY 'PROG'` and CICS `LOAD` / `RELEASE PROGRAM( )` (named, not run).
+`CALL identifier` and CICS `PROGRAM(identifier)` read the data item and call nothing: the program is not known statically.
+`CALL … USING x` (`BY REFERENCE`, the default) has no access role on `x`, since the callee may read it, write it or both; nor do
+CICS `COMMAREA( )`, `LENGTH( )`, `RIDFLD( )` and other in/out options, or the operands of statements this pass does not know
+(`OPEN`, `SORT`, `SEARCH`, `START`, `XML` / `JSON`, …). Database tables in `EXEC SQL` are not linked by this indexer, so they
+have no access role. `Instantiate`, `Raise`, `Catch` and `Submit` do not apply to COBOL (`RAISE` of OO COBOL is not linked).
+
 ## Tests (`tests/ScipSharp.Indexer.Cobol.Tests`, TUnit)
 
 Lexer, preprocessor (COPY/REPLACING/REPLACE/partial words/cycles), resolution (qualification, scoping, sections,
@@ -93,7 +120,7 @@ equivalent to `scip lint` on every fixture, and robustness tests over AWS CardDe
 
 ## Known gaps
 
-- No full grammar: statements are not parsed, so there are no read/write access roles (references are `ReadAccess`),
+- No full grammar: statements are not parsed (the access roles come from the verb and phrase keywords around a name),
   no type/usage inference and no diagnostics. Resolution is name-based: a word that matches no definition is ignored
   (special registers, intrinsic functions, CICS/DB2 system copybooks that are not in the project).
 - Ambiguous unqualified references (illegal COBOL, but common when a copybook is copied twice) pick the first declaration.

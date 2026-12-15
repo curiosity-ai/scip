@@ -39,6 +39,12 @@ internal sealed class GoIndexOptions
     /// </summary>
     public bool EmitExternalSymbols { get; init; } = true;
 
+    /// <summary>
+    /// Sets <c>Occurrence.occurrence_roles</c> (calls, instantiations) and the access bits only where data is read or written
+    /// (<see cref="OccurrenceRoleScan"/>). Off, every reference is <c>ReadAccess</c> and has no occurrence role, as scip-go emits.
+    /// </summary>
+    public bool OccurrenceRoles { get; init; } = true;
+
     public Action<string>? Warn { get; init; }
 
     /// <summary>Told which file is being read; <see cref="IndexingProgress.None"/> when null.</summary>
@@ -154,7 +160,7 @@ internal sealed class GoProjectIndexer(GoIndexOptions options)
                     continue;
                 }
 
-                var visitor = new FileVisitor(doc, pkg, file, pkgSymbols, global, loader);
+                var visitor = new FileVisitor(doc, pkg, file, pkgSymbols, global, loader, options.OccurrenceRoles);
                 visitor.Run();
                 var document = visitor.ToScipDocument();
                 if (options.EmitExternalSymbols)

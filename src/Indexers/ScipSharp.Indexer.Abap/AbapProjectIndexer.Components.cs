@@ -1022,7 +1022,9 @@ internal sealed partial class AbapProjectIndexer
             if (symbol != null && token.GetStart() is not VirtualPosition
                 && (!SymbolParser.IsLocalSymbol(symbol) || (indexer._symbolStates.TryGetValue(symbol, out var local) && local.File == f.Path)))
             {
-                f.Add(FileState.RangeOf(token), symbol, write ? SymbolRole.WriteAccess : SymbolRole.ReadAccess);
+                // failed-travel, reported-travel, mapped-travel: the response's table for the entity is accessed, not the entity
+                var access = shape is RapShape { Form: RapForm.Response } ? SymbolRole.UnspecifiedSymbolRole : write ? SymbolRole.WriteAccess : SymbolRole.ReadAccess;
+                f.Add(FileState.RangeOf(token), symbol, access);
             }
 
             return next;

@@ -36,6 +36,32 @@ columns), and version `.` is used for a pubspec without `version`.
   UTF-16 positions, end-to-end `IndexAsync`, pubspec parsing/indexing, lexer.
 * No external toolchain is required by tests (the upstream snapshot files are read as fixtures).
 
+## Occurrence roles
+
+Besides `Definition`, references carry the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the
+[root README](../../../README.md#occurrence-roles-beyond-upstream-scip)), which upstream consumers ignore, and upstream's
+`ReadAccess` / `WriteAccess` in `symbol_roles`, which upstream scip-dart never sets. They are read off the tokens around the
+references the resolution passes record; no occurrence is added for them (`ProjectIndexer.Roles.cs`).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | a top-level function or method name followed by its arguments: `f()`, `x.m<T>()`, `x?.m()`, `..m()`, `super.m()` | the resolved declaration and the `(` after the name |
+| `Instantiate` | `X()`, `new X()`, `const X()` resolved to a class constructor: the occurrence there names the constructor (`X#<constructor>().`), the only one, and carries the role; `X.named()`: the class occurrence `X` (the named constructor's occurrence does not) | the resolved constructor and the `(` |
+| `Raise` | the same occurrence when `throw` directly precedes the creation (`throw X()`, `throw new X()`, `throw X.named()`, `throw p.X()`); also `Instantiate` | the `throw` token |
+| `Catch` | the class of `on X catch (e)` and `on X { … }` (also `on p.X`) | `on` right after a `}` |
+| `WriteAccess` | a variable, field, getter/setter or parameter followed by `=` (also in a constructor's initializer list), the variable of `for (x in …)`; with `+=`, `??=`, `~/=`, … and `++` / `--` (either side) also `ReadAccess` | the operator tokens |
+| `ReadAccess` | such a data symbol used anywhere else as a value | the reference |
+
+Not marked: declarations; directives (`import … show f`); annotations (`@X()` creates a const instance as metadata, not at run
+time); tear-offs (`final cb = helper`) and other function names not followed by `(`; a call through a function-typed
+variable or field (`cb()`: data, and nothing says which function runs); `throw e` (a value raised again) and `rethrow`;
+`implements` / `extends` / `with` and other type uses; initializing formals (`this.x`, a parameter, not an assignment in the
+body); named-argument labels and map keys (`f(x: 1)`, `{k: v}`: a key read there is lost); pattern assignments
+(`(a, b) = …`, `[x, y] = …`); cascade sections the indexer does not resolve. Resolution is by name (see the gaps below), so a
+role is only as certain as the name it lands on: a reference the indexer cannot resolve gets no occurrence and no role.
+`Submit` and `Include` do not apply (`part` is a directive the indexer links as a file reference, not textual inclusion).
+
 ## Known gaps (honest list)
 
 No type resolution, so these are **not** indexed:

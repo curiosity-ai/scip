@@ -163,7 +163,7 @@ internal sealed partial class RubyWalker
         var close = SkipBalanced(_i);
         var name = Tok(close) is { Kind: Tk.Punct, Text: "=" } ? "[]=" : "[]";
         Func<RubyProject, MethodTarget?> target = p => recvFn(p) is { } r ? p.LookupMethod(r, name) : null;
-        Emit(t, null, 0, p => MethodSymbol(p, target(p)));
+        Emit(t, null, 0, p => MethodSymbol(p, target(p))).OccurrenceRoles = OccurrenceRole.Call;
         return p => recvFn(p) is { } r ? p.ReturnOf(target(p), r, name) : null;
     }
 

@@ -3,22 +3,22 @@ namespace ScipSharp.Indexer.Cobol.Analysis;
 /// <summary>Collects occurrences and symbol information of one document, de-duplicating repeated copybook expansions.</summary>
 internal sealed class DocumentAccumulator(string relativePath)
 {
-    private readonly Dictionary<(int, int, int, int, string, int), Occurrence> _occurrences = [];
+    private readonly Dictionary<(int, int, int, int, string, int, int), Occurrence> _occurrences = [];
     private readonly Dictionary<string, SymbolInformation> _symbols = new(StringComparer.Ordinal);
 
     public string RelativePath { get; } = relativePath;
 
     public bool IsEmpty => _occurrences.Count == 0 && _symbols.Count == 0;
 
-    public void AddOccurrence(Range range, string symbol, SymbolRole roles, Range? enclosing)
+    public void AddOccurrence(Range range, string symbol, SymbolRole roles, Range? enclosing, OccurrenceRole occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
-        var key = (range.Start.Line, range.Start.Character, range.End.Line, range.End.Character, symbol, (int)roles);
+        var key = (range.Start.Line, range.Start.Character, range.End.Line, range.End.Character, symbol, (int)roles, (int)occurrenceRoles);
         if (_occurrences.ContainsKey(key))
         {
             return;
         }
 
-        var occ = new Occurrence { Symbol = symbol, SymbolRoles = (int)roles };
+        var occ = new Occurrence { Symbol = symbol, SymbolRoles = (int)roles, OccurrenceRoles = (int)occurrenceRoles };
         occ.SetSourceRange(range);
         if (enclosing is { } e)
         {

@@ -94,7 +94,7 @@ internal sealed partial class AbapProjectIndexer
             case St.CreateObject:
                 foreach (var cn in Names(f, s.FindDirectExpression<Ex.Dynamic>()))
                 {
-                    Emit(f, cn, ResolveClass(f, cn.Text, out var hits) != null, hits);
+                    Emit(f, cn, ResolveClass(f, cn.Text, out var hits) != null, hits, targetRoles: OccurrenceRole.Instantiate);
                 }
 
                 break;
@@ -119,7 +119,7 @@ internal sealed partial class AbapProjectIndexer
                 {
                     if (IsName(pn.Text) && (!pn.IsCandidate || _programs.Contains(pn.Text)))
                     {
-                        Emit(f, pn, true, [new Hit(0, pn.Text.Length, ProgramSymbol(pn.Text), Kind.Namespace)], SymbolRole.Import);
+                        Emit(f, pn, true, [new Hit(0, pn.Text.Length, ProgramSymbol(pn.Text), Kind.Namespace)], SymbolRole.Import, OccurrenceRole.Submit);
                     }
                 }
 
@@ -131,7 +131,7 @@ internal sealed partial class AbapProjectIndexer
                     if (IsName(fn.Text))
                     {
                         var symbol = _functionModules.Contains(fn.Text) ? _symbols.Global(AbapSymbols.Method(fn.Text)) : _symbols.External(AbapSymbols.Method(fn.Text));
-                        Emit(f, fn, true, [new Hit(0, fn.Text.Length, symbol, Kind.Function)]);
+                        Emit(f, fn, true, [new Hit(0, fn.Text.Length, symbol, Kind.Function)], targetRoles: OccurrenceRole.Call);
                     }
                 }
 
@@ -194,11 +194,11 @@ internal sealed partial class AbapProjectIndexer
                 {
                     var cls = ResolveClass(f, c.Name, out var classHits);
                     hits.AddRange(classHits);
-                    Emit(f, name, cls != null && MemberHits(f, cls, m.Name, m.Offset, MemberKind.Method, hits, out _), hits);
+                    Emit(f, name, cls != null && MemberHits(f, cls, m.Name, m.Offset, MemberKind.Method, hits, out _), hits, targetRoles: OccurrenceRole.Call);
                 }
                 else if (currentClass != null && parts is [var single])
                 {
-                    Emit(f, name, MemberHits(f, currentClass, single.Name, 0, MemberKind.Method, hits, out _), hits);
+                    Emit(f, name, MemberHits(f, currentClass, single.Name, 0, MemberKind.Method, hits, out _), hits, targetRoles: OccurrenceRole.Call);
                 }
             }
 
@@ -263,7 +263,7 @@ internal sealed partial class AbapProjectIndexer
                 foreach (var classSymbol in classSymbols)
                 {
                     var hits = new List<Hit>();
-                    Emit(f, mn, MemberHits(f, classSymbol, m.Name, 0, MemberKind.Method, hits, out _), hits);
+                    Emit(f, mn, MemberHits(f, classSymbol, m.Name, 0, MemberKind.Method, hits, out _), hits, targetRoles: OccurrenceRole.Call);
                 }
             }
         }
@@ -277,7 +277,7 @@ internal sealed partial class AbapProjectIndexer
                 if (token.GetStart() is not VirtualPosition && IsName(token.GetStr())
                     && MemberHits(f, classSymbol, AbapSymbols.Upper(token.GetStr()), 0, MemberKind.Method, hits, out _))
                 {
-                    Emit(f, new KnownName(AbapSymbols.Upper(token.GetStr()), token, token.GetStart().GetCol() - 1), true, hits);
+                    Emit(f, new KnownName(AbapSymbols.Upper(token.GetStr()), token, token.GetStart().GetCol() - 1), true, hits, targetRoles: OccurrenceRole.Call);
                 }
             }
         }
@@ -481,7 +481,7 @@ internal sealed partial class AbapProjectIndexer
                     var found = ScopeAt(f, form.Token)?.FindFormDefinition(form.Text);
                     if (found != null && _declarations.GetValueOrDefault(Key(found.GetFilename(), found.GetToken(), found.GetName())) is { } own)
                     {
-                        Emit(f, form, true, [new Hit(0, form.Text.Length, own, Kind.Function)]);
+                        Emit(f, form, true, [new Hit(0, form.Text.Length, own, Kind.Function)], targetRoles: OccurrenceRole.Call);
                     }
                 }
 
@@ -495,7 +495,7 @@ internal sealed partial class AbapProjectIndexer
                     : _symbols.External(AbapSymbols.Namespace(program.Text), AbapSymbols.Method(form.Text));
                 if (symbol != null)
                 {
-                    Emit(f, form, true, [new Hit(0, form.Text.Length, symbol, Kind.Function)]);
+                    Emit(f, form, true, [new Hit(0, form.Text.Length, symbol, Kind.Function)], targetRoles: OccurrenceRole.Call);
                 }
             }
         }
@@ -528,15 +528,16 @@ internal sealed partial class AbapProjectIndexer
         }
 
         string? only = null;
-        foreach (var table in tables)
+        for (var i = 0; i < tables.Count; i++)
         {
+            var table = tables[i];
             if (table.GetChildren() is [ExpressionNode { } d] && d.Get() is Ex.Dynamic)
             {
                 foreach (var name in Names(f, d))
                 {
                     if (IsName(name.Text) && (!name.IsCandidate || IsProjectEntity(name.Text)))
                     {
-                        Emit(f, name, true, [new Hit(0, name.Text.Length, EntitySymbol(name.Text), Kind.Struct)]);
+                        Emit(f, name, true, [new Hit(0, name.Text.Length, EntitySymbol(name.Text), Kind.Struct)], TableAccess(s, i));
                         only = name.IsCandidate ? null : name.Text;
                     }
                 }
@@ -659,9 +660,10 @@ internal sealed partial class AbapProjectIndexer
     // ------------------------------------------------------------------ emission
     /// <summary>
     /// Adds the references of a resolved name: a literal gets one on each part inside the quotes, an identifier one on itself to
-    /// what the whole name resolves to, if it resolves completely.
+    /// what the whole name resolves to, if it resolves completely. <paramref name="targetRoles"/> (<see cref="OccurrenceRole"/>) go
+    /// only on the reference to what the whole name resolves to (the method of <c>'CLS=&gt;METH'</c>), not on its qualifiers.
     /// </summary>
-    private void Emit(FileState f, KnownName name, bool complete, List<Hit> hits, SymbolRole role = SymbolRole.UnspecifiedSymbolRole)
+    private void Emit(FileState f, KnownName name, bool complete, List<Hit> hits, SymbolRole role = SymbolRole.UnspecifiedSymbolRole, OccurrenceRole targetRoles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (hits.Count == 0 || name.Token.GetStart() is VirtualPosition)
         {
@@ -673,7 +675,7 @@ internal sealed partial class AbapProjectIndexer
             // a possible target from the table contents must be in the sources: an external name may be anything
             if (complete && (!name.IsCandidate || !AbapSymbols.IsExternal(hits[^1].Symbol)))
             {
-                Add(f, FileState.RangeOf(name.Token), hits[^1].Symbol, hits[^1].Kind, role);
+                Add(f, FileState.RangeOf(name.Token), hits[^1].Symbol, hits[^1].Kind, role, targetRoles);
                 foreach (var spot in name.Spots ?? [])
                 {
                     if (_files.TryGetValue(spot.File, out var data))
@@ -687,13 +689,14 @@ internal sealed partial class AbapProjectIndexer
         }
 
         var row = name.Token.GetStart().GetRow() - 1;
-        foreach (var h in hits)
+        for (var i = 0; i < hits.Count; i++)
         {
-            Add(f, [row, name.Column + h.Offset, name.Column + h.Offset + h.Length], h.Symbol, h.Kind, role);
+            var h = hits[i];
+            Add(f, [row, name.Column + h.Offset, name.Column + h.Offset + h.Length], h.Symbol, h.Kind, role, complete && i == hits.Count - 1 ? targetRoles : OccurrenceRole.UnspecifiedOccurrenceRole);
         }
     }
 
-    private void Add(FileState f, int[] range, string symbol, Kind kind, SymbolRole role)
+    private void Add(FileState f, int[] range, string symbol, Kind kind, SymbolRole role, OccurrenceRole occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (SymbolParser.IsLocalSymbol(symbol) && (!_symbolStates.TryGetValue(symbol, out var local) || local.File != f.Path))
         {
@@ -701,7 +704,7 @@ internal sealed partial class AbapProjectIndexer
         }
 
         EnsureExternal(symbol, kind);
-        f.Add(range, symbol, role);
+        f.Add(range, symbol, role, occurrenceRoles);
     }
 
     // ------------------------------------------------------------------ known names

@@ -8,7 +8,7 @@ namespace ScipSharp.Indexer.Vb6.Indexing;
 internal sealed class DocumentBuilder(string relativePath, string language)
 {
     private readonly List<Occurrence> _occurrences = [];
-    private readonly HashSet<(string, int, int, int, int, int)> _seen = [];
+    private readonly HashSet<(string, int, int, int, int, int, OccurrenceRole)> _seen = [];
     private readonly Dictionary<string, SymbolInformation> _infos = new(StringComparer.Ordinal);
     private int _nextLocal;
 
@@ -19,9 +19,11 @@ internal sealed class DocumentBuilder(string relativePath, string language)
 
     public string NewLocal() => $"local {_nextLocal++}";
 
-    public void Reference(Sym sym, Span span, int roles = 0) => Add(sym, new Range(span.Line, span.Col, span.Line, span.EndCol), roles, null);
+    public void Reference(Sym sym, Span span, int roles = 0, OccurrenceRole occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole) =>
+        Add(sym, new Range(span.Line, span.Col, span.Line, span.EndCol), roles, null, occurrenceRoles);
 
-    public void Reference(Sym sym, Token token, int roles = 0) => Reference(sym, SpanOf(token), roles);
+    public void Reference(Sym sym, Token token, int roles = 0, OccurrenceRole occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole) =>
+        Reference(sym, SpanOf(token), roles, occurrenceRoles);
 
     public void Definition(Sym sym, Span span, Range? enclosing = null) =>
         Add(sym, new Range(span.Line, span.Col, span.Line, span.EndCol), (int)SymbolRole.Definition, enclosing);
@@ -30,19 +32,19 @@ internal sealed class DocumentBuilder(string relativePath, string language)
 
     public static Span SpanOf(Token t) => new(t.Line, t.Col, t.EndCol);
 
-    private void Add(Sym sym, Range range, int roles, Range? enclosing)
+    private void Add(Sym sym, Range range, int roles, Range? enclosing, OccurrenceRole occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (range.End.Character < range.Start.Character || range.Start.Character < 0)
         {
             return;
         }
 
-        if (!_seen.Add((sym.Scip, range.Start.Line, range.Start.Character, range.End.Line, range.End.Character, roles)))
+        if (!_seen.Add((sym.Scip, range.Start.Line, range.Start.Character, range.End.Line, range.End.Character, roles, occurrenceRoles)))
         {
             return;
         }
 
-        var occ = new Occurrence { Symbol = sym.Scip, SymbolRoles = roles };
+        var occ = new Occurrence { Symbol = sym.Scip, SymbolRoles = roles, OccurrenceRoles = (int)occurrenceRoles };
         occ.SetSourceRange(range);
         if (enclosing is { } e)
         {

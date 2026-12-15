@@ -121,6 +121,20 @@ Imports of such modules are external module symbols (`` scip-lean . . . `Mathlib
   (language `lean`). `documentation` holds the `/-- … -/` doc comment. Fields and constructors get `T.x : type`.
 - **Relationships**: an instance `implementation` → its class; a structure → each parent in `extends`.
 
+## Occurrence roles
+
+The indexer sets none of the ScipSharp [`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s
+(`Occurrence.occurrence_roles`, see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)), and no
+`ReadAccess` / `WriteAccess`: a reference has role 0, an import `Import`, a declaration `Definition`.
+
+| Role | Why not |
+|---|---|
+| `Call` | Resolution works on identifier tokens; there is no term tree and no elaborator. Application is juxtaposition, so `f x` reads the same in a body, a type (`List α`), a proposition, a proof term (`foo h`) and a tactic argument (`rw [foo]`, `apply foo`), and a resolved `def` may be a constant, a theorem or a type family. Nothing tells a call from a reference with certainty. |
+| `Instantiate` | There is no construction syntax naming a class: `{ x := … }` and `⟨a, b⟩` name no type, and `T.mk a b` reads the same as the pattern `| T.mk a b => …`. |
+| `Raise` / `Catch` | `throw e` / `try … catch e => …` take a value, not a class. |
+| `ReadAccess` / `WriteAccess` | Lean is pure; the only reassignable variables are `let mut` locals in `do` blocks, which are locals. |
+| `Submit` / `Include` | No counterpart; `import` is a module import (`Import`). |
+
 ## Not supported yet
 
 - Without `.olean` files, names that only make sense with Lean's environment: projections on externals (`h.symm` on an

@@ -18,6 +18,7 @@ internal sealed class Resolver
     private readonly Func<int, DocumentAccumulator?> _document;
     private readonly Dictionary<string, SymbolInformation> _external;
     private readonly bool[] _consumed;
+    private readonly AccessRoles _roles;
 
     public Resolver(ParsedSource source, SymbolNamer namer, ProjectCatalog catalog, Func<int, DocumentAccumulator?> document,
         Dictionary<string, SymbolInformation> external)
@@ -29,6 +30,7 @@ internal sealed class Resolver
         _document = document;
         _external = external;
         _consumed = new bool[_t.Count];
+        _roles = AccessRoles.Compute(source);
     }
 
     public void Run(IEnumerable<CopyDirective> copies)
@@ -134,7 +136,7 @@ internal sealed class Resolver
         return new Range(start.Line, start.Start, end.Line, end.End);
     }
 
-    private void Emit(Token token, string symbol, SymbolRole roles, Range? enclosing = null)
+    private void Emit(Token token, string symbol, SymbolRole roles, Range? enclosing = null, OccurrenceRole occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (token.Location is not { } loc || symbol.Length == 0 || _document(loc.FileId) is not { } doc)
         {
@@ -149,7 +151,7 @@ internal sealed class Resolver
             end--;
         }
 
-        doc.AddOccurrence(new Range(loc.Line, start, loc.Line, end), symbol, roles, enclosing);
+        doc.AddOccurrence(new Range(loc.Line, start, loc.Line, end), symbol, roles, enclosing, occurrenceRoles);
     }
 
     /// <summary>Defines the copybook's own symbol (a zero-width definition at the start of its document).</summary>
@@ -172,7 +174,7 @@ internal sealed class Resolver
     {
         if (DefineCopybook(copy.TargetFileId) is { } symbol)
         {
-            Emit(copy.NameToken, symbol, SymbolRole.ReadAccess);
+            Emit(copy.NameToken, symbol, SymbolRole.UnspecifiedSymbolRole, occurrenceRoles: OccurrenceRole.Include);
         }
     }
 
@@ -194,7 +196,7 @@ internal sealed class Resolver
 
             if (_src.RefAt[i] is { } known)
             {
-                Emit(t, known.Symbol, SymbolRole.ReadAccess);
+                Emit(t, known.Symbol, SymbolRole.UnspecifiedSymbolRole);
                 continue;
             }
 
@@ -277,7 +279,7 @@ internal sealed class Resolver
             {
                 if (_catalog.Functions.TryGetValue(t.Upper, out var function))
                 {
-                    Emit(t, function, SymbolRole.ReadAccess);
+                    Emit(t, function, SymbolRole.UnspecifiedSymbolRole, occurrenceRoles: OccurrenceRole.Call);
                 }
 
                 continue;
@@ -288,10 +290,11 @@ internal sealed class Resolver
                 continue;
             }
 
-            var procedureFirst = region == Region.Procedure && (goList || (prev is not null
-                && (prev.Is("PERFORM") || prev.Is("THRU") || prev.Is("THROUGH") || prev.Is("PROCEDURE")
-                    || (prev.Is("IS") && Previous(i - 1) is { } p2 && p2.Is("PROCEDURE")))));
-            Resolve(i, unit, procedureFirst, allowProcedureFallback: false);
+            // PERFORM para and the INPUT / OUTPUT PROCEDURE of SORT / MERGE run the procedure; THRU, GO TO and ALTER only name one
+            var performed = region == Region.Procedure && !goList && prev is not null
+                && (prev.Is("PERFORM") || prev.Is("PROCEDURE") || (prev.Is("IS") && Previous(i - 1) is { } p1 && p1.Is("PROCEDURE")));
+            var procedureFirst = region == Region.Procedure && (goList || performed || (prev is not null && (prev.Is("THRU") || prev.Is("THROUGH"))));
+            Resolve(i, unit, procedureFirst, allowProcedureFallback: false, performed);
         }
     }
 
@@ -321,21 +324,21 @@ internal sealed class Resolver
         return quals;
     }
 
-    private bool Resolve(int i, ProgramUnit unit, bool procedureFirst, bool allowProcedureFallback)
+    private bool Resolve(int i, ProgramUnit unit, bool procedureFirst, bool allowProcedureFallback, bool performed = false)
     {
         var t = _t[i];
         var quals = Qualifiers(i);
-        if (procedureFirst && ResolveProcedure(i, unit, quals))
+        if (procedureFirst && ResolveProcedure(i, unit, quals, performed))
         {
             return true;
         }
 
         if (ResolveData(t.Upper, unit, quals) is { } match)
         {
-            Emit(t, match.Item.Symbol, SymbolRole.ReadAccess);
+            Emit(t, match.Item.Symbol, _roles.Access[i]);
             for (var q = 0; q < match.Qualifiers.Count; q++)
             {
-                Emit(_t[quals[q]], match.Qualifiers[q].Symbol, SymbolRole.ReadAccess);
+                Emit(_t[quals[q]], match.Qualifiers[q].Symbol, SymbolRole.UnspecifiedSymbolRole);
                 _consumed[quals[q]] = true;
             }
 
@@ -344,11 +347,11 @@ internal sealed class Resolver
 
         if (quals.Count == 0 && ResolveOther(t.Upper, unit) is { } other)
         {
-            Emit(t, other.Symbol, SymbolRole.ReadAccess);
+            Emit(t, other.Symbol, other is SimpleDefinition { SimpleKind: SimpleKind.Index } ? _roles.Access[i] : SymbolRole.UnspecifiedSymbolRole);
             return true;
         }
 
-        return allowProcedureFallback && !procedureFirst && ResolveProcedure(i, unit, quals);
+        return allowProcedureFallback && !procedureFirst && ResolveProcedure(i, unit, quals, performed: false);
     }
 
     private sealed record DataMatch(DataItem Item, List<Definition> Qualifiers);
@@ -442,7 +445,7 @@ internal sealed class Resolver
         return null;
     }
 
-    private bool ResolveProcedure(int i, ProgramUnit unit, List<int> quals)
+    private bool ResolveProcedure(int i, ProgramUnit unit, List<int> quals, bool performed)
     {
         if (!unit.ProceduresByName.TryGetValue(_t[i].Upper, out var list))
         {
@@ -463,10 +466,10 @@ internal sealed class Resolver
             ?? list.FirstOrDefault(p => p.IsSection)
             ?? list.FirstOrDefault(p => p.Section is null)
             ?? list[0];
-        Emit(_t[i], target.Symbol, SymbolRole.ReadAccess);
+        Emit(_t[i], target.Symbol, SymbolRole.UnspecifiedSymbolRole, occurrenceRoles: performed ? OccurrenceRole.Call : OccurrenceRole.UnspecifiedOccurrenceRole);
         if (sectionTarget is not null)
         {
-            Emit(_t[quals[0]], sectionTarget.Symbol, SymbolRole.ReadAccess);
+            Emit(_t[quals[0]], sectionTarget.Symbol, SymbolRole.UnspecifiedSymbolRole);
             _consumed[quals[0]] = true;
         }
 
@@ -504,7 +507,7 @@ internal sealed class Resolver
             return false;
         }
 
-        Emit(_t[i], target.Symbol, SymbolRole.ReadAccess);
+        Emit(_t[i], target.Symbol, SymbolRole.UnspecifiedSymbolRole);
         return true;
     }
 
@@ -518,18 +521,20 @@ internal sealed class Resolver
 
         if (prev.Is("CALL") || prev.Is("CANCEL") || (prev.Is("ENTRY") && Previous(i - 1) is { } to && to.Is("TO")))
         {
-            CallTarget(_t[i], unit);
+            CallTarget(_t[i], unit, _roles.CallSite[i]);
             return;
         }
 
         if (i >= 2 && _t[i - 2].Is("INVOKE") && _catalog.Methods.TryGetValue(_t[i].Value.ToUpperInvariant(), out var methods) && methods.Count == 1)
         {
-            Emit(_t[i], methods[0], SymbolRole.ReadAccess);
+            Emit(_t[i], methods[0], SymbolRole.UnspecifiedSymbolRole, occurrenceRoles: OccurrenceRole.Call);
         }
     }
 
-    private void CallTarget(Token literal, ProgramUnit unit)
+    /// <summary>Links the program named by a literal; <paramref name="called"/> when the statement calls it (not CANCEL, SET … TO ENTRY, CICS LOAD).</summary>
+    private void CallTarget(Token literal, ProgramUnit unit, bool called)
     {
+        var call = called ? OccurrenceRole.Call : OccurrenceRole.UnspecifiedOccurrenceRole;
         var name = literal.Value.Trim().ToUpperInvariant();
         if (name.Length == 0)
         {
@@ -541,25 +546,25 @@ internal sealed class Resolver
             ?? unit.SelfAndAncestors().FirstOrDefault(c => c.Name == name);
         if (local is not null && !local.IsPseudo)
         {
-            Emit(literal, local.Symbol, SymbolRole.ReadAccess);
+            Emit(literal, local.Symbol, SymbolRole.UnspecifiedSymbolRole, occurrenceRoles: call);
             return;
         }
 
         if (unit.SelfAndAncestors().SelectMany(u => u.Entries).FirstOrDefault(e => e.Name == name) is { } ownEntry)
         {
-            Emit(literal, ownEntry.Symbol, SymbolRole.ReadAccess);
+            Emit(literal, ownEntry.Symbol, SymbolRole.UnspecifiedSymbolRole, occurrenceRoles: call);
             return;
         }
 
         if (_catalog.Programs.TryGetValue(name, out var program))
         {
-            Emit(literal, program.Symbol, SymbolRole.ReadAccess);
+            Emit(literal, program.Symbol, SymbolRole.UnspecifiedSymbolRole, occurrenceRoles: call);
             return;
         }
 
         if (_catalog.Entries.TryGetValue(name, out var entry))
         {
-            Emit(literal, entry, SymbolRole.ReadAccess);
+            Emit(literal, entry, SymbolRole.UnspecifiedSymbolRole, occurrenceRoles: call);
             return;
         }
 
@@ -571,7 +576,7 @@ internal sealed class Resolver
             _external[symbol] = info;
         }
 
-        Emit(literal, symbol, SymbolRole.ReadAccess);
+        Emit(literal, symbol, SymbolRole.UnspecifiedSymbolRole, occurrenceRoles: call);
     }
 
     private void ExecReference(int i, ProgramUnit unit, int depth)
@@ -597,7 +602,7 @@ internal sealed class Resolver
         {
             if (i >= 2 && _t[i - 1].Kind == TokenKind.LParen && _t[i - 2].Is("PROGRAM"))
             {
-                CallTarget(t, unit);
+                CallTarget(t, unit, _roles.CallSite[i]);
             }
 
             return;

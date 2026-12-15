@@ -29,7 +29,7 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
             PositionEncoding = PositionEncoding.Utf16CodeUnitOffsetFromLineStart,
         };
 
-        public HashSet<(int Line, int Start, int End, string Symbol, int Roles)> Seen { get; } = [];
+        public HashSet<(int Line, int Start, int End, string Symbol, int Roles, OccurrenceRole OccurrenceRoles)> Seen { get; } = [];
 
         public Dictionary<string, SymbolInformation> Infos { get; } = new(StringComparer.Ordinal);
 
@@ -147,6 +147,7 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
         }
     }
 
+    /// <summary>The procedure of <c>CALL sub</c>: called.</summary>
     public void RefProc(Token tok, Scope scope)
     {
         var name = tok.Lower;
@@ -168,7 +169,7 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
 
         if (e.Kind != EntityKind.Intrinsic)
         {
-            Emit(tok, e, 0);
+            Emit(tok, e, 0, OccurrenceRole.Call);
         }
     }
 
@@ -262,12 +263,18 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
         }
     }
 
-    /// <summary>Resolves every name in the expression tokens [a, b).</summary>
-    public void Walk(Stmt st, int a, int b, Scope scope)
+    /// <summary>
+    /// Resolves every name in the expression tokens [a, b). With <paramref name="access"/> <see cref="WalkAccess.Read"/> the data
+    /// named is read; with <see cref="WalkAccess.Write"/> (an assignment's target) the variable or component at depth 0 is written and
+    /// its subscripts are read. The actual arguments of a procedure get no access role either way: their intent is not known here.
+    /// </summary>
+    public void Walk(Stmt st, int a, int b, Scope scope, WalkAccess access = WalkAccess.None)
     {
         var t = st.Tokens;
         b = Math.Min(b, t.Count);
         var parens = new Stack<bool>();
+        var byReference = new Stack<bool>();
+        var argumentsOf = -1; // a name whose parenthesis holds the actual arguments of a procedure
         for (var k = a; k < b; k++)
         {
             var tok = t[k];
@@ -277,14 +284,17 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
                     if (tok.Text == "(")
                     {
                         parens.Push(k > 0 && t[k - 1].IsName && !NonCallKeywords.Contains(t[k - 1].Lower));
+                        byReference.Push((byReference.Count > 0 && byReference.Peek()) || argumentsOf == k - 1);
                     }
                     else if (tok.Text == "[")
                     {
                         parens.Push(false);
+                        byReference.Push(byReference.Count > 0 && byReference.Peek());
                     }
                     else if (tok.Text is ")" or "]" && parens.Count > 0)
                     {
                         parens.Pop();
+                        byReference.Pop();
                     }
 
                     continue;
@@ -312,7 +322,8 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
                 continue;
             }
 
-            var e = ResolveExprName(tok, scope, IsOp(t, k + 1, "("));
+            var paren = IsOp(t, k + 1, "(");
+            var e = ResolveExprName(tok, scope, paren);
             if (e is null)
             {
                 if (!Intrinsics.IsFunction(tok.Lower) && !Intrinsics.IsSubroutine(tok.Lower) && ws.Lookup(scope, tok.Lower, LookupCtx.Expr) is null
@@ -321,16 +332,95 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
                     Unresolved.Add(tok);
                 }
 
+                if (paren && !Intrinsics.IsFunction(tok.Lower))
+                {
+                    argumentsOf = k; // nothing known about it: its arguments may be written
+                }
+
                 continue;
             }
 
-            Emit(tok, e, e.DefToken == tok ? (int)SymbolRole.Definition : 0);
-            Chain(t, k, e);
+            // what the name (or the last component of its chain) does: read, written, called or constructed
+            var inArguments = byReference.Count > 0 && byReference.Peek();
+            var dataAccess = inArguments ? WalkAccess.None
+                : access == WalkAccess.Write && parens.Count > 0 ? WalkAccess.Read
+                : access;
+            var chain = Chain(t, k, e);
+            if (e.DefToken == tok)
+            {
+                Emit(tok, e, (int)SymbolRole.Definition);
+            }
+            else
+            {
+                var (roles, role) = RolesOf(e, paren, dataAccess, isLast: chain.Count == 0);
+                Emit(tok, e, roles, role);
+                if (chain.Count == 0 && paren && IsCallable(e))
+                {
+                    argumentsOf = k;
+                }
+            }
+
+            for (var c = 0; c < chain.Count; c++)
+            {
+                var (index, member) = chain[c];
+                var (roles, role) = RolesOf(member, IsOp(t, index + 1, "("), dataAccess, isLast: c == chain.Count - 1);
+                Emit(t[index], member, roles, role);
+                if (c == chain.Count - 1 && IsOp(t, index + 1, "(") && IsCallable(member))
+                {
+                    argumentsOf = index;
+                }
+            }
         }
     }
 
-    private void Chain(List<Token> t, int k, Entity e)
+    /// <summary>
+    /// The roles of a reference to <paramref name="e"/> in an expression: a procedure followed by an argument list is called, a derived
+    /// type followed by one is constructed, data gets the walk's access (an assignment writes only the last name of <c>a%b%c</c>).
+    /// </summary>
+    private static (int Roles, OccurrenceRole Role) RolesOf(Entity e, bool paren, WalkAccess access, bool isLast)
     {
+        var target = Canon(e);
+        if (paren && IsCallable(e))
+        {
+            return (0, OccurrenceRole.Call);
+        }
+
+        if (paren && target.Kind == EntityKind.DerivedType)
+        {
+            return (0, OccurrenceRole.Instantiate);
+        }
+
+        if (!IsData(e) || (paren && target.Kind == EntityKind.Dummy && !target.IsArray))
+        {
+            return (0, OccurrenceRole.UnspecifiedOccurrenceRole);
+        }
+
+        return access switch
+        {
+            WalkAccess.Read => ((int)SymbolRole.ReadAccess, OccurrenceRole.UnspecifiedOccurrenceRole),
+            WalkAccess.Write when isLast => ((int)SymbolRole.WriteAccess, OccurrenceRole.UnspecifiedOccurrenceRole),
+            _ => (0, OccurrenceRole.UnspecifiedOccurrenceRole),
+        };
+    }
+
+    /// <summary>A procedure: called when followed by an argument list.</summary>
+    private static bool IsCallable(Entity e)
+    {
+        var target = Canon(e);
+        return target.Kind is EntityKind.Subroutine or EntityKind.Function or EntityKind.Generic or EntityKind.Binding
+                   or EntityKind.GenericBinding or EntityKind.StatementFunction or EntityKind.ProcPointer
+               || target.IsExternalProc || target.IsExternalDecl;
+    }
+
+    /// <summary>A value that is read or written: a variable, dummy argument, component, common member or named constant.</summary>
+    private static bool IsData(Entity e) =>
+        Canon(e) is { IsExternalDecl: false, IsExternalProc: false } target
+        && target.Kind is EntityKind.Variable or EntityKind.Dummy or EntityKind.Component or EntityKind.CommonMember or EntityKind.NamedConstant;
+
+    /// <summary>The components of a <c>%</c> chain after the name at <paramref name="k"/> that resolve, with their token indexes.</summary>
+    private List<(int Index, Entity Member)> Chain(List<Token> t, int k, Entity e)
+    {
+        var members = new List<(int, Entity)>();
         Entity? cur = e;
         var j = k + 1;
         var guard = 0;
@@ -347,7 +437,7 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
                 var member = type is null ? null : ws.FindMember(type, t[j + 1].Lower);
                 if (member is not null)
                 {
-                    Emit(t[j + 1], member, 0);
+                    members.Add((j + 1, member));
                 }
 
                 cur = member;
@@ -357,6 +447,8 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
 
             break;
         }
+
+        return members;
     }
 
     private void RefOperator(Token tok, Scope scope)
@@ -457,7 +549,7 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
         return db;
     }
 
-    private void Emit(Token tok, Entity e, int roles)
+    private void Emit(Token tok, Entity e, int roles, OccurrenceRole occurrenceRoles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (e.AliasOf is { } alias)
         {
@@ -495,7 +587,7 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
             }
         }
 
-        if (!db.Seen.Add((tok.Line, tok.Col, tok.EndCol, symbol, roles)))
+        if (!db.Seen.Add((tok.Line, tok.Col, tok.EndCol, symbol, roles, occurrenceRoles)))
         {
             return;
         }
@@ -504,6 +596,7 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
         {
             Symbol = symbol,
             SymbolRoles = roles,
+            OccurrenceRoles = (int)occurrenceRoles,
             SingleLineRange = new SingleLineRange { Line = tok.Line, StartCharacter = tok.Col, EndCharacter = tok.EndCol },
         };
         var isDefinition = (roles & (int)(SymbolRole.Definition | SymbolRole.ForwardDefinition)) != 0;
@@ -681,4 +774,17 @@ internal sealed class Resolver(Workspace ws, SymbolNamer namer)
 
         return decl;
     }
+}
+
+/// <summary>What an expression walk does to the data it names.</summary>
+internal enum WalkAccess
+{
+    /// <summary>Not known (an argument list, an I/O list, a declaration): no access role.</summary>
+    None,
+
+    /// <summary>A value position: the right side of an assignment, a condition, a loop bound.</summary>
+    Read,
+
+    /// <summary>The target of an assignment.</summary>
+    Write,
 }

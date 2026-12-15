@@ -323,6 +323,30 @@ deploy time. They are placed in the default schema (`default`, or `--default-sch
 keep that schema. The JSON/XML occurrences cover the string content (without the quotes); SQL quoted identifiers
 include their quotes, as for the other dialects. Documents get the language `SQL`, `JSON`, `XML` or `CDS`.
 
+## Occurrence roles
+
+Besides `Definition`, references carry upstream's `ReadAccess` / `WriteAccess` on tables and columns, and the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the
+[root README](../../../README.md#occurrence-roles-beyond-upstream-scip)), which upstream consumers ignore. They are added to the
+occurrences the binder records anyway; no occurrence is added for them (`Binder.Queries.cs`, `ResolveRoutineRef`).
+
+| Role | On | From |
+|---|---|---|
+| `ReadAccess` | the table, view or other relation named in a `FROM` / `JOIN` of any query: `SELECT`, `WITH`, sub-queries, a cursor's query, `INSERT … SELECT`, the `FROM`/`USING` sources of `UPDATE` and `DELETE`, the `USING` source of `MERGE`, a view's or a materialized view's defining query, `CREATE TABLE … AS SELECT`; a SAP HANA calculation view's data sources and the relation of `CE_COLUMN_TABLE`-style functions | the source the binder adds |
+| `WriteAccess` | the table `INSERT INTO`, `UPDATE`, `DELETE FROM` (the first `FROM` table without explicit targets, else the targets of `DELETE a FROM …`) and `MERGE INTO` change; the columns of an `INSERT` column list, of `UPDATE … SET col =` (also `ON CONFLICT DO UPDATE SET`, MySQL `INSERT … SET`) and of `MERGE`'s `UPDATE SET` / `INSERT (…)` | the target the binder adds |
+| `Call` | the routine of a function call in any expression (also a table function in `FROM`, a column default, a check), of `CALL p(…)`, of T-SQL `EXEC p` and of a PL/SQL call statement `p(…);` | `ResolveRoutineRef` |
+
+Not marked: DDL (`CREATE`/`ALTER`/`DROP`/`COMMENT ON`/`CREATE INDEX ON t`/`REFERENCES t`) and every other mention of a
+table, including the table of `TRUNCATE`, `COPY t`, `GRANT`, `LOCK`, `ANALYZE` (one statement node that does not say which) and a `t.col` qualifier; a
+CTE, an alias or a table variable (only the name of a relation gets an access role); the tables of a join that is itself the
+target of an `UPDATE` (MySQL `UPDATE a JOIN b … SET`: which one is changed is not known, so all are read); a target named by
+its alias (`DELETE a FROM t a JOIN …`, `UPDATE x … FROM t x`: the alias occurrence names a local); column reads (a column in a
+select list, a condition or a value is not marked: the binder resolves the same names in DDL, constraints and index
+definitions) and procedural variables. The routine of a trigger's `EXECUTE FUNCTION` (registered, not called), of `DROP`,
+`ALTER` and `COMMENT ON` has no `Call`. `Instantiate`, `Raise`, `Catch`, `Submit` and `Include` are not set: SQL has no
+object construction, `RAISERROR` / `THROW` / `SIGNAL` / `RAISE` name messages and SQLSTATEs rather than recorded symbols, and
+exception handlers are not linked.
+
 ## Known gaps
 
 - **No expression typing.** Overload resolution goes by argument count only. Field types flow only through names,

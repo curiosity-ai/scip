@@ -3,7 +3,8 @@ namespace ScipSharp.Indexer.Clang;
 /// <summary>Occurrences and symbols collected for one file (document).</summary>
 public sealed class DocumentAccumulator
 {
-    public HashSet<(int Line, int StartCol, int EndCol, string Symbol, int Roles)> Occurrences { get; } = [];
+    /// <summary>The occurrences: <c>Roles</c> are the <see cref="SymbolRole"/> bits, <c>OccurrenceRoles</c> the <see cref="OccurrenceRole"/> bits.</summary>
+    public HashSet<(int Line, int StartCol, int EndCol, string Symbol, int Roles, int OccurrenceRoles)> Occurrences { get; } = [];
 
     public Dictionary<string, SymbolInformation> Symbols { get; } = [];
 }
@@ -124,7 +125,7 @@ public sealed class TranslationUnitIndexer : IOccurrenceSink
         {
             if (_files.Relative(inc.File) is { } from && _files.Relative(inc.TargetFile) is { } to)
             {
-                Doc(from).Occurrences.Add((inc.Line, inc.Col, inc.Col + inc.Len, FileSymbol(to), 0));
+                Doc(from).Occurrences.Add((inc.Line, inc.Col, inc.Col + inc.Len, FileSymbol(to), 0, (int)OccurrenceRole.Include));
             }
         }
 
@@ -140,7 +141,9 @@ public sealed class TranslationUnitIndexer : IOccurrenceSink
             s.Descriptors.Add(new SymbolDescriptor { Name = $"{defRel}:{ev.Macro.Line + 1}:{ev.Macro.Col + 1}", Suffix = SymbolDescriptor.Types.Suffix.Macro });
             var sym = SymbolFormatter.Verbose.Format(s);
             var doc = Doc(rel);
-            doc.Occurrences.Add((ev.At.Line, ev.At.Col, ev.At.Col + ev.At.Len, sym, ev.Def ? (int)SymbolRole.Definition : 0));
+            // an expanded function-like macro is invoked: a call (a use in #ifdef / defined() is not)
+            var call = !ev.Def && ev.Expanded && ev.Macro.Params is not null ? OccurrenceRole.Call : OccurrenceRole.UnspecifiedOccurrenceRole;
+            doc.Occurrences.Add((ev.At.Line, ev.At.Col, ev.At.Col + ev.At.Len, sym, ev.Def ? (int)SymbolRole.Definition : 0, (int)call));
             if (ev.Def)
             {
                 doc.Symbols.TryAdd(sym, new SymbolInformation { Symbol = sym, Kind = SymbolInformation.Types.Kind.Macro, DisplayName = ev.Macro.Name });
@@ -201,7 +204,7 @@ public sealed class TranslationUnitIndexer : IOccurrenceSink
         return doc;
     }
 
-    public void Emit(Tok at, Entity entity, bool definition)
+    public void Emit(Tok at, Entity entity, bool definition, SymbolRole access, OccurrenceRole roles)
     {
         if (at.Macro || at.Len <= 0 || at.File < 0)
         {
@@ -220,7 +223,7 @@ public sealed class TranslationUnitIndexer : IOccurrenceSink
         }
 
         var doc = Doc(rel);
-        doc.Occurrences.Add((at.Line, at.Col, at.Col + at.Len, entity.Symbol, definition ? (int)SymbolRole.Definition : 0));
+        doc.Occurrences.Add((at.Line, at.Col, at.Col + at.Len, entity.Symbol, (definition ? (int)SymbolRole.Definition : 0) | (int)access, (int)roles));
         if (definition && !doc.Symbols.ContainsKey(entity.Symbol))
         {
             var info = new SymbolInformation { Symbol = entity.Symbol, Kind = entity.SymbolKind, DisplayName = entity.Name };

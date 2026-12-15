@@ -46,6 +46,32 @@ payload; core symbols use the `ruby latest` gem like upstream (`Kernel#puts()`, 
 - `.rbi` files are indexed as ordinary Ruby (their `def`/`class` are syntax); `sig { ... }` blocks are walked as
   normal blocks.
 
+## Occurrence roles
+
+Besides `Definition`, `ReadAccess` and `WriteAccess`, occurrences carry the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the
+[root README](../../../README.md#occurrence-roles-beyond-upstream-scip)), which upstream consumers ignore. The walker reads them
+off the tokens of an occurrence it records anyway (no occurrence is added for them), and the second pass keeps `Call` only
+where the symbol resolved to a method and the others only where it resolved to a class or module (`RubyWalker.Roles.cs`).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the method of an implicit-self call (`foo`, `foo(x)`), of `recv.foo`, the setter of `recv.foo = v`, the `[]` / `[]=` of `recv[i]` | the token: a name that is not a local is a call in Ruby |
+| `Instantiate` | the class of `X.new` / `A::X.new` (the last segment) | the tokens after the constant |
+| `Raise` | the class of `raise X`, `raise X, msg`, `raise(X)`, `raise X.new(...)` (then also `Instantiate`), `fail X` | the tokens before and after it |
+| `Catch` | each class of `rescue A, B => e`; `StandardError` at a bare `rescue` (upstream's occurrence at the keyword) | the clause |
+| `ReadAccess` / `WriteAccess` | as upstream: locals, instance/class/global variables, constants that are not classes (a compound `x += 1` is a `ReadAccess` and a `WriteAccess` occurrence) | the walker |
+
+Not marked: definitions (`def`, `class`, `attr_*`, keyword parameter labels), the operand of `defined?(foo)`, the class a
+method other than `new` is called on (`Service.build`), scope qualifiers and superclasses, `raise e` (an object raised again,
+read), `raise X.build_error` (the raised object is what the method returns), the value of a `rescue` modifier
+(`x = f rescue Fallback`), a `rescue` list continued on the next line or splatted (`rescue *ERRORS`), and anything whose
+symbol did not resolve. `&:sym` and `send(:name)` are not marked as calls. Classes and modules carry no access
+role: scip-ruby 0.5.1 marks a constant reference `ReadAccess` whether it names a class or a value (the `Regexp` of a regexp
+literal and the `StandardError` of a bare `rescue` too), which would make every use of a class a data read; a constant
+holding a value (`LIMIT`) keeps it. A field read in a bare condition (`x if @flag`) keeps upstream's no-role. `Submit` and
+`Include` have no Ruby counterpart (`require` loads a file by path and records no occurrence).
+
 ## Honest gaps versus upstream
 
 Measured against the upstream fixtures in `tests/ScipSharp.Indexer.Ruby.Tests/Fixtures/snapshots` (113 fixtures; only
@@ -65,8 +91,8 @@ write references.
   `&:sym` calls, flow typing (types are per-variable, last assignment wins), no RBS comment signatures.
 - RSpec specifics (`described_class`, `RSpec.describe`, `shared_examples` includes, `<before>` of describe classes with
   ivars) are only partly modelled; only string/symbol names are supported.
-- Roles follow upstream: references are `ReadAccess` (none for scope qualifiers, superclasses, `Const(...)` calls, bare
-  `if @x` conditions and method calls), the first assignment on a control-flow path is a definition and later ones (or
+- Roles follow upstream, except on classes and modules (see *Occurrence roles*): references are `ReadAccess` (none for
+  scope qualifiers, superclasses, `Const(...)` calls, bare `if @x` conditions and method calls), the first assignment on a control-flow path is a definition and later ones (or
   ones after a read, or compound `+=`) are `WriteAccess`.
 - Hover documentation uses Sorbet's pretty signature (`sig { params(..).returns(..) }` + `def ...`, `class A < B`,
   `name (Type)`) plus doc comments. Types come from the `sig`, literal constants and (in `typed: true` files) literal

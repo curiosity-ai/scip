@@ -7,7 +7,14 @@ using Kind = SymbolInformation.Types.Kind;
 using Suffix = SymbolDescriptor.Types.Suffix;
 
 /// <summary>One emitted occurrence (byte offsets into the file).</summary>
-public sealed record OccurrenceRecord(int Start, int End, string Symbol, bool IsDefinition, (int Start, int End)? Enclosing);
+public sealed record OccurrenceRecord(int Start, int End, string Symbol, bool IsDefinition, (int Start, int End)? Enclosing)
+{
+    /// <summary>The access bits of a reference to data (<see cref="SymbolRole.ReadAccess"/>, <see cref="SymbolRole.WriteAccess"/>).</summary>
+    public SymbolRole Access { get; init; }
+
+    /// <summary>What the reference does: <c>Occurrence.occurrence_roles</c>.</summary>
+    public OccurrenceRole Roles { get; init; }
+}
 
 /// <summary>Everything the native scanner learned about one source file.</summary>
 public sealed class SourceFileResult(string path, byte[] bytes, List<RustToken> tokens)

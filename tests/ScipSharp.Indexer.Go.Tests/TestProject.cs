@@ -38,8 +38,9 @@ internal sealed class TestProject : IDisposable
         return loader;
     }
 
-    public Index Index(bool skipTests = false, bool emitExternal = true) => new GoProjectIndexer(new GoIndexOptions
+    public Index Index(bool skipTests = false, bool emitExternal = true, bool occurrenceRoles = true) => new GoProjectIndexer(new GoIndexOptions
     {
+        OccurrenceRoles = occurrenceRoles,
         ModuleRoot = Root,
         ModuleVersion = "v0",
         GoStdlibVersion = "go1.24",

@@ -89,6 +89,9 @@ public static class RustIndexAssembler
                 occ.SymbolRoles = (int)SymbolRole.Definition;
             }
 
+            occ.SymbolRoles |= (int)o.Access;
+            occ.OccurrenceRoles = (int)o.Roles;
+
             if (o.Enclosing is { } e)
             {
                 SetRange(occ, ToScipRange(lines, e.Start, e.End), enclosing: true);

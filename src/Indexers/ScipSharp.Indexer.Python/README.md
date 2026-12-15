@@ -45,7 +45,7 @@ Like upstream, ranges are written to the (deprecated) `range`/`enclosing_range` 
 
 ## What is covered
 
-* Definitions, references, imports (role `ReadAccess` only: scip-python 0.6.8 emits 8, not `Import|ReadAccess`), module `__init__:` definition at 0:0, enclosing ranges for
+* Definitions, references, imports (no role: scip-python 0.6.8 emits `ReadAccess` on every reference, see *Occurrence roles*), module `__init__:` definition at 0:0, enclosing ranges for
   classes/functions, `SymbolInformation` for modules/classes/functions/parameters, overrides and base classes as
   `is_implementation` relationships, external symbols for stdlib/builtins/dependencies.
 * Locals vs globals exactly as upstream (function/lambda/comprehension scope => `local N`), project-package naming, namespaces,
@@ -53,6 +53,33 @@ Like upstream, ranges are written to the (deprecated) `range`/`enclosing_range` 
 * Cross-file resolution inside the project and into site-packages sources: `from m import x`, `import a.b.c` (+ submodule
   range extension), relative imports, re-exports, `__all__`/wildcard imports, `self.attr`, class attributes through
   inheritance, instances created by calling a class, keyword arguments to resolvable calls.
+
+## Occurrence roles
+
+Besides `Definition`, occurrences carry the upstream `ReadAccess` / `WriteAccess` on data and the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
+which upstream consumers ignore. They are added to the occurrence of a name the indexer resolved; no occurrence is added for them
+(`Emit/TreeVisitor.Roles.cs`). This departs from scip-python 0.6.8, which puts `ReadAccess` on every reference (a class, a
+function, a module, an import, an assignment target); the snapshots do not print roles, so they are unchanged.
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the function or method of `f(...)`, `obj.m(...)`, `mod.f(...)`, also a builtin function (`print(...)`, whose symbol is a local) | the declaration the name resolves to (a `def`, or an import of one) |
+| `Instantiate` | the class of `X(...)`, `mod.X(...)` when `X` resolves to a class of the sources or a builtin class (`dict()`, `ValueError(...)`) | the declaration (a `class`, or an import of one), the builtin class list |
+| `Raise` | such a class in `raise X` and `raise X(...)` (then also `Instantiate`) | the statement |
+| `Catch` | such a class in `except X` and each one of `except (A, B)` | the statement |
+| `WriteAccess` | a variable, attribute or parameter assigned: the target of `=` (also chained, unpacked `a, *b =`, annotated `x: T = v`), of `for`, `with … as` and `:=` | the declaration is a variable or parameter (or an import of a variable) |
+| `ReadAccess` + `WriteAccess` | the target of `+=` and the other augmented assignments | as above |
+| `ReadAccess` | such data anywhere else it is evaluated, including the object of an attribute or index target (`svc` in `svc.x = 1`, `d` in `d[k] = v`) and a variable called | as above |
+
+Not marked: definitions (the first assignment of a variable is its declaration, with `Definition` only), `def` and `class`,
+imports (`from m import x`, `import m`), a function or method used as a value (`cb = helper`, `f = obj.m`), decorators that are
+not calls (`@dec`), keyword argument names (`f(x=1)`), `global` / `nonlocal`, `del` targets, an annotation without a value (`x: int`), names in type annotations and base
+class lists, `case` patterns, the variable of `except … as e` and a raised variable (`raise e`), the `from` of `raise … from`,
+`super()` and `type(x)` (they hand back an existing object), and every name the indexer cannot resolve to a declaration of the
+sources or to a builtin: a stdlib or dependency name is classified class-or-function by its spelling only, so it carries no role,
+and a call of a variable that holds a class (`C = Foo; C()`) only reads `C`. Mutating a value through a method or an index
+(`items.append(x)`, `d[k] = v`) reads the variable; it does not write it. `Submit` and `Include` have no Python counterpart.
 
 ## What is NOT covered (honest gaps)
 

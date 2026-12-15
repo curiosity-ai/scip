@@ -299,6 +299,44 @@ parameter or field symbol, also `me->attr->meth( )`) is declared `TYPE REF TO cl
 variables declared from one (`DATA(o) = cls=>create( ). o->run( ).`), on components of structures, and `CALL METHOD` of an
 external class (the syntax check records nothing there).
 
+## Occurrence roles
+
+Besides `Definition`, `Import`, `ReadAccess` and `WriteAccess`, occurrences carry the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)),
+which upstream consumers ignore. They are added to occurrences the other passes record; no occurrence is added for them
+(AbapProjectIndexer.Roles.cs, and where the statements are linked).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the method of `x->m( )`, `zcl=>m( )`, `CALL METHOD`, also of a class outside the sources; the form of `PERFORM`; the function module of `CALL FUNCTION`; the statically known dynamic forms (`CALL METHOD ('CLS')=>('M')` on the method, `PERFORM ('F') IN PROGRAM …`, `CALL FUNCTION lc_fm`) | the syntax check's method and form references, the statement otherwise |
+| `Instantiate` | the class of `NEW zcl( )` and `CREATE OBJECT … TYPE zcl` / `TYPE ('ZCL')` | the syntax check's constructor references, and the statements |
+| `Raise` | the class of `RAISE [RESUMABLE] EXCEPTION TYPE zcx` / `NEW zcx( )` and `RAISE SHORTDUMP TYPE zcx` / `NEW zcx( )` (with `NEW`, also `Instantiate`) | the statement |
+| `Catch` | each class of `CATCH zcx_a zcx_b` | the statement |
+| `Submit` | the program of `SUBMIT prog`, `SUBMIT ('PROG')`, `SUBMIT (lc_prog)` (with `Import`) | the statement |
+| `Include` | the program of `INCLUDE zinc` (with `Import`) | the statement |
+
+Not marked: declarations and implementations (`METHODS`, `METHOD`, `REDEFINITION`, `ALIASES`, `FORM`), the handler of
+`SET HANDLER` (registered, not called), the class of a static call (`zcl` in `zcl=>m( )`), `TYPE REF TO zcl`, `NEW` of a data type
+(`NEW ty_row( )`), the `RAISING` clause of a signature, `RAISE EXCEPTION lx` (an object raised again) and the variable of
+`CATCH … INTO`. Where the indexer records no occurrence of the class there is nothing to mark: `CREATE OBJECT x` without `TYPE`
+and `NEW #( )`, `THROW zcx( )` (the syntax check records nothing for it), and `NEW zcx( )` of a class whose super class is outside
+the sources (the syntax check does not find such a class, see below). Macros are not linked, so their calls are not marked either.
+
+Database tables also carry the upstream access roles (a change from earlier versions, where every table occurrence had role 0):
+the table, view or CDS entity an Open SQL statement names gets `ReadAccess` in `SELECT`, `SELECT … ENDSELECT`, `OPEN CURSOR` and
+`WITH`, and `WriteAccess` in `INSERT`, `UPDATE`, `MODIFY` and `DELETE` on a database table: on the table the statement changes
+(the first it names), while the tables of a subquery there are read. Static and statically known dynamic names (`FROM ('ZTAB')`)
+are both marked. A type use (`DATA ls TYPE ztab`, `TABLE OF ztab`) and the internal-table forms (`MODIFY itab`, `DELETE itab`,
+`INSERT … INTO TABLE itab`) have no access role on a table.
+
+EML gets the same: the entity named after `ENTITY` in `MODIFY ENTITIES OF … ENTITY x` / `MODIFY ENTITY [IN LOCAL MODE] x` is
+written, in `READ ENTITIES OF … ENTITY x` / `READ ENTITY x` read (also `x\_assoc` there, on `x`; with `BY \_assoc` the read or
+created rows are the association target's, but the role stays on `x`). The root after `ENTITIES OF` names the behavior definition
+and has no access role. So a table, view or CDS entity has an access role only from Open SQL and EML. The components of the RAP
+responses (`failed-travel`, `reported-travel`, `mapped-travel`, also of `FAILED DATA(x)` and other response-typed data) still
+refer to the entity, without an access role: they access the response, not the entity (earlier versions marked them read or
+written).
+
 ## Known gaps
 
 - Components: not linked are those of built-in structures (`sy-subrc`, `screen-name`), of dynamic accesses whose name is not

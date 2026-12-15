@@ -61,6 +61,33 @@ Run: `dotnet test tests/ScipSharp.Indexer.Php.Tests` (the project is not in `Sci
 Fixtures are copied verbatim from upstream except that the dependency symlink in the indexer fixture's `vendor/` is a
 real directory copy.
 
+## Occurrence roles
+
+Besides `Definition`, references carry the ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in `Occurrence.occurrence_roles` (see the
+[root README](../../../README.md#occurrence-roles-beyond-upstream-scip)), which upstream consumers ignore, and upstream's
+`ReadAccess` / `WriteAccess` in `symbol_roles`, which upstream scip-php never sets. They are added to the references
+`DocIndexer` records; no occurrence is added for them (`DocIndexer.Roles.cs`).
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the method of `$x->m()`, `$x?->m()`, `X::m()` (also `parent::__construct()`), the function of `f()` | the call node |
+| `Instantiate` | the class of `new X`, `new X()`, `new self()`, `new parent()` | the `new` node, when the name resolved to a class |
+| `Raise` | the class of `throw new X(…)` (also `Instantiate`) | `throw` around the `new` |
+| `Catch` | each class of `catch (A \| B $e)` | the `catch` clause |
+| `WriteAccess` | a property (`$this->p`, `$x->p`, `X::$p`) assigned with `=` or `=&`; with `+=`, `.=`, `??=`, … and `++` / `--` also `ReadAccess` | the assignment |
+| `ReadAccess` | such a property where its value is used (operands, conditions, `echo`, `return`, the value of an assignment, `$this->p->q`, `$this->p[$k]` read, array literal items, `isset`); every class constant, enum case (`X::C`) and global constant reference | the parent node |
+
+Not marked: declarations; `use` imports; first-class callables (`f(...)`, `$x->m(...)`: a closure is made, nothing is
+called); `new static` (the class created may be a subclass); `new $class` / `new (expr)` (no class occurrence); the class of
+a static call or constant fetch (`X` in `X::m()`); `extends` / `implements` and type declarations; `throw $e` (a value raised
+again); a property passed as an argument (it may be passed by reference and only written, `preg_match(…, $this->m)`);
+`$this->items[] = …` and other element writes (an array changed in place, or an `offsetSet` call); destructuring targets
+(`[$this->a, $b] = …`, `foreach (… as $this->v)`); `unset($this->p)`; `$x = &$this->p` (aliased, not read). Local variables
+and parameters have no reference occurrences in this indexer, so they get no access roles. `Include` is not set: the
+indexer records no occurrence for the file of `include` / `require` (its operand is an expression, usually a path built at
+run time). `Submit` does not apply.
+
 ## Known gaps and differences (honest list)
 
 * **Built-in symbols (largest gap).** Upstream resolves PHP built-ins through phpstorm-stubs (~thousands of symbols and

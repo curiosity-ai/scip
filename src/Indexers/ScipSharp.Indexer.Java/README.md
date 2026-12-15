@@ -46,6 +46,27 @@ else `maven . .`.
 compatibility commands that are **not** needed for normal use: `aggregate --targetroot DIR` (merge shards produced by the upstream
 javac plugin) and `javac-plugin --plugin-jar JAR` (run `javac -Xplugin:scip` on the sources, then aggregate).
 
+## Occurrence roles
+
+Besides `Definition`, references carry the ScipSharp [`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs)s in
+`Occurrence.occurrence_roles` (see the [root README](../../../README.md#occurrence-roles-beyond-upstream-scip)), which upstream
+consumers ignore, and the upstream `ReadAccess` / `WriteAccess` (upstream scip-java sets neither). They are added to the occurrences
+the resolver records (`Semantics/DocumentIndexer.Expr.cs`, `DocumentIndexer.Stmts.cs`); no occurrence is added for them.
+
+| Role | On | From |
+|---|---|---|
+| `Call` | the method of `m()`, `x.m()`, `T.m()`, `arr.clone()`; the constructor of `this(…)` / `super(…)` | the resolved call |
+| `Instantiate` | the constructor of `new X(…)`: as in javac, it is the only occurrence at the class name | the resolved constructor |
+| `Raise` | the constructor of `throw new X(…)` (also `throw (new X(…))`), with `Instantiate` | the throw statement |
+| `Catch` | each class of `catch (A \| B e)`, also qualified (`catch (java.io.IOException e)`, on the class, not the packages) | the catch clause |
+| `ReadAccess` | a variable, parameter or field whose value is used, also as the receiver of `x.f`, `x.m()`, `x::m` and as the array of `a[i] = …` | the resolved name |
+| `WriteAccess` | the target of `=`; with `ReadAccess` the target of `+=`-style assignments and of `++` / `--` | the assignment |
+
+Not marked: declarations; method references (`x::m`, `X::new`: a value, not a call); the class of an anonymous `new X() { … }` (a
+new class whose instance is created, and its occurrence is the type's, not a constructor's); the `throws` clause;
+`throw e` (an object raised again: `e` is a read); a class used as the qualifier of a static member; `array.length`; `Submit` and
+`Include` (Java has neither). An unresolved name or call has no occurrence, so nothing to mark.
+
 ## Verification
 
 * `tests/ScipSharp.Indexer.Java.Tests/SnapshotTests.cs` indexes upstream's `scip-snapshots/cases/java/common` and compares the

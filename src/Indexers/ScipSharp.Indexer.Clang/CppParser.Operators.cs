@@ -336,7 +336,11 @@ public sealed partial class CppParser
         return after;
     }
 
-    /// <summary>Reference to the constructor selected by a variable declaration's initialiser (user-declared constructors only).</summary>
+    /// <summary>
+    /// Reference to the constructor selected by a variable declaration's initialiser (user-declared constructors only). It creates
+    /// the variable's object: <see cref="OccurrenceRole.Instantiate"/>, unless the class itself is named there (<c>D d = D()</c>),
+    /// whose occurrence carries it.
+    /// </summary>
     private void ConstructorRef(Scope scope, Entity variable, Tok nameTok, int q, int stop)
     {
         var cls = ClassOf(variable.Type);
@@ -376,14 +380,17 @@ public sealed partial class CppParser
                 {
                     at = _t[r];
                     (argA, argB) = (r, r + 1); // single rvalue argument
-                    EmitCtor(scope, cands, cls, at, argA, argB, forceRvalue: true);
+                    EmitCtor(scope, cands, cls, at, argA, argB, forceRvalue: true, OccurrenceRole.Instantiate);
                     return;
                 }
 
                 if (callee is not null && (callee == cls || ClassOf(new TypeRef(scope, [_t[r].Text], false)) == cls))
                 {
+                    // D d = D(…): the class's own occurrence there is the instantiation
                     at = _t[r];
                     (argA, argB) = (r + 2, M(r + 1));
+                    EmitCtor(scope, cands, cls, at, argA, argB, forceRvalue: false);
+                    return;
                 }
                 else
                 {
@@ -396,7 +403,7 @@ public sealed partial class CppParser
                 if (v is not null && ClassOf(v.Type) == cls && v.Type is { Indirect: false })
                 {
                     at = _t[r];
-                    EmitCtor(scope, cands, cls, at, r, r + 1, forceRvalue: false);
+                    EmitCtor(scope, cands, cls, at, r, r + 1, forceRvalue: false, OccurrenceRole.Instantiate);
                 }
 
                 return;
@@ -411,10 +418,10 @@ public sealed partial class CppParser
             (argA, argB) = (q, q);
         }
 
-        EmitCtor(scope, cands, cls, at, argA, argB, forceRvalue: false);
+        EmitCtor(scope, cands, cls, at, argA, argB, forceRvalue: false, OccurrenceRole.Instantiate);
     }
 
-    private void EmitCtor(Scope scope, List<Entity> cands, Entity cls, Tok at, int argA, int argB, bool forceRvalue)
+    private void EmitCtor(Scope scope, List<Entity> cands, Entity cls, Tok at, int argA, int argB, bool forceRvalue, OccurrenceRole roles = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         var argc = forceRvalue ? 1 : CountArgsIn(argA, argB);
         string? kind = null;
@@ -455,7 +462,7 @@ public sealed partial class CppParser
             }
         }
 
-        Emit(at, pick, false);
+        Emit(at, pick, false, roles, tokenRoles: false);
     }
 
     private int CountArgsIn(int a, int b)

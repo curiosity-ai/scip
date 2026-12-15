@@ -34,7 +34,7 @@ internal sealed class LineIndex
 }
 
 /// <summary>Port of <c>ScipPhp\DocIndexer</c>: turns the nodes of one file into SCIP occurrences and symbol information.</summary>
-internal sealed class DocIndexer
+internal sealed partial class DocIndexer
 {
     private readonly ComposerProject _composer;
     private readonly SymbolNamer _namer;
@@ -149,7 +149,7 @@ internal sealed class DocIndexer
                 var symbol = _types.ConstDef(cf.Class, id.Name);
                 if (symbol != null)
                 {
-                    Ref(symbol, id, SyntaxKind.IdentifierConstant);
+                    Ref(symbol, id, SyntaxKind.IdentifierConstant, SymbolRole.ReadAccess);
                 }
 
                 return;
@@ -160,7 +160,7 @@ internal sealed class DocIndexer
                 var symbol = _types.MethDef(mc.Var, id.Name);
                 if (symbol != null)
                 {
-                    Ref(symbol, id, SyntaxKind.Identifier);
+                    Ref(symbol, id, SyntaxKind.Identifier, roles: mc.FirstClassCallable ? 0 : OccurrenceRole.Call);
                 }
 
                 return;
@@ -171,7 +171,7 @@ internal sealed class DocIndexer
                 var symbol = _types.MethDef(sc.Class, id.Name);
                 if (symbol != null)
                 {
-                    Ref(symbol, id, SyntaxKind.Identifier);
+                    Ref(symbol, id, SyntaxKind.Identifier, roles: sc.FirstClassCallable ? 0 : OccurrenceRole.Call);
                 }
 
                 return;
@@ -187,7 +187,8 @@ internal sealed class DocIndexer
                 var symbol = _types.NameDef(name);
                 if (symbol != null)
                 {
-                    Ref(symbol, name, SyntaxKind.Identifier);
+                    var (access, roles) = NameRoles(name, symbol);
+                    Ref(symbol, name, SyntaxKind.Identifier, access, roles);
                 }
 
                 return;
@@ -198,7 +199,7 @@ internal sealed class DocIndexer
                 var symbol = _types.PropDef(pf.Var, id.Name);
                 if (symbol != null)
                 {
-                    Ref(symbol, id, SyntaxKind.Identifier);
+                    Ref(symbol, id, SyntaxKind.Identifier, PropertyAccess(pf));
                 }
 
                 return;
@@ -209,7 +210,7 @@ internal sealed class DocIndexer
                 var symbol = _types.PropDef(spf.Class, id.Name);
                 if (symbol != null)
                 {
-                    Ref(symbol, id, SyntaxKind.Identifier);
+                    Ref(symbol, id, SyntaxKind.Identifier, PropertyAccess(spf));
                 }
 
                 return;
@@ -239,7 +240,12 @@ internal sealed class DocIndexer
         Occurrences.Add(MakeOccurrence(start, end, symbol, SymbolRole.Definition, SyntaxKind.Identifier));
     }
 
-    private void Ref(string symbol, Node posNode, SyntaxKind kind)
+    private void Ref(
+        string         symbol,
+        Node           posNode,
+        SyntaxKind     kind,
+        SymbolRole     access = SymbolRole.UnspecifiedSymbolRole,
+        OccurrenceRole roles  = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (!symbol.StartsWith("local ", StringComparison.Ordinal))
         {
@@ -252,7 +258,9 @@ internal sealed class DocIndexer
 
         symbol = SymbolNamer.Escape(symbol);
 
-        Occurrences.Add(MakeOccurrence(posNode.Start, posNode.End, symbol, SymbolRole.UnspecifiedSymbolRole, kind));
+        var occurrence = MakeOccurrence(posNode.Start, posNode.End, symbol, access, kind);
+        occurrence.OccurrenceRoles = (int)roles;
+        Occurrences.Add(occurrence);
     }
 
     private Occurrence MakeOccurrence(int start, int end, string symbol, SymbolRole role, SyntaxKind kind)

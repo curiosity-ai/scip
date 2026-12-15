@@ -138,7 +138,7 @@ public sealed class ShardAggregator(AggregatorOptions options)
 
         foreach (var occ in shard.Occurrences)
         {
-            var rebuilt = new Occurrence { Symbol = rewriter.Rewrite(occ.Symbol), SymbolRoles = occ.SymbolRoles };
+            var rebuilt = new Occurrence { Symbol = rewriter.Rewrite(occ.Symbol), SymbolRoles = occ.SymbolRoles, OccurrenceRoles = occ.OccurrenceRoles };
             switch (occ.TypedRangeCase)
             {
                 case Occurrence.TypedRangeOneofCase.SingleLineRange: rebuilt.SingleLineRange = occ.SingleLineRange; break;

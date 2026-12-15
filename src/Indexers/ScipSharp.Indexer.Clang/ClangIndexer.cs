@@ -108,7 +108,7 @@ public sealed partial class ClangIndexer : IIndexer
         foreach (var (path, doc) in merged)
         {
             var sym = TranslationUnitIndexer.FileSymbol(path);
-            doc.Occurrences.Add((0, 0, 0, sym, (int)SymbolRole.Definition));
+            doc.Occurrences.Add((0, 0, 0, sym, (int)SymbolRole.Definition, 0));
             if (!doc.Symbols.ContainsKey(sym))
             {
                 var info = new SymbolInformation { Symbol = sym, Kind = SymbolInformation.Types.Kind.File, DisplayName = Path.GetFileName(path) };
@@ -141,7 +141,7 @@ public sealed partial class ClangIndexer : IIndexer
             };
             foreach (var o in acc.Occurrences.OrderBy(static o => o.Line).ThenBy(static o => o.StartCol).ThenBy(static o => o.Symbol, StringComparer.Ordinal))
             {
-                var occ = new Occurrence { Symbol = o.Symbol, SymbolRoles = o.Roles };
+                var occ = new Occurrence { Symbol = o.Symbol, SymbolRoles = o.Roles, OccurrenceRoles = o.OccurrenceRoles };
                 occ.SingleLineRange = new SingleLineRange { Line = o.Line, StartCharacter = o.StartCol, EndCharacter = o.EndCol };
                 doc.Occurrences.Add(occ);
             }

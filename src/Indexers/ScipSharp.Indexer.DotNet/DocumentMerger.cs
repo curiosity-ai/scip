@@ -2,7 +2,8 @@ namespace ScipSharp.Indexer.DotNet;
 
 /// <summary>
 /// A source file can be compiled by several projects or target frameworks. SCIP wants one document per path, so the
-/// per-compilation documents are merged: occurrences are unioned (deduplicated by range, symbol and roles),
+/// per-compilation documents are merged: occurrences are unioned (deduplicated by range, symbol and whether they define it, their
+/// other roles OR-ed: one compilation can see an access another one does not),
 /// <see cref="SymbolInformation"/> is merged per symbol (first documentation/kind wins) and relationships are merged
 /// per (symbol, target) pair with their flags OR-ed.
 /// </summary>
@@ -42,14 +43,20 @@ internal static class DocumentMerger
     /// <summary>Deduplicates occurrences, symbol information and relationships inside one document.</summary>
     public static void Normalize(Document document)
     {
-        var seen = new HashSet<(string, string, int)>();
+        var seen = new Dictionary<(string, string, int), Occurrence>();
         var occurrences = new List<Occurrence>(document.Occurrences.Count);
         foreach (var occurrence in document.Occurrences)
         {
             var range = occurrence.TryGetSourceRange(out var r) ? string.Join(',', r.ToScipRange()) : "";
-            var key = (range, occurrence.Symbol, occurrence.SymbolRoles);
-            if (seen.Add(key))
+            var key = (range, occurrence.Symbol, occurrence.SymbolRoles & (int)SymbolRole.Definition);
+            if (seen.TryGetValue(key, out var first))
             {
+                first.SymbolRoles |= occurrence.SymbolRoles;
+                first.OccurrenceRoles |= occurrence.OccurrenceRoles;
+            }
+            else
+            {
+                seen.Add(key, occurrence);
                 occurrences.Add(occurrence);
             }
         }

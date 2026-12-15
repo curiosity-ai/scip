@@ -80,12 +80,12 @@ public sealed partial class DocumentIndexer
             }
             case Unary u:
             {
-                var t = Eval(u.E, s);
+                var t = u.Op is "++" or "--" ? EvalTarget(u.E, s, SymbolRole.ReadAccess | SymbolRole.WriteAccess) : Eval(u.E, s);
                 return u.Op == "!" ? new PrimT("boolean") : t;
             }
             case Assign a:
             {
-                var l = Eval(a.L, s);
+                var l = EvalTarget(a.L, s, a.Op == "=" ? SymbolRole.WriteAccess : SymbolRole.ReadAccess | SymbolRole.WriteAccess);
                 Eval(a.R, s, l);
                 return l;
             }
@@ -133,6 +133,15 @@ public sealed partial class DocumentIndexer
                 return JType.Unknown;
         }
         return JType.Unknown;
+    }
+
+    /// <summary>Evaluates the target of an assignment, <c>++</c> or <c>--</c>: the variable or field it names gets <paramref name="access"/>.</summary>
+    private JType EvalTarget(Expr e, Scope s, SymbolRole access)
+    {
+        while (e is Paren p) e = p.E;
+        if (e is not (NameExpr or FieldAccess)) return Eval(e, s);
+        var r = EvalAmbiguous(e, s, access);
+        return r.Kind == RKind.Value ? r.Type : JType.Unknown;
     }
 
     private static bool IsString(JType t) => t is ClassT { Name: "java/lang/String" };
@@ -193,18 +202,22 @@ public sealed partial class DocumentIndexer
 
     // ------------------------------------------------------------------ names and member selection
 
-    private Res EvalAmbiguous(Expr e, Scope s)
+    /// <summary>
+    /// Evaluates a name or member selection; a variable or field it ends in is referenced with <paramref name="access"/>: read where
+    /// its value is used, written (and read) as the target of an assignment, <c>++</c> or <c>--</c>.
+    /// </summary>
+    private Res EvalAmbiguous(Expr e, Scope s, SymbolRole access = SymbolRole.ReadAccess)
     {
         switch (e)
         {
             case Paren p: return new Res(RKind.Value, Eval(p.E, s));
-            case NameExpr n: return EvalName(n, s);
-            case FieldAccess fa: return EvalFieldAccess(fa, s);
+            case NameExpr n: return EvalName(n, s, access);
+            case FieldAccess fa: return EvalFieldAccess(fa, s, access);
             default: return new Res(RKind.Value, Eval(e, s));
         }
     }
 
-    private Res EvalName(NameExpr n, Scope s)
+    private Res EvalName(NameExpr n, Scope s, SymbolRole access)
     {
         var name = n.Name;
         if (name == "this") return s.EnclosingType is { } tt ? new Res(RKind.Value, ThisType(tt)) : Res.None;
@@ -219,12 +232,12 @@ public sealed partial class DocumentIndexer
         {
             if (sc.Vars.TryGetValue(name, out var v))
             {
-                Reference(_names.Variable(v), n.Start, n.End);
+                Reference(_names.Variable(v), n.Start, n.End, access);
                 return new Res(RKind.Value, v.Type);
             }
             if (sc.Type is { } t && ws.FindField(ThisType(t), name, sc) is { } f)
             {
-                Reference(_names.Field(f.Field), n.Start, n.End);
+                Reference(_names.Field(f.Field), n.Start, n.End, access);
                 return new Res(RKind.Value, Workspace.Subst(f.Field.Type, f.Subst));
             }
         }
@@ -240,7 +253,7 @@ public sealed partial class DocumentIndexer
             if (owner is null) continue;
             if (ws.FindField(new ClassT(owner.Name, []), name, s) is { } sf)
             {
-                Reference(_names.Field(sf.Field), n.Start, n.End);
+                Reference(_names.Field(sf.Field), n.Start, n.End, access);
                 return new Res(RKind.Value, Workspace.Subst(sf.Field.Type, sf.Subst));
             }
         }
@@ -259,7 +272,7 @@ public sealed partial class DocumentIndexer
         return Res.None;
     }
 
-    private Res EvalFieldAccess(FieldAccess fa, Scope s)
+    private Res EvalFieldAccess(FieldAccess fa, Scope s, SymbolRole access)
     {
         var target = EvalAmbiguous(fa.Target, s);
         var name = fa.Name;
@@ -296,7 +309,7 @@ public sealed partial class DocumentIndexer
                 if (name == "class") return new Res(RKind.Value, new ClassT("java/lang/Class", [new ClassT(target.T!.Name, [])]));
                 if (ws.FindField(new ClassT(target.T!.Name, []), name, s) is { } f)
                 {
-                    Reference(_names.Field(f.Field), fa.NameStart, end);
+                    Reference(_names.Field(f.Field), fa.NameStart, end, access);
                     return new Res(RKind.Value, Workspace.Subst(f.Field.Type, f.Subst));
                 }
                 if (ws.FindMemberType(target.T, name) is { } mt)
@@ -315,7 +328,7 @@ public sealed partial class DocumentIndexer
                 }
                 if (ws.FindField(target.Type, name, s) is { } f)
                 {
-                    Reference(_names.Field(f.Field), fa.NameStart, end);
+                    Reference(_names.Field(f.Field), fa.NameStart, end, access);
                     return new Res(RKind.Value, Workspace.Subst(f.Field.Type, f.Subst));
                 }
                 return Res.None;
@@ -344,7 +357,7 @@ public sealed partial class DocumentIndexer
                 var best = ChooseMethod(ctors, argTypes, s);
                 if (best is not null)
                 {
-                    Reference(_names.Method(best.Value.Method), c.NameStart, nameEnd);
+                    Reference(_names.Method(best.Value.Method), c.NameStart, nameEnd, 0, OccurrenceRole.Call);
                     EvalLambdaArgs(c.Args, best.Value.Method, new Dictionary<string, JType>(), s);
                 }
                 else EvalDeferredArgs(c.Args, s);
@@ -375,7 +388,7 @@ public sealed partial class DocumentIndexer
             var target = EvalAmbiguous(c.Target, s);
             if (target.Kind == RKind.Value && target.Type is ArrayT && c.Name == "clone" && c.Args.Count == 0)
             {
-                Reference(_names.ArrayMember("clone", true), c.NameStart, nameEnd);
+                Reference(_names.ArrayMember("clone", true), c.NameStart, nameEnd, 0, OccurrenceRole.Call);
                 return target.Type;
             }
             if (target.Kind == RKind.Value) { receiver = target.Type; candidates = ws.FindMethods(target.Type, c.Name, s); }
@@ -398,7 +411,7 @@ public sealed partial class DocumentIndexer
             return JType.Unknown;
         }
         var (m, map) = chosen.Value;
-        Reference(_names.Method(m), c.NameStart, nameEnd);
+        Reference(_names.Method(m), c.NameStart, nameEnd, 0, OccurrenceRole.Call);
         var bindings = new Dictionary<string, JType>(map);
         for (var i = 0; i < explicitTypeArgs.Count && i < m.TypeParams.Count; i++) bindings[m.TypeParams[i]] = explicitTypeArgs[i];
         for (var i = 0; i < m.Params.Count && i < argTypes.Count; i++) Bind(Workspace.Subst(m.Params[i], map), argTypes[i], m.TypeParams, bindings);
@@ -701,7 +714,9 @@ public sealed partial class DocumentIndexer
                 var best = ChooseMethod(ctors, argTypes, s);
                 if (best is not null)
                 {
-                    Reference(_names.Method(best.Value.Method), last.Start, last.End);
+                    // the constructor is the only occurrence at the class name (javac's): it carries the instantiation
+                    var created = OccurrenceRole.Instantiate | (ReferenceEquals(n, _thrown) ? OccurrenceRole.Raise : OccurrenceRole.UnspecifiedOccurrenceRole);
+                    Reference(_names.Method(best.Value.Method), last.Start, last.End, 0, created);
                     var b = new Dictionary<string, JType>(best.Value.Subst);
                     for (var i = 0; i < best.Value.Method.Params.Count && i < argTypes.Count; i++) Bind(Workspace.Subst(best.Value.Method.Params[i], b), argTypes[i], ti.TypeParams, b);
                     EvalLambdaArgs(n.Args, best.Value.Method, b, s);

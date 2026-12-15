@@ -880,8 +880,11 @@ internal sealed partial class Binder
         }
     }
 
-    /// <summary>Resolves a routine reference (function call, CALL/EXEC, trigger EXECUTE FUNCTION).</summary>
-    private DbObject? ResolveRoutineRef(QName name, int argCount)
+    /// <summary>
+    /// Resolves a routine reference (function call, CALL/EXEC, trigger EXECUTE FUNCTION). With <paramref name="call"/> (a function
+    /// call in an expression or a table function, <c>CALL</c>, <c>EXEC</c>) the routine's name gets <see cref="OccurrenceRole.Call"/>.
+    /// </summary>
+    private DbObject? ResolveRoutineRef(QName name, int argCount, bool call = false)
     {
         var parts = name.Parts;
         if (parts.Count == 0)
@@ -953,13 +956,13 @@ internal sealed partial class Binder
             EmitQualifiers((parts.Count >= 3 ? parts[^3] : null, parts[^2], parts[^1]), found);
         }
 
-        Ref(parts[^1].Token, found.Symbol, KindOf(found), found.Name);
+        Ref(parts[^1].Token, found.Symbol, KindOf(found), found.Name, does: call ? OccurrenceRole.Call : OccurrenceRole.UnspecifiedOccurrenceRole);
         return found;
     }
 
     private void BindCallStmt(CallStmt call)
     {
-        var routine = ResolveRoutineRef(call.Name, -1);
+        var routine = ResolveRoutineRef(call.Name, -1, call: true);
         if (routine is null && _d == SqlDialect.TSql && BindSpRename(call))
         {
             return;

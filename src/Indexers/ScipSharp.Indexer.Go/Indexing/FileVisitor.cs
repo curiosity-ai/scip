@@ -23,11 +23,12 @@ internal sealed class FileVisitor : IAstVisitor
     private readonly List<Occurrence> _occurrences = [];
     private readonly Dictionary<int, GoObject> _caseClauses = [];
     private readonly Dictionary<int, Range> _declarationRanges;
+    private readonly OccurrenceRoleScan? _roles;
 
     /// <summary>Global symbols referenced from this file with the object (or package) they denote.</summary>
     public Dictionary<string, object> ReferencedObjects { get; } = new(StringComparer.Ordinal);
 
-    public FileVisitor(DocumentBuilder doc, GoPackage pkg, GoFile file, PackageSymbols pkgSymbols, GlobalSymbols global, Loader loader)
+    public FileVisitor(DocumentBuilder doc, GoPackage pkg, GoFile file, PackageSymbols pkgSymbols, GlobalSymbols global, Loader loader, bool occurrenceRoles)
     {
         _doc = doc;
         _pkg = pkg;
@@ -50,6 +51,7 @@ internal sealed class FileVisitor : IAstVisitor
         }
 
         _declarationRanges = CollectDeclarationRanges();
+        _roles = occurrenceRoles ? new OccurrenceRoleScan(_info, file) : null;
     }
 
     private Range RangeOf(int start, int end)
@@ -218,12 +220,12 @@ internal sealed class FileVisitor : IAstVisitor
 
                     if (spec.Name is { Name: not "." and not "_" } && _global.GetPkgSymbol(imported.ImportPath) is { } sym)
                     {
-                        NewReference(sym, RangeFromName(spec.Name.Pos, spec.Name.Name, false), false);
+                        NewReference(sym, RangeFromName(spec.Name.Pos, spec.Name.Name, false), false, _roles is null ? SymbolRole.ReadAccess : SymbolRole.UnspecifiedSymbolRole, 0);
                     }
 
                     if (_global.GetPkgSymbol(imported.ImportPath) is { } psym)
                     {
-                        NewReference(psym, RangeFromName(spec.Path.Pos, imported.ImportPath, true), false);
+                        NewReference(psym, RangeFromName(spec.Path.Pos, imported.ImportPath, true), false, _roles is null ? SymbolRole.ReadAccess : SymbolRole.UnspecifiedSymbolRole, 0);
                     }
 
                     return null;
@@ -240,7 +242,7 @@ internal sealed class FileVisitor : IAstVisitor
                     }
 
                     ReferencedObjects.TryAdd(sym, imported!);
-                    NewReference(sym, RangeOf(xid.Pos, xid.End), false);
+                    NewReference(sym, RangeOf(xid.Pos, xid.End), false, _roles is null ? SymbolRole.ReadAccess : SymbolRole.UnspecifiedSymbolRole, 0);
                     AstWalk.Walk(this, se.Sel);
                     return null;
                 }
@@ -305,7 +307,7 @@ internal sealed class FileVisitor : IAstVisitor
                             ReferencedObjects.TryAdd(symbol, refObj);
                         }
 
-                        NewReference(symbol, RangeOf(id.Pos, id.End), deprecated);
+                        NewReference(symbol, RangeOf(id.Pos, id.End), deprecated, _roles?.AccessOf(id, refObj) ?? SymbolRole.ReadAccess, _roles?.RolesOf(id) ?? 0);
                     }
 
                     return this;
@@ -356,9 +358,13 @@ internal sealed class FileVisitor : IAstVisitor
         _occurrences.Add(occ);
     }
 
-    private void NewReference(string symbol, Range range, bool deprecated)
+    /// <summary>
+    /// A reference with the access bits of <paramref name="access"/> (scip-go marks every reference <c>ReadAccess</c>; with
+    /// occurrence roles on only a variable, field or constant read is) and the <see cref="OccurrenceRole"/> bits of <paramref name="roles"/>.
+    /// </summary>
+    private void NewReference(string symbol, Range range, bool deprecated, SymbolRole access, int roles)
     {
-        var occ = new Occurrence { Symbol = symbol, SymbolRoles = (int)SymbolRole.ReadAccess };
+        var occ = new Occurrence { Symbol = symbol, SymbolRoles = (int)access, OccurrenceRoles = roles };
         occ.SetSourceRange(range);
         if (deprecated)
         {

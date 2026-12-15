@@ -205,17 +205,30 @@ internal sealed partial class Binder
 
     private static bool IsLocal(string symbol) => symbol.StartsWith("local ", StringComparison.Ordinal);
 
-    private void Ref(Token t, string symbol, Kind kind = Kind.UnspecifiedKind, string? display = null) =>
-        RefAt(t.Start, t.End, symbol, kind, display ?? t.Value);
+    private void Ref(
+        Token          t,
+        string         symbol,
+        Kind           kind    = Kind.UnspecifiedKind,
+        string?        display = null,
+        SymbolRole     access  = SymbolRole.UnspecifiedSymbolRole,
+        OccurrenceRole does    = OccurrenceRole.UnspecifiedOccurrenceRole) =>
+        RefAt(t.Start, t.End, symbol, kind, display ?? t.Value, access, does);
 
-    private void RefAt(int start, int end, string symbol, Kind kind, string display)
+    private void RefAt(
+        int            start,
+        int            end,
+        string         symbol,
+        Kind           kind,
+        string         display,
+        SymbolRole     access = SymbolRole.UnspecifiedSymbolRole,
+        OccurrenceRole does   = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (!_emit || _doc is null || symbol.Length == 0)
         {
             return;
         }
 
-        _doc.Add(start, end, symbol, SymbolRole.UnspecifiedSymbolRole);
+        _doc.Add(start, end, symbol, access, does: does);
         if (!IsLocal(symbol))
         {
             _state.Referenced.TryAdd(symbol, (kind, display));
@@ -529,13 +542,16 @@ internal sealed partial class Binder
         return Lookup(ObjectKind.Table, parts.Db?.Key, parts.Schema?.Key, parts.Name.Key);
     }
 
-    /// <summary>Resolves a relation reference, emitting occurrences for its qualifiers; unknown relations get an unresolved symbol.</summary>
-    private DbObject ResolveRelationRef(QName q, Kind kind = Kind.Class)
+    /// <summary>
+    /// Resolves a relation reference, emitting occurrences for its qualifiers; unknown relations get an unresolved symbol.
+    /// <paramref name="access"/> is the table access of the statement at the name (see <see cref="AddSource"/>), on the name only.
+    /// </summary>
+    private DbObject ResolveRelationRef(QName q, Kind kind = Kind.Class, SymbolRole access = SymbolRole.UnspecifiedSymbolRole)
     {
         var found = FindRelation(q, out var parts);
         var obj = found ?? Unresolved(parts);
         EmitQualifiers(parts, obj);
-        Ref(parts.Name.Token, obj.Symbol, obj.Unresolved ? kind : KindOf(obj), obj.Name);
+        Ref(parts.Name.Token, obj.Symbol, obj.Unresolved ? kind : KindOf(obj), obj.Name, access);
         return obj;
     }
 
@@ -866,7 +882,7 @@ internal sealed partial class Binder
             return null;
         }
 
-        var routine = ResolveRoutineRef(f.Name, f.ArgCount);
+        var routine = ResolveRoutineRef(f.Name, f.ArgCount, call: true);
         var upper = f.Name.Parts.Count == 1 ? f.Name.Last.Text.ToUpperInvariant() : "";
         if (routine is null && upper is "NEXTVAL" or "CURRVAL" or "SETVAL" && f.FirstStringArg is { } str)
         {
@@ -1047,7 +1063,11 @@ internal sealed partial class Binder
         return null;
     }
 
-    private void EmitSourceQualifier(Source src, Ident qualifier)
+    /// <summary>
+    /// The qualifier naming a source; <paramref name="access"/> goes on the table when the qualifier names it (not on an alias),
+    /// as for the target of <c>UPDATE t … FROM t JOIN …</c>.
+    /// </summary>
+    private void EmitSourceQualifier(Source src, Ident qualifier, SymbolRole access = SymbolRole.UnspecifiedSymbolRole)
     {
         if (src.Pseudo)
         {
@@ -1060,7 +1080,7 @@ internal sealed partial class Binder
         }
         else if (src.Object is { } o)
         {
-            Ref(qualifier.Token, o.Symbol, KindOf(o), o.Name);
+            Ref(qualifier.Token, o.Symbol, KindOf(o), o.Name, access);
         }
     }
 
@@ -1229,12 +1249,13 @@ internal sealed partial class Binder
         return false;
     }
 
-    private string? EmitColumn(Source src, Ident col)
+    /// <summary>A column of <paramref name="src"/> named on its own; <paramref name="access"/> goes on a column, not on a local alias.</summary>
+    private string? EmitColumn(Source src, Ident col, SymbolRole access = SymbolRole.UnspecifiedSymbolRole)
     {
         var sym = SourceColumn(src, col, qualified: true);
         if (sym is not null)
         {
-            Ref(col.Token, sym, Kind.Field, col.Text);
+            Ref(col.Token, sym, Kind.Field, col.Text, IsLocal(sym) ? SymbolRole.UnspecifiedSymbolRole : access);
         }
 
         return sym;

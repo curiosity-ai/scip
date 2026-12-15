@@ -37,7 +37,7 @@ public class UpstreamParityTests
         var doc = Index("class Base; end\nmodule N; class K; end; end\nclass D < Base\n  def f\n    N::K.new\n    Array(1)\n  end\nend\n");
         await Assert.That(RolesAt(doc, 2, 10)).IsEqualTo(0); // superclass
         await Assert.That(RolesAt(doc, 4, 4)).IsEqualTo(0); // N in N::K
-        await Assert.That(RolesAt(doc, 4, 7)).IsEqualTo((int)SymbolRole.ReadAccess); // K
+        await Assert.That(RolesAt(doc, 4, 7)).IsEqualTo(0); // K: upstream says ReadAccess, but a class is not data (OccurrenceRoleTests)
         await Assert.That(RolesAt(doc, 5, 4)).IsEqualTo(0); // Array(1)
     }
 
@@ -190,7 +190,7 @@ public class UpstreamParityTests
     {
         var doc = Index("def f(s)\n  s =~ /a+/\n  begin\n    1\n  rescue\n    2\n  end\nend\n");
         var refs = doc.Occurrences.Where(o => (o.SymbolRoles & 1) == 0).Select(o => (o.Symbol, o.SingleLineRange.Line, o.SingleLineRange.StartCharacter, o.SymbolRoles)).ToList();
-        await Assert.That(refs.Any(r => r.Symbol.EndsWith("Regexp#", StringComparison.Ordinal) && r.Line == 1 && r.StartCharacter == 7 && r.SymbolRoles == 8)).IsTrue();
+        await Assert.That(refs.Any(r => r.Symbol.EndsWith("Regexp#", StringComparison.Ordinal) && r.Line == 1 && r.StartCharacter == 7 && r.SymbolRoles == 0)).IsTrue(); // upstream: ReadAccess, see OccurrenceRoleTests
         await Assert.That(refs.Any(r => r.Symbol.EndsWith("StandardError#", StringComparison.Ordinal) && r.Line == 4 && r.StartCharacter == 2)).IsTrue();
     }
 

@@ -49,16 +49,17 @@ public class IndexerTests
     public async Task ResolvesReferencesAcrossObjects()
     {
         var occurrences = Built.Value.Documents.SelectMany(d => d.Occurrences.Select(o => (d.RelativePath, o.Symbol, o.SymbolRoles))).ToList();
+        var calls = Built.Value.Documents.SelectMany(d => d.Occurrences.Where(o => o.Has(OccurrenceRole.Call)).Select(o => (d.RelativePath, o.Symbol))).ToList();
 
-        // a form defined in an include, called from the report
-        await Assert.That(occurrences).Contains(("src/zshapes.prog.abap", Package + "ZSHAPES_FORMS/PRINT().", 0));
+        // a form defined in an include, called from the report (a call: OccurrenceRole.Call)
+        await Assert.That(calls).Contains(("src/zshapes.prog.abap", Package + "ZSHAPES_FORMS/PRINT()."));
 
         // an inherited attribute, written in the subclass
         await Assert.That(occurrences.Any(o => o.RelativePath == "src/zcl_circle.clas.abap" && o.Symbol == Package + "ZCL_BASE#MV_NAME."
             && (o.SymbolRoles & (int)SymbolRole.WriteAccess) != 0)).IsTrue();
 
         // a function module called by name, and its parameter used in its body
-        await Assert.That(occurrences).Contains(("src/zshapes.prog.abap", Package + "Z_SHAPE_LOG().", 0));
+        await Assert.That(calls).Contains(("src/zshapes.prog.abap", Package + "Z_SHAPE_LOG()."));
         await Assert.That(occurrences.Any(o => o.Symbol == Package + "Z_SHAPE_LOG().(IV_TEXT)")).IsTrue();
 
         // the function group's global data belongs to its main program SAPLZSHAPES, not to the report ZSHAPES
@@ -146,6 +147,27 @@ public class IndexerTests
         await Assert.That(inCircle).DoesNotContain(Package + "ZCL_SQUARE#SIDE_SQUARED().");
         await Assert.That(inSquare).Contains(Package + "ZCL_SQUARE#SIDE_SQUARED().");
         await Assert.That(inSquare).DoesNotContain(Package + "ZCL_BASE#C_PI.");
+    }
+
+    [Test]
+    public async Task ARedefinitionsBodyDefinesTheRedefinitionNotTheInheritedMethod()
+    {
+        // METHOD describe. in zcl_ring redefines zcl_base's: the syntax check resolves the name to zcl_base's declaration
+        var (definition, enclosing) = EnclosedDefinition("src/zcl_ring.clas.abap", "ZCL_RING#DESCRIBE().");
+        await Assert.That((definition.SymbolRoles & (int)SymbolRole.Definition) != 0).IsTrue();
+        await Assert.That(enclosing.Start.Line).IsEqualTo(7);
+        await Assert.That(enclosing.End.Line).IsEqualTo(9);
+
+        // the call inside the body is the redefinition's
+        await Assert.That(SymbolsInside("src/zcl_ring.clas.abap", "ZCL_RING#DESCRIBE().")).Contains(Package + "ZCL_RING#WIDTH().");
+
+        // the inherited method is defined only in zcl_base, and the redefinition is related to it
+        var inherited = Built.Value.Documents.SelectMany(d => d.Occurrences.Select(o => (d.RelativePath, Occurrence: o)))
+            .Where(o => o.Occurrence.Symbol == Package + "ZCL_BASE#DESCRIBE()." && (o.Occurrence.SymbolRoles & (int)SymbolRole.Definition) != 0)
+            .Select(o => o.RelativePath).Distinct().ToList();
+        await Assert.That(inherited).IsEquivalentTo(["src/zcl_base.clas.abap"]);
+        var symbols = Built.Value.Documents.SelectMany(d => d.Symbols).ToDictionary(s => s.Symbol, StringComparer.Ordinal);
+        await Assert.That(symbols[Package + "ZCL_RING#DESCRIBE()."].Relationships.Any(r => r.Symbol == Package + "ZCL_BASE#DESCRIBE()." && r.IsImplementation)).IsTrue();
     }
 
     [Test]

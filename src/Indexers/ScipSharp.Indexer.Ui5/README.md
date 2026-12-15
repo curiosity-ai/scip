@@ -139,6 +139,22 @@ Arguments (`.onPress($event, ${ID})`) are parsed for bindings. Several handlers 
 * Everything referenced but not defined in the project gets an external `SymbolInformation` (UI5 classes and members,
   vocabularies, services whose metadata is not in the project).
 
+## Occurrence roles
+
+None are set: no occurrence carries upstream's `ReadAccess` / `WriteAccess` or a ScipSharp
+[`OccurrenceRole`](../../ScipSharp/OccurrenceRoleExtensions.cs) (`Occurrence.occurrence_roles`, see the
+[root README](../../../README.md#occurrence-roles-beyond-upstream-scip)).
+
+| Role | On | From |
+|---|---|---|
+| — | — | — |
+
+Not marked: an event handler in a view or fragment (`press=".onPress"`, `Alias.fn`, `cmd:Save`) is registered, not called, so
+it has no `Call`; the controller scripts are scanned for string arguments and member definitions only (`byId("id")`,
+`navTo("route")`, …), so a call `this.onSave()` or a construction `new Button(…)` has no occurrence to mark (the TypeScript
+indexer's index of the same project has them). Binding paths name OData properties without saying whether a control reads or
+writes them (`value="{/name}"` is two-way by default), so they carry no access role.
+
 ## Known gaps
 
 * **Library metadata is OpenUI5 1.136 only.** SAPUI5-only libraries (`sap.ui.comp`, `sap.fe.macros`, `sap.suite.*` …)

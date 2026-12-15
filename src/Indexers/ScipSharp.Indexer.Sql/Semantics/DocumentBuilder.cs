@@ -6,7 +6,7 @@ namespace ScipSharp.Indexer.Sql.Semantics;
 internal sealed class DocumentBuilder(string relativePath, SourceText source, string language = "SQL")
 {
     private readonly Dictionary<string, SymbolInformation> _infos = new(StringComparer.Ordinal);
-    private readonly HashSet<(int Start, int End, string Symbol, int Roles)> _seen = [];
+    private readonly HashSet<(int Start, int End, string Symbol, int Roles, OccurrenceRole Does)> _seen = [];
     private readonly List<Occurrence> _occurrences = [];
     private int _nextLocal;
 
@@ -37,14 +37,15 @@ internal sealed class DocumentBuilder(string relativePath, SourceText source, st
         return info;
     }
 
-    public void Add(int start, int end, string symbol, SymbolRole role, (int Start, int End)? enclosing = null)
+    /// <summary>Adds an occurrence; <paramref name="does"/> is what the reference does (<see cref="Occurrence.OccurrenceRoles"/>).</summary>
+    public void Add(int start, int end, string symbol, SymbolRole role, (int Start, int End)? enclosing = null, OccurrenceRole does = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
-        if (end < start || !_seen.Add((start, end, symbol, (int)role)))
+        if (end < start || !_seen.Add((start, end, symbol, (int)role, does)))
         {
             return;
         }
 
-        var occ = new Occurrence { Symbol = symbol, SymbolRoles = (int)role };
+        var occ = new Occurrence { Symbol = symbol, SymbolRoles = (int)role, OccurrenceRoles = (int)does };
         var (sl, sc) = Source.Position(start);
         var (el, ec) = Source.Position(end);
         if (sl == el)

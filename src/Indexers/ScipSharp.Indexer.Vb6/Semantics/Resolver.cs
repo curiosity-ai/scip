@@ -21,6 +21,7 @@ internal sealed class ResolverContext(Binder binder, IEnumerable<ProjectInfo> pr
 internal sealed class Resolver(ResolverContext context, ModuleInfo module, DocumentBuilder doc)
 {
     private const int Write = (int)SymbolRole.WriteAccess;
+    private const int Read = (int)SymbolRole.ReadAccess;
 
     private static readonly string[] DesignerEventPrefixes = ["Form", "MDIForm", "UserControl", "UserDocument", "PropertyPage"];
 
@@ -134,7 +135,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
                 DeclareParameters(ev.Parameters, sym);
                 break;
             case VariableSyntax v:
-                ResolveTypeRef(v.Type, module, emit: true);
+                ResolveTypeRef(v.Type, module, emit: true, NewRole(v.Type));
                 foreach (var e in v.Expressions)
                 {
                     ResolveTokens([.. e]);
@@ -345,7 +346,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
 
         if (head.Is("With"))
         {
-            var resolved = ResolveTokens(t, 1);
+            var resolved = ResolveTokens(t, 1, -1, new Access(ValueFrom: 1));
             _with.Push(TypeEndingAt(t, t.Length - 1, 1, resolved));
             return;
         }
@@ -372,7 +373,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
             var go = Array.FindIndex(t, x => x.Is("GoTo") || x.Is("GoSub"));
             if (go > 0)
             {
-                ResolveTokens(t, 1, go);
+                ResolveTokens(t, 1, go, new Access(ValueFrom: 1));
                 for (var i = go + 1; i < t.Length; i++)
                 {
                     ReferenceLabel(t[i]);
@@ -393,19 +394,45 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
             return;
         }
 
-        var write = -1;
-        var target = head.Is("Set") || head.Is("Let") ? 1 : 0;
+        ResolveTokens(t, 0, t.Length, StatementAccess(t));
+    }
+
+    /// <summary>
+    /// Which names of a statement are written and which tokens are in a value position: the target and the right side of an
+    /// assignment (<c>[Let | Set] x = …</c>), the variable and bounds of <c>For</c> / <c>For Each … In</c>, the condition of <c>If</c>,
+    /// <c>ElseIf</c>, <c>While</c>, <c>Do</c> / <c>Loop While | Until</c>, and the operands of <c>Select Case</c> and <c>Case</c>.
+    /// Anything else (a call statement's arguments, <c>Print #</c>, <c>RaiseEvent</c>, …) has no value range.
+    /// </summary>
+    private static Access StatementAccess(Token[] t)
+    {
+        var head = t[0];
         if (head.Is("For"))
         {
-            target = t.Length > 1 && t[1].Is("Each") ? 2 : 1;
-            write = target < t.Length && t[target].IsName ? target : -1;
-        }
-        else
-        {
-            write = AssignmentTarget(t, target);
+            var each = t.Length > 1 && t[1].Is("Each");
+            var target = each ? 2 : 1;
+            var after = Array.FindIndex(t, target, x => each ? x.Is("In") : x.IsPunct("="));
+            return new Access(target < t.Length && t[target].IsName ? target : -1, after < 0 ? int.MaxValue : after + 1);
         }
 
-        ResolveTokens(t, 0, t.Length, write);
+        if (head.Is("If") || head.Is("ElseIf"))
+        {
+            var then = Array.FindIndex(t, x => x.Is("Then"));
+            return new Access(ValueFrom: 1, ValueTo: then < 0 ? int.MaxValue : then);
+        }
+
+        if (head.Is("While") || ((head.Is("Do") || head.Is("Loop")) && t.Length > 1 && (t[1].Is("While") || t[1].Is("Until"))))
+        {
+            return new Access(ValueFrom: head.Is("While") ? 1 : 2);
+        }
+
+        if (head.Is("Select") || head.Is("Case"))
+        {
+            return new Access(ValueFrom: head.Is("Select") ? 2 : 1);
+        }
+
+        var start = head.Is("Set") || head.Is("Let") ? 1 : 0;
+        var write = AssignmentTarget(t, start, out var eq);
+        return write < 0 ? new Access() : new Access(write, eq + 1, LeftSubscripts: true);
     }
 
     private void ReferenceLabel(Token token)
@@ -416,9 +443,10 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
         }
     }
 
-    /// <summary>Index of the identifier assigned by <c>a.b(i).c = ...</c> starting at <paramref name="start"/>, or -1.</summary>
-    private static int AssignmentTarget(Token[] t, int start)
+    /// <summary>Index of the identifier assigned by <c>a.b(i).c = ...</c> starting at <paramref name="start"/>, or -1; <paramref name="eq"/> is the <c>=</c>.</summary>
+    private static int AssignmentTarget(Token[] t, int start, out int eq)
     {
+        eq = -1;
         var j = start;
         var last = -1;
         while (j < t.Length)
@@ -442,7 +470,13 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
             }
         }
 
-        return j < t.Length && t[j].IsPunct("=") ? last : -1;
+        if (j < t.Length && t[j].IsPunct("="))
+        {
+            eq = j;
+            return last;
+        }
+
+        return -1;
     }
 
     private void DeclareLocals(Statement s, int pos, bool isConst, bool redim)
@@ -475,7 +509,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
                 Define(local);
             }
 
-            ResolveTypeRef(v.Type, module, emit: true);
+            ResolveTypeRef(v.Type, module, emit: true, NewRole(v.Type));
             foreach (var e in v.Expressions)
             {
                 ResolveTokens([.. e]);
@@ -483,20 +517,62 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
         }
     }
 
+    /// <summary><c>As New X</c>: the variable is auto-instantiated, an object of X is created for it.</summary>
+    private static OccurrenceRole NewRole(TypeRefSyntax? type) =>
+        type is { IsNew: true } ? OccurrenceRole.Instantiate : OccurrenceRole.UnspecifiedOccurrenceRole;
+
     // ---------------------------------------------------------------- expressions
 
-    private Sym?[] ResolveTokens(Token[] t, int start = 0, int end = -1, int write = -1)
+    /// <summary>What a statement does to the data it names (see <see cref="StatementAccess"/>).</summary>
+    /// <param name="Write">The index of the name assigned to, or -1.</param>
+    /// <param name="ValueFrom">The first token in a value position: data named from there on (to <paramref name="ValueTo"/>) is read.</param>
+    /// <param name="ValueTo">The token after the value range.</param>
+    /// <param name="LeftSubscripts">Data inside parentheses before <paramref name="ValueFrom"/> (the subscripts of an assignment's target) is read.</param>
+    private readonly record struct Access(int Write = -1, int ValueFrom = int.MaxValue, int ValueTo = int.MaxValue, bool LeftSubscripts = false);
+
+    /// <summary>A value that is read or written: a variable, constant, parameter, UDT field or property.</summary>
+    private static bool IsData(Sym sym) => sym.Kind is SymKind.Variable or SymKind.Constant or SymKind.UdtField or SymKind.Parameter
+        or SymKind.LocalVariable or SymKind.LocalConstant or SymKind.Property;
+
+    /// <summary>A procedure: a reference to one in an expression or statement calls it (VB6 calls a function without parentheses).</summary>
+    private static bool IsCallable(Sym sym) => sym.Kind is SymKind.Sub or SymKind.Function or SymKind.Declare;
+
+    private Sym?[] ResolveTokens(Token[] t, int start = 0, int end = -1, Access? statementAccess = null)
     {
         if (end < 0)
         {
             end = t.Length;
         }
 
+        var access = statementAccess ?? new Access();
+
         var resolved = new Sym?[t.Length];
         var typeOfSeen = false;
+
+        // per open parenthesis: does it hold the arguments of a procedure (or of something unknown), passed ByRef by default?
+        var byReference = new Stack<bool>();
         for (var i = start; i < end; i++)
         {
             var tok = t[i];
+            if (tok.IsPunct("("))
+            {
+                var before = i > start && t[i - 1].Kind == TokenKind.Identifier ? resolved[i - 1] : null;
+                var arguments = i > start && t[i - 1].Kind == TokenKind.Identifier && t[i - 1].IsName
+                                && (before is null || IsCallable(before) || before.Kind == SymKind.Property);
+                byReference.Push((byReference.Count > 0 && byReference.Peek()) || arguments);
+                continue;
+            }
+
+            if (tok.IsPunct(")"))
+            {
+                if (byReference.Count > 0)
+                {
+                    byReference.Pop();
+                }
+
+                continue;
+            }
+
             if (tok.Kind != TokenKind.Identifier)
             {
                 continue;
@@ -534,7 +610,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
                     var k = i + 1;
                     if (ModuleParser.ParseTypeName(t, ref k) is { } typeName)
                     {
-                        var type = ResolveTypeRef(typeName, module, emit: true);
+                        var type = ResolveTypeRef(typeName, module, emit: true, tok.Is("New") ? OccurrenceRole.Instantiate : OccurrenceRole.UnspecifiedOccurrenceRole);
                         if (k - 1 < resolved.Length)
                         {
                             resolved[k - 1] = type;
@@ -557,7 +633,27 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
             }
 
             resolved[i] = sym;
-            doc.Reference(sym, tok, i == write ? Write : 0);
+            var paren = i + 1 < end && t[i + 1].IsPunct("(");
+            var inArguments = byReference.Count > 0 && byReference.Peek();
+            var roles = 0;
+            var role = OccurrenceRole.UnspecifiedOccurrenceRole;
+            if (sym == _scopeOwner)
+            {
+                // the procedure's own name inside it: a function's return value when assigned or read without arguments, else a recursive call
+                role = IsCallable(sym) && (paren || sym.Kind == SymKind.Sub) ? OccurrenceRole.Call : OccurrenceRole.UnspecifiedOccurrenceRole;
+            }
+            else if (IsData(sym))
+            {
+                var value = (i >= access.ValueFrom && i < access.ValueTo) || (access.LeftSubscripts && byReference.Count > 0 && i < access.ValueFrom);
+                roles = i == access.Write ? Write : value && !inArguments ? Read : 0;
+            }
+            else if (IsCallable(sym) && !(i > start && t[i - 1].Is("AddressOf")))
+            {
+                // AddressOf F is a value, not a call
+                role = OccurrenceRole.Call;
+            }
+
+            doc.Reference(sym, tok, roles, role);
         }
 
         return resolved;
@@ -742,8 +838,11 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
         return null;
     }
 
-    /// <summary>Resolves <c>As [Lib.]Type</c>; emits references to each resolved part when <paramref name="emit"/>.</summary>
-    private Sym? ResolveTypeRef(TypeRefSyntax? tr, ModuleInfo scope, bool emit)
+    /// <summary>
+    /// Resolves <c>As [Lib.]Type</c>; emits references to each resolved part when <paramref name="emit"/>, the last one (the type)
+    /// with <paramref name="role"/>.
+    /// </summary>
+    private Sym? ResolveTypeRef(TypeRefSyntax? tr, ModuleInfo scope, bool emit, OccurrenceRole role = OccurrenceRole.UnspecifiedOccurrenceRole)
     {
         if (tr is null)
         {
@@ -766,7 +865,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
             var single = LookupType(parts[0].Text, scope);
             if (single is not null && emit)
             {
-                doc.Reference(single, parts[0]);
+                doc.Reference(single, parts[0], 0, role);
             }
 
             return single;
@@ -803,7 +902,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
 
             if (emit)
             {
-                doc.Reference(current, parts[1]);
+                doc.Reference(current, parts[1], 0, parts.Count == 2 ? role : OccurrenceRole.UnspecifiedOccurrenceRole);
             }
 
             index = 2;
@@ -821,7 +920,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
             var external = context.Binder.External(string.Join('.', parts.Take(parts.Count - 1).Select(x => x.Text)), parts[^1].Text);
             if (emit)
             {
-                doc.Reference(external, parts[^1]);
+                doc.Reference(external, parts[^1], 0, role);
             }
 
             return external;
@@ -837,7 +936,7 @@ internal sealed class Resolver(ResolverContext context, ModuleInfo module, Docum
             current = next;
             if (emit)
             {
-                doc.Reference(current, parts[index]);
+                doc.Reference(current, parts[index], 0, index == parts.Count - 1 ? role : OccurrenceRole.UnspecifiedOccurrenceRole);
             }
         }
 

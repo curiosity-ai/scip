@@ -354,4 +354,72 @@ public class RapIndexerTests
         await Assert.That(handler.Any(s => s.Symbol.Contains('`', StringComparison.Ordinal) || s.DisplayName.Contains('~', StringComparison.Ordinal))).IsFalse();
         await Assert.That(document.Occurrences.Any(o => o.Symbol == Package + "ZBP_I_RAP_TRAVEL/LHC_TRAVEL#ACCEPTTRAVEL()." && o.TryGetEnclosingSourceRange(out _))).IsTrue();
     }
+
+    /// <summary>The roles of the occurrences of <paramref name="symbol"/> spanning <paramref name="text"/> on the first line of the rap fixture's file starting with <paramref name="line"/>.</summary>
+    private static List<int> RapRoles(string file, string line, string text, string symbol, int skip = 0)
+    {
+        var path = "src/" + file;
+        var rows = File.ReadAllLines(Path.Combine(Project("rap"), path));
+        var row = Array.FindIndex(rows, r => r.TrimStart().StartsWith(line, StringComparison.Ordinal));
+        var column = row < 0 ? -1 : rows[row].IndexOf(text, StringComparison.Ordinal);
+        if (column >= 0)
+        {
+            column += skip;
+            text = text[skip..];
+        }
+
+        if (column < 0)
+        {
+            throw new InvalidOperationException($"no '{text}' on a line starting with '{line}'");
+        }
+
+        return [.. Rap.Documents.Single(d => d.RelativePath == path).Occurrences
+            .Where(o => o.Symbol == Package + symbol && o.TryGetSourceRange(out var r) && r.Start.Line == row && r.Start.Character == column && r.End.Character == column + text.Length)
+            .Select(o => o.SymbolRoles)];
+    }
+
+    private const int Access = (int)(SymbolRole.ReadAccess | SymbolRole.WriteAccess);
+
+    [Test]
+    public async Task EmlWritesAndReadsTheEntityNamedAfterEntity()
+    {
+        const string pool = "zbp_i_rap_travel.clas.locals_imp.abap";
+        const string consumer = "zcl_rap_travel_consumer.clas.abap";
+        // the first "ENTITY Travel" of the pool is READ ENTITIES OF … IN LOCAL MODE in get_instance_features
+        await Assert.That(RapRoles(pool, "ENTITY Travel", "Travel", "ZI_RAP_TRAVEL#").Select(r => r & Access)).IsEquivalentTo([(int)SymbolRole.ReadAccess]);
+        await Assert.That(RapRoles(pool, "ENTITY Travel ALL FIELDS", "Travel", "ZI_RAP_TRAVEL#").Select(r => r & Access)).IsEquivalentTo([(int)SymbolRole.ReadAccess]);
+        await Assert.That(RapRoles(pool, "ENTITY Travel FIELDS ( BeginDate", "Travel", "ZI_RAP_TRAVEL#").Select(r => r & Access)).IsEquivalentTo([(int)SymbolRole.ReadAccess]);
+        await Assert.That(RapRoles(consumer, "ENTITY Travel", "Travel", "ZI_RAP_TRAVEL#").Select(r => r & Access)).IsEquivalentTo([(int)SymbolRole.WriteAccess]);
+        // the root after ENTITIES OF names the behavior definition: no access
+        await Assert.That(RapRoles(consumer, "MODIFY ENTITIES OF zi_rap_travel", "zi_rap_travel", "ZI_RAP_TRAVEL#").All(r => (r & Access) == 0)).IsTrue();
+    }
+
+    [Test]
+    public async Task OpenSqlReadsACdsEntityButATypeDoesNot()
+    {
+        const string consumer = "zcl_rap_travel_consumer.clas.abap";
+        await Assert.That(RapRoles(consumer, "SELECT * FROM zi_rap_travel", "zi_rap_travel", "ZI_RAP_TRAVEL#").Select(r => r & Access)).IsEquivalentTo([(int)SymbolRole.ReadAccess]);
+        await Assert.That(RapRoles(consumer, "TYPES tt_create TYPE TABLE FOR CREATE zi_rap_travel.", "zi_rap_travel", "ZI_RAP_TRAVEL#").All(r => (r & Access) == 0)).IsTrue();
+        await Assert.That(RapRoles(consumer, "TYPES tt_travels TYPE STANDARD TABLE OF zi_rap_travel", "zi_rap_travel", "ZI_RAP_TRAVEL#").All(r => (r & Access) == 0)).IsTrue();
+    }
+
+    [Test]
+    public async Task ResponseComponentsLinkTheEntityWithoutAccess()
+    {
+        const string pool = "zbp_i_rap_travel.clas.locals_imp.abap";
+        const string consumer = "zcl_rap_travel_consumer.clas.abap";
+        foreach (var (file, line, text, symbol) in new[]
+                 {
+                     (pool, "APPEND VALUE #( %cid = travel-%cid", "mapped-travel", "ZI_RAP_TRAVEL#"),
+                     (pool, "APPEND VALUE #( %tky = <travel>-%tky ) TO failed-travel.", "failed-travel", "ZI_RAP_TRAVEL#"),
+                     (pool, "%element-BeginDate = if_abap_behv=>mk-on ) TO reported-travel.", "reported-travel", "ZI_RAP_TRAVEL#"),
+                     (pool, "BookingID = booking-BookingID ) TO mapped-booking.", "mapped-booking", "ZI_RAP_BOOKING#"),
+                     (consumer, "IF failed-travel IS NOT INITIAL.", "failed-travel", "ZI_RAP_TRAVEL#"),
+                 })
+        {
+            var roles = RapRoles(file, line, text, symbol, text.IndexOf('-', StringComparison.Ordinal) + 1);
+            await Assert.That(roles).IsNotEmpty();
+            await Assert.That(roles.All(r => (r & Access) == 0)).IsTrue();
+        }
+    }
 }
