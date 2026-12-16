@@ -73,6 +73,17 @@ public class RobustnessTests
     private static int Occurrences(Index index, string file) =>
         index.Documents.Single(d => d.RelativePath == "src/" + file).Occurrences.Count;
 
+    /// <summary>A sort direction could also be read as a column name, which multiplied the work with every column.</summary>
+    [Test]
+    public async Task ManyOrderByColumnsWithADirectionParseInLinearTime()
+    {
+        var columns = string.Join(" ", Enumerable.Range(1, 40).Select(i => $"field{i} {(i % 2 == 0 ? "ASCENDING" : "DESCENDING")}"));
+        var root = NewProject();
+        AddProgram(root, "zorder", $"REPORT zorder.\nDATA lt_tab TYPE STANDARD TABLE OF t000.\nSELECT * FROM t000 INTO TABLE lt_tab ORDER BY {columns}.\nCLEAR lt_tab.\n");
+        var index = IndexWithin(root, TimeSpan.FromSeconds(30));
+        await Assert.That(Occurrences(index, "zorder.prog.abap")).IsGreaterThan(0);
+    }
+
     [Test]
     public async Task IncludesIncludingTheSameIncludesAreNotWalkedPerPath()
     {
